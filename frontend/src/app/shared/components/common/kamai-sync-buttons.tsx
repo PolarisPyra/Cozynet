@@ -10,42 +10,46 @@ interface KamaiSyncButtonsProps {
 	className?: string
 }
 
+const circleButtonClass =
+	"bg-surface-container-high text-on-surface-variant hover:bg-secondary-container hover:text-on-secondary-container size-10 shrink-0 rounded-full p-0"
+
 export function KamaiSyncButtons({ onExport, isExporting, importDialog, className }: KamaiSyncButtonsProps) {
+	const exportLabel = isExporting ? "Exporting scores" : "Export scores"
+
 	return (
-		<div
-			className={cn(
-				"bg-surface-container-high inline-flex h-10 items-center gap-1 rounded-full p-1",
-				className
-			)}
-		>
-			<div className="bg-surface-container-lowest text-on-surface flex h-8 items-center gap-1.5 rounded-full px-3 select-none">
-				<CloudIcon className="size-4 text-pink-500" />
-				<span className="font-display text-xs font-semibold">Kamaitachi</span>
-			</div>
+		<div className={cn("inline-flex items-center gap-2", className)}>
+			<Button
+				asChild
+				variant="ghost"
+				className="bg-surface-container-high text-on-surface hover:bg-secondary-container hover:text-on-secondary-container h-10 shrink-0 gap-2 rounded-full px-4"
+			>
+				<a href="https://kamai.tachi.ac" target="_blank" rel="noopener noreferrer" title="Open Kamaitachi">
+					<CloudIcon className="size-4.5" />
+					<span className="font-display text-xs font-semibold">Kamaitachi</span>
+				</a>
+			</Button>
 
 			<Button
 				onClick={onExport}
 				variant="ghost"
-				size="sm"
 				disabled={isExporting}
-				className="text-on-surface-variant hover:bg-secondary-container hover:text-on-secondary-container h-8 gap-1.5 rounded-full px-3 text-xs font-semibold"
+				aria-label={exportLabel}
+				title={exportLabel}
+				className={circleButtonClass}
 			>
-				{isExporting ? <CircleNotchIcon className="size-4 animate-spin" /> : <UploadSimpleIcon className="size-4" />}
-				{isExporting ? "Exporting..." : "Export"}
+				{isExporting ? <CircleNotchIcon className="size-4.5 animate-spin" /> : <UploadSimpleIcon className="size-4.5" />}
 			</Button>
 
-			<div className="contents [&_button]:text-on-surface-variant [&_button]:hover:bg-secondary-container [&_button]:hover:text-on-secondary-container [&_button]:h-8 [&_button]:gap-1.5 [&_button]:rounded-full [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-3 [&_button]:text-xs [&_button]:font-semibold [&_button]:shadow-none">
-				{importDialog}
-			</div>
+			{importDialog}
 		</div>
 	)
 }
 
-export function KamaiImportTrigger({ children }: { children: React.ReactNode }) {
+/** Use inside `<DialogTrigger asChild>`, which passes the click handler and ref through props. */
+export function KamaiImportTrigger(props: React.ComponentProps<typeof Button>) {
 	return (
-		<span className="inline-flex items-center gap-1.5">
-			<DownloadSimpleIcon className="size-4" />
-			{children}
-		</span>
+		<Button variant="ghost" aria-label="Import scores" title="Import scores" {...props} className={circleButtonClass}>
+			<DownloadSimpleIcon className="size-4.5" />
+		</Button>
 	)
 }

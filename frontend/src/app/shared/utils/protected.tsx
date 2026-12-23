@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom"
 
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 
 /**
@@ -12,11 +12,7 @@ export const ProtectedRoute = () => {
 
 	// Show loading state while checking authentication
 	if (isLoading) {
-		return (
-			<div className="bg-surface flex min-h-screen items-center justify-center">
-				<Spinner size={48} />
-			</div>
-		)
+		return <PageLoader fullScreen />
 	}
 
 	// Redirect to home if not authenticated

@@ -55,6 +55,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 			try {
 				const userData = await loginMutation.mutateAsync({ username, password, turnstileToken })
 				setUser(userData)
+				queryClient.setQueryData<UserMeta | null>(["auth", "verify"], userData)
 				setError("")
 				navigate("/home")
 			} catch (err) {
@@ -63,7 +64,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 				throw err
 			}
 		},
-		[loginMutation, navigate]
+		[loginMutation, navigate, queryClient]
 	)
 
 	/**
@@ -75,6 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 			try {
 				const userData = await signupMutation.mutateAsync({ username, password, accessCode, turnstileToken })
 				setUser(userData)
+				queryClient.setQueryData<UserMeta | null>(["auth", "verify"], userData)
 				setError("")
 				navigate("/home")
 			} catch (err) {
@@ -83,7 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 				throw err
 			}
 		},
-		[signupMutation, navigate]
+		[signupMutation, navigate, queryClient]
 	)
 
 	/**

@@ -59,13 +59,13 @@ function PatchMetaCallouts({
 			)}
 			{danger && (
 				<div className="bg-error-container/80 text-on-error-container inline-flex w-fit max-w-full items-start gap-1.5 rounded-[12px] px-2.5 py-1 text-xs font-medium">
-					<WarningCircleIcon weight="fill" className="mt-0.5 size-3.5 shrink-0" />
+					<WarningCircleIcon weight="bold" className="mt-0.5 size-3.5 shrink-0" />
 					<span>{danger}</span>
 				</div>
 			)}
 			{invalidError && (
 				<div className="bg-error-container text-on-error-container inline-flex w-fit max-w-full items-start gap-1.5 rounded-[12px] px-2.5 py-1 text-xs font-semibold">
-					<WarningCircleIcon weight="fill" className="mt-0.5 size-3.5 shrink-0" />
+					<WarningCircleIcon weight="bold" className="mt-0.5 size-3.5 shrink-0" />
 					<span>{invalidError}</span>
 				</div>
 			)}

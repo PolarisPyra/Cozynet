@@ -62,14 +62,14 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 				className
 			)}
 		>
-			{/* Band 1: Header (fixed 56px height across all cards) */}
-			<div className="flex h-14 items-center gap-3">
+			{/* Band 1: Header with status badges (fixed 80px height across all cards) */}
+			<div className="flex h-20 items-center gap-3.5">
 				<CardImage
 					src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
 					alt={score.title ?? ""}
-					width={56}
-					height={56}
-					className="size-14 shrink-0 rounded-[12px] object-cover"
+					width={80}
+					height={80}
+					className="size-20 shrink-0 rounded-[14px] object-cover"
 				/>
 
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -100,6 +100,27 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 								formatLevel(score.level)
 							)}
 						</span>
+						{score.skillName && (
+							<span
+								title={score.skillName}
+								className="text-on-surface-variant min-w-0 truncate text-[11px] leading-none"
+							>
+								{score.skillName}
+							</span>
+						)}
+					</div>
+
+					<div className="flex h-6 items-center justify-between gap-3">
+						<div className="flex min-w-0 items-center">
+							<ChunithmAchievementBadges
+								isFullCombo={score.isFullCombo ?? 0}
+								isAllJustice={score.isAllJustice ?? 0}
+								isClear={score.isClear ?? 0}
+								fullChainKind={score.fullChainKind ?? 0}
+								score={score.score ?? 0}
+								skillId={score.skillId ?? 0}
+							/>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -139,30 +160,7 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 				</div>
 			</div>
 
-			{/* Band 3: Status row (fixed 24px height, left badges, right skill) */}
-			<div className="flex h-6 items-center justify-between gap-3">
-				<div className="flex shrink-0 items-center">
-					<ChunithmAchievementBadges
-						isFullCombo={score.isFullCombo ?? 0}
-						isAllJustice={score.isAllJustice ?? 0}
-						isClear={score.isClear ?? 0}
-						fullChainKind={score.fullChainKind ?? 0}
-						score={score.score ?? 0}
-						skillId={score.skillId ?? 0}
-					/>
-				</div>
-
-				{score.skillName && (
-					<span
-						title={score.skillName}
-						className="text-on-surface-variant min-w-0 truncate text-right text-[11px] leading-none"
-					>
-						{score.skillName}
-					</span>
-				)}
-			</div>
-
-			{/* Band 4: Footer (fixed 28px height, left timestamp, right ranks) */}
+			{/* Band 3: Footer (fixed 28px height, left timestamp, right ranks) */}
 			<div className="mt-auto flex h-7 items-center justify-between gap-2 pt-0.5">
 				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-none tabular-nums">
 					{playTimestamp ?? ""}

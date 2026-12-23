@@ -14,14 +14,17 @@ import { turnstile } from "@/app/shared/utils/constants"
 
 export const LoginContent = () => {
 	const { login, isLoading } = useAuth()
-	const [username, setUsername] = useState("")
-	const [password, setPassword] = useState("")
 	const [canSubmit, setCanSubmit] = useState(!turnstile)
 	const [turnstileToken, setTurnstileToken] = useState("")
 	const refTurnstile = useRef<TurnstileInstance>(null)
 
-	const handleSubmit = async (e: React.FormEvent) => {
+	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
+		// Read the DOM values: password managers can fill fields without React seeing a change event
+		const formData = new FormData(e.currentTarget)
+		const username = String(formData.get("username") ?? "").trim()
+		const password = String(formData.get("password") ?? "")
+
 		try {
 			if (turnstile && !turnstileToken) {
 				throw new Error("Turnstile verification is required")
@@ -42,15 +45,14 @@ export const LoginContent = () => {
 
 	return (
 		<div className="bg-surface-container-low w-full max-w-md rounded-[32px] p-7 sm:p-9">
-			<div className="mb-7">
-				<Button asChild variant="tonal" size="sm" className="mb-5">
-					<Link to="/">
-						<ArrowLeftIcon className="size-4" />
-						Back
+			<div className="relative mb-8 text-center">
+				<Button asChild variant="ghost" size="icon" className="absolute -top-1 -left-2">
+					<Link to="/" aria-label="Back">
+						<ArrowLeftIcon className="size-5" />
 					</Link>
 				</Button>
-				<h1 className="m3-headline-small text-on-surface">Sign in to Cozynet</h1>
-				<p className="text-on-surface-variant mt-2 text-sm">
+				<h1 className="m3-headline-small text-on-surface px-10">Sign in to Cozynet</h1>
+				<p className="text-on-surface-variant mt-2 text-sm text-balance">
 					Enter your credentials to access your arcade profile.
 				</p>
 			</div>
@@ -63,11 +65,11 @@ export const LoginContent = () => {
 					<Input
 						type="text"
 						id="username"
+						name="username"
 						placeholder="Enter your username"
 						autoComplete="username"
-						value={username}
-						onChange={e => setUsername(e.target.value)}
-						disabled={isLoading}
+						required
+						readOnly={isLoading}
 					/>
 				</div>
 
@@ -78,20 +80,21 @@ export const LoginContent = () => {
 					<Input
 						type="password"
 						id="password"
+						name="password"
 						placeholder="••••••••"
 						autoComplete="current-password"
-						value={password}
-						onChange={e => setPassword(e.target.value)}
-						disabled={isLoading}
+						required
+						readOnly={isLoading}
 					/>
 				</div>
 
 				{turnstile && (
-					<div className="pt-1">
+					<div className="min-h-[65px] pt-1">
 						<Turnstile
 							id="turnstile-1"
 							ref={refTurnstile}
 							siteKey={turnstile}
+							options={{ size: "flexible" }}
 							onSuccess={token => {
 								setTurnstileToken(token)
 								setCanSubmit(true)
@@ -112,7 +115,7 @@ export const LoginContent = () => {
 					<Button
 						type="submit"
 						size="lg"
-						disabled={!canSubmit || !username.trim() || !password.trim() || isLoading}
+						disabled={!canSubmit || isLoading}
 						className="w-full"
 					>
 						{isLoading ? <Spinner size={18} color="currentColor" /> : "Sign in"}

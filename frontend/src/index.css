@@ -955,6 +955,15 @@
 }
 
 @layer base {
+	/* Phosphor icons all share this viewBox */
+	svg[viewBox="0 0 256 256"] {
+		filter: url("#icon-inset") drop-shadow(0 1px 0 rgb(255 255 255 / 0.35));
+	}
+
+	.dark svg[viewBox="0 0 256 256"] {
+		filter: url("#icon-inset") drop-shadow(0 1px 0 rgb(255 255 255 / 0.07));
+	}
+
 	* {
 		@apply border-outline-variant outline-primary/60;
 	}
@@ -1124,14 +1133,8 @@
 	}
 
 	@keyframes m3-loading-spin {
-		0% {
-			transform: rotate(0deg) scale(1);
-		}
-		50% {
-			transform: rotate(120deg) scale(1.05);
-		}
-		100% {
-			transform: rotate(240deg) scale(1);
+		to {
+			transform: rotate(360deg);
 		}
 	}
 
@@ -1146,7 +1149,7 @@
 	}
 
 	.animate-m3-loading-spin {
-		animation: m3-loading-spin 1.3s cubic-bezier(0.38, 1.34, 0.22, 1) infinite;
+		animation: m3-loading-spin 2s linear infinite;
 		will-change: transform;
 	}
 

@@ -35,15 +35,15 @@ export function MaimaiDxScoreInfoCard({ score, className = "" }: MaimaiDxScoreIn
 				className
 			)}
 		>
-			<div className="flex h-14 items-center gap-3">
-				<div className="relative size-14 shrink-0">
-					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[12px]" />}
+			<div className="flex h-20 items-center gap-3.5">
+				<div className="relative size-20 shrink-0">
+					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[14px]" />}
 					<img
-						width={56}
-						height={56}
+						width={80}
+						height={80}
 						src={`${CDN}/maimaidx/jackets/${score.musicId}.jpg`}
 						alt={score.title ?? ""}
-						className="size-14 rounded-[12px] object-cover"
+						className="size-20 rounded-[14px] object-cover"
 						onLoad={onImageLoad}
 						style={{ display: imageLoaded ? "block" : "none" }}
 					/>
@@ -67,6 +67,10 @@ export function MaimaiDxScoreInfoCard({ score, className = "" }: MaimaiDxScoreIn
 							{formatLevel(score.difficulty)}
 						</span>
 					</div>
+
+					<div className="flex h-6 items-center gap-2">
+						<MaimaiAchievementBadges comboStatus={score.comboStatus ?? 0} syncStatus={score.syncStatus ?? 0} />
+					</div>
 				</div>
 			</div>
 
@@ -88,10 +92,6 @@ export function MaimaiDxScoreInfoCard({ score, className = "" }: MaimaiDxScoreIn
 						</div>
 					</div>
 				)}
-			</div>
-
-			<div className="flex h-6 items-center gap-2">
-				<MaimaiAchievementBadges comboStatus={score.comboStatus ?? 0} syncStatus={score.syncStatus ?? 0} />
 			</div>
 
 			{playTimestamp && (

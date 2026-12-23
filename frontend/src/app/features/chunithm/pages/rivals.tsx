@@ -5,8 +5,8 @@ import RivalCard from "@/app/features/chunithm/components/rival-card"
 import { useChunithmVersion } from "@/app/features/chunithm/hooks"
 import useRivalsManagement from "@/app/features/chunithm/hooks/use-rivals-management"
 import Header from "@/app/shared/components/common/header"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
@@ -57,9 +57,7 @@ export default function ChunithmRivals() {
 			<Container>
 				<Header title="Rivals" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={24} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

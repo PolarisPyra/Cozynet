@@ -6,8 +6,8 @@ import { Link } from "react-router-dom"
 import LeaderboardCard from "@/app/features/chunithm/components/leaderboard-card"
 import { useChunithmVersion, useLeaderboard } from "@/app/features/chunithm/hooks"
 import Header from "@/app/shared/components/common/header"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
@@ -70,9 +70,7 @@ export default function ChunithmLeaderboard() {
 			<Container>
 				<Header title="Leaderboard" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={24} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

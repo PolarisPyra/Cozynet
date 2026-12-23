@@ -10,8 +10,8 @@ import { ratingFilters, useChunithmRatingData, useChunithmVersion } from "@/app/
 import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
@@ -86,7 +86,7 @@ export default function ChunithmRatingPage() {
 
 	const viewport = useViewportContent({
 		grid: { minWidth: 320, minHeight: 214, gap: 14, minCols: 2, maxCols: 4, minRows: 1, maxRows: 4, fallback: 9 },
-		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+		table: { rowHeight: 74, headerHeight: 64, minRows: 4, fallback: 10 }
 	})
 
 	const pageSize = density === "list" ? viewport.listPageSize : viewport.gridPageSize
@@ -133,9 +133,7 @@ export default function ChunithmRatingPage() {
 			<Container>
 				<Header title="Rating" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={24} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)
@@ -179,7 +177,7 @@ export default function ChunithmRatingPage() {
 								<TableRow>
 									<TableHead>Song</TableHead>
 									<TableHead className="w-28">Chart</TableHead>
-									{filterValues.tab !== "potential" && <TableHead className="w-48">Status</TableHead>}
+									{filterValues.tab !== "potential" && <TableHead className="w-56">Status</TableHead>}
 									<TableHead className="w-36 text-right">Score</TableHead>
 									<TableHead className="w-24 text-right">Rating</TableHead>
 								</TableRow>
@@ -198,9 +196,9 @@ export default function ChunithmRatingPage() {
 													<img
 														src={`${CDN}/chunithm/jacket/${rating.jacketPath}`}
 														alt={rating.title || "Song jacket"}
-														width={40}
-														height={40}
-														className="block size-10 shrink-0 rounded-[10px] object-cover"
+														width={56}
+														height={56}
+														className="block size-14 shrink-0 rounded-[12px] object-cover"
 													/>
 													<div
 														title={rating.title || undefined}

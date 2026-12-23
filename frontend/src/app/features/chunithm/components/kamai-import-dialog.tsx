@@ -4,6 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import { CircleNotchIcon, DownloadSimpleIcon, FileArrowUpIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
+import { KamaiImportTrigger } from "@/app/shared/components/common/kamai-sync-buttons"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
 import { Checkbox } from "@/app/shared/components/ui/checkbox"
@@ -124,10 +125,7 @@ function ChunithmKamaiImportDialogView({
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button variant="tonal" size="sm">
-					<DownloadSimpleIcon className="size-4" />
-					Import
-				</Button>
+				<KamaiImportTrigger />
 			</DialogTrigger>
 
 			<DialogContent

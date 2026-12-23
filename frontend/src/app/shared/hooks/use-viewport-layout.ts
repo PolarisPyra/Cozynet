@@ -15,6 +15,7 @@ export interface ViewportTableSpec {
 	rowHeight: number
 	headerHeight?: number
 	rowGap?: number
+	maxStretch?: number
 	minRows?: number
 	maxRows?: number
 	fallback?: number
@@ -45,7 +46,8 @@ const DEFAULT_GRID: Required<ViewportGridSpec> = {
 const DEFAULT_TABLE: Required<ViewportTableSpec> = {
 	rowHeight: 60,
 	headerHeight: 48,
-	rowGap: 3,
+	rowGap: 5,
+	maxStretch: 2,
 	minRows: 3,
 	maxRows: 60,
 	fallback: 10
@@ -69,6 +71,7 @@ export function useViewportContent(options: UseViewportContentOptions = {}) {
 	const tRowH = options.table?.rowHeight ?? DEFAULT_TABLE.rowHeight
 	const tHeaderH = options.table?.headerHeight ?? DEFAULT_TABLE.headerHeight
 	const tRowGap = options.table?.rowGap ?? DEFAULT_TABLE.rowGap
+	const tMaxStretch = options.table?.maxStretch ?? DEFAULT_TABLE.maxStretch
 	const tMinRows = options.table?.minRows ?? DEFAULT_TABLE.minRows
 	const tMaxRows = options.table?.maxRows ?? DEFAULT_TABLE.maxRows
 	const tFallback = options.table?.fallback ?? DEFAULT_TABLE.fallback
@@ -116,7 +119,7 @@ export function useViewportContent(options: UseViewportContentOptions = {}) {
 			const minTrHeight = Math.max(36, scaledRowH - tRowGap - 1)
 			const rawTrHeight = availableTableH / tableRows - tRowGap
 			if (availableTableH >= tableRows * (minTrHeight + tRowGap)) {
-				const maxTrHeight = scaledRowH - tRowGap + 18
+				const maxTrHeight = scaledRowH - tRowGap + tMaxStretch
 				const fittedTrHeight = Math.floor(Math.min(rawTrHeight, maxTrHeight) * 100) / 100
 				containerEl.style.setProperty("--table-row-height", `${fittedTrHeight}px`)
 			} else {
@@ -162,6 +165,7 @@ export function useViewportContent(options: UseViewportContentOptions = {}) {
 		tRowH,
 		tHeaderH,
 		tRowGap,
+		tMaxStretch,
 		tMinRows,
 		tMaxRows
 	])

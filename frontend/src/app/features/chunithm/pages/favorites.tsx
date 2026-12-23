@@ -15,7 +15,7 @@ import {
 import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Button } from "@/app/shared/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
@@ -80,8 +80,8 @@ export default function ChunithmFavorites() {
 	}, [songs, searchQuery, deepLinkedSongId])
 
 	const viewport = useViewportContent({
-		grid: { minWidth: 280, minHeight: 100, gap: 12, minCols: 2, maxCols: 4, minRows: 2, maxRows: 8, fallback: 15 },
-		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+		grid: { minWidth: 280, minHeight: 124, gap: 12, minCols: 2, maxCols: 4, minRows: 2, maxRows: 8, fallback: 15 },
+		table: { rowHeight: 74, headerHeight: 64, minRows: 4, fallback: 10 }
 	})
 
 	const pageSize = density === "list" ? viewport.listPageSize : viewport.gridPageSize
@@ -132,9 +132,7 @@ export default function ChunithmFavorites() {
 			<Container>
 				<Header title="Favorites" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={24} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)
@@ -200,9 +198,9 @@ export default function ChunithmFavorites() {
 													<img
 														src={`${CDN}/chunithm/jacket/${song.jacketPath}`}
 														alt={song.title}
-														width={40}
-														height={40}
-														className="block size-10 shrink-0 rounded-[10px] object-cover"
+														width={56}
+														height={56}
+														className="block size-14 shrink-0 rounded-[12px] object-cover"
 													/>
 													<div
 														title={song.title}
@@ -227,7 +225,7 @@ export default function ChunithmFavorites() {
 													className={isFavorited ? "bg-error-container text-on-error-container hover:bg-error-container/85" : undefined}
 												>
 													<HeartIcon
-														weight={isFavorited ? "fill" : "duotone"}
+														weight={isFavorited ? "fill" : "bold"}
 														className={isFavorited ? "size-[18px]" : "text-on-surface-variant size-[18px]"}
 													/>
 												</Button>

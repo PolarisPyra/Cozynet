@@ -7,7 +7,7 @@ import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import { useScorePageState } from "@/app/shared/hooks/use-score-page-state"
@@ -21,7 +21,7 @@ export function PopnScoresPage() {
 
 	const viewport = useViewportContent({
 		grid: { minWidth: 320, minHeight: 184, gap: 14, minCols: 2, maxCols: 4, minRows: 2, maxRows: 5, fallback: 9 },
-		table: { rowHeight: 60, headerHeight: 58, minRows: 4, fallback: 10 }
+		table: { rowHeight: 60, headerHeight: 64, minRows: 4, fallback: 10 }
 	})
 
 	const {
@@ -52,9 +52,7 @@ export function PopnScoresPage() {
 			<Container>
 				<Header title="Scores" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

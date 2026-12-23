@@ -20,6 +20,8 @@ const SIDEBAR_WIDTH_MOBILE = "18.5rem"
 const SIDEBAR_WIDTH_ICON = "4.25rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
+const SIDEBAR_SLIDE: KeyframeAnimationOptions = { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+
 type SidebarContextProps = {
 	state: "expanded" | "collapsed"
 	open: boolean
@@ -130,6 +132,31 @@ function SidebarProvider({
 	)
 }
 
+/**
+ * Slides an element by the sidebar's width whenever the sidebar toggles, ending at its normal
+ * position. The sidebar and the page panel both use it, so they always move together.
+ */
+function useSidebarSlide(ref: React.RefObject<HTMLElement | null>, side: "left" | "right" = "left") {
+	const { open, isMobile } = useSidebar()
+	const previousOpen = React.useRef(open)
+
+	React.useLayoutEffect(() => {
+		if (previousOpen.current === open) return
+		previousOpen.current = open
+
+		const element = ref.current
+		if (!element || isMobile || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+
+		// Start from where the element is on screen, so toggling again mid-slide doesn't jump.
+		const currentX = new DOMMatrixReadOnly(getComputedStyle(element).transform).m41
+		const sidebarWidth = parseFloat(SIDEBAR_WIDTH) * parseFloat(getComputedStyle(document.documentElement).fontSize)
+		const fromX = currentX + (open === (side === "left") ? -sidebarWidth : sidebarWidth)
+
+		for (const animation of element.getAnimations()) animation.cancel()
+		element.animate([{ transform: `translateX(${fromX}px)` }, { transform: "translateX(0)" }], SIDEBAR_SLIDE)
+	}, [ref, side, open, isMobile])
+}
+
 function Sidebar({
 	side = "left",
 	variant = "sidebar",
@@ -143,6 +170,8 @@ function Sidebar({
 	collapsible?: "offcanvas" | "icon" | "none"
 }) {
 	const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+	const containerRef = React.useRef<HTMLDivElement>(null)
+	useSidebarSlide(containerRef, side)
 
 	if (collapsible === "none") {
 		return (
@@ -196,7 +225,7 @@ function Sidebar({
 			<div
 				data-slot="sidebar-gap"
 				className={cn(
-					"relative w-(--sidebar-width) bg-transparent transition-[width] duration-300 ease-[cubic-bezier(0.38,1.21,0.22,1)]",
+					"relative w-(--sidebar-width) bg-transparent",
 					"group-data-[collapsible=offcanvas]:w-0",
 					"group-data-[side=right]:rotate-180",
 					variant === "floating" || variant === "inset"
@@ -205,12 +234,13 @@ function Sidebar({
 				)}
 			/>
 			<div
+				ref={containerRef}
 				data-slot="sidebar-container"
 				className={cn(
-					"fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-300 ease-[cubic-bezier(0.38,1.21,0.22,1)] md:flex",
+					"fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) md:flex",
 					side === "left"
-						? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
-						: "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
+						? "left-0 group-data-[collapsible=offcanvas]:-translate-x-full"
+						: "right-0 group-data-[collapsible=offcanvas]:translate-x-full",
 					variant === "floating" || variant === "inset"
 						? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
 						: "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
@@ -288,6 +318,29 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
 			)}
 			{...props}
 		/>
+	)
+}
+
+/**
+ * Page area beside a left offcanvas sidebar. Its width changes once per toggle, then it slides into
+ * place with a transform. Animating the width instead repaints the whole page on every frame.
+ */
+function SidebarPanel({ className, children }: { className?: string; children: React.ReactNode }) {
+	const panelRef = React.useRef<HTMLDivElement>(null)
+	useSidebarSlide(panelRef)
+
+	return (
+		<div className="relative flex min-h-0 min-w-0 flex-1 flex-col md:my-2.5 md:mr-2.5">
+			{/* Fills the strip on the right that the panel hasn't reached yet while the sidebar opens */}
+			<div aria-hidden="true" className={cn("absolute inset-y-0 right-0 left-1/3 hidden md:block", className)} />
+			<div
+				ref={panelRef}
+				data-slot="sidebar-panel"
+				className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden", className)}
+			>
+				{children}
+			</div>
+		</div>
 	)
 }
 
@@ -662,6 +715,7 @@ export {
 	SidebarMenuSub,
 	SidebarMenuSubButton,
 	SidebarMenuSubItem,
+	SidebarPanel,
 	SidebarProvider,
 	SidebarRail,
 	SidebarSeparator,

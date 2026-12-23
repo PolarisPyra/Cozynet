@@ -11,7 +11,7 @@ import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
 import { KamaiSyncButtons } from "@/app/shared/components/common/kamai-sync-buttons"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { useScorePageState } from "@/app/shared/hooks/use-score-page-state"
 import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
@@ -27,7 +27,7 @@ export function OngekiScorePage() {
 
 	const viewport = useViewportContent({
 		grid: { minWidth: 330, minHeight: 214, gap: 14, minCols: 2, maxCols: 4, minRows: 1, maxRows: 4, fallback: 9 },
-		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+		table: { rowHeight: 74, headerHeight: 64, minRows: 4, fallback: 10 }
 	})
 
 	const {
@@ -86,9 +86,7 @@ export function OngekiScorePage() {
 			<Container>
 				<Header title="Scores" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

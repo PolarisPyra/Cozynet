@@ -34,12 +34,12 @@ export const ChunithmAchievementBadges = function ({
 	}
 
 	return (
-		<div className="flex flex-nowrap items-center gap-1.5">
+		<div className="flex min-w-0 flex-nowrap items-center gap-1.5">
 			{hasClear && (
 				<img
 					src={`${CDN}/chunithm/badges/filled/${clearBadge}.webp`}
 					alt={`${clearBadge.charAt(0).toUpperCase() + clearBadge.slice(1)} Badge`}
-					className="h-auto max-h-4 w-auto max-w-[74px] object-contain"
+					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
 				/>
 			)}
 
@@ -47,19 +47,19 @@ export const ChunithmAchievementBadges = function ({
 				<img
 					src={`${CDN}/chunithm/badges/filled/alljusticecritical.webp`}
 					alt="AJC Badge"
-					className="h-auto max-h-4 w-auto max-w-[74px] object-contain"
+					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
 				/>
 			) : isAllJustice === 1 ? (
 				<img
 					src={`${CDN}/chunithm/badges/filled/alljustice.webp`}
 					alt="AJ Badge"
-					className="h-auto max-h-4 w-auto max-w-[74px] object-contain"
+					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
 				/>
 			) : isFullCombo === 1 ? (
 				<img
 					src={`${CDN}/chunithm/badges/filled/fullcombo.webp`}
 					alt="FC Badge"
-					className="h-auto max-h-4 w-auto max-w-[74px] object-contain"
+					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
 				/>
 			) : null}
 
@@ -67,13 +67,13 @@ export const ChunithmAchievementBadges = function ({
 				<img
 					src={`${CDN}/chunithm/badges/filled/fullchain_rainbow.webp`}
 					alt="Full Chain Rainbow"
-					className="h-auto max-h-4 w-auto max-w-[40px] object-contain"
+					className="h-auto max-h-5 w-auto max-w-[50px] min-w-0 object-contain"
 				/>
 			) : fullChainKind === 1 ? (
 				<img
 					src={`${CDN}/chunithm/badges/filled/fullchain.webp`}
 					alt="Full Chain"
-					className="h-auto max-h-4 w-auto max-w-[40px] object-contain"
+					className="h-auto max-h-5 w-auto max-w-[50px] min-w-0 object-contain"
 				/>
 			) : null}
 		</div>

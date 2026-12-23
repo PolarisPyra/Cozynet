@@ -80,9 +80,9 @@ export function OngekiScoreTable({ scores, version }: OngekiScoreTableProps) {
 									<img
 										src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
 										alt={score.title || "Song jacket"}
-										width={40}
-										height={40}
-										className="block size-10 shrink-0 rounded-[10px] object-cover"
+										width={56}
+										height={56}
+										className="block size-14 shrink-0 rounded-[12px] object-cover"
 									/>
 									<div className="min-w-0">
 										<div

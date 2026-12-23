@@ -46,10 +46,21 @@ export function M3LoadingIndicator({
 	contained?: boolean
 	className?: string
 }) {
+	const ref = React.useRef<HTMLDivElement>(null)
+
+	// Page loads swap one indicator for another. Starting them all at the document's time zero keeps
+	// them in phase, so the star doesn't jump back to its first frame at each swap.
+	React.useLayoutEffect(() => {
+		for (const animation of ref.current?.getAnimations({ subtree: true }) ?? []) {
+			animation.startTime = 0
+		}
+	}, [])
+
 	const glyphSize = contained ? Math.max(18, Math.round(size * 0.68)) : size
 
 	return (
 		<div
+			ref={ref}
 			role="status"
 			aria-label="Loading"
 			style={{ width: size, height: size }}

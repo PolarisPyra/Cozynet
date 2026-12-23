@@ -34,19 +34,32 @@ function cloneData(data: Uint8Array) {
 	return new Uint8Array(data)
 }
 
+/** All zeros is the editor's own placeholder, not an ICF that failed to load. */
+function isBlank(data: Uint8Array) {
+	return data.every(byte => byte === 0)
+}
+
+function getEmptyState(): EditorState {
+	return { data: cloneData(EMPTY_DATA), entries: ["SXXXACA0"], error: "" }
+}
+
 function getInitialState(): EditorState {
 	if (typeof window === "undefined") {
-		return { data: cloneData(EMPTY_DATA), entries: ["SXXXACA0"], error: "" }
+		return getEmptyState()
 	}
 
 	const stored = window.localStorage.getItem(STORAGE_KEY)
 	if (!stored) {
-		return { data: cloneData(EMPTY_DATA), entries: ["SXXXACA0"], error: "" }
+		return getEmptyState()
 	}
 
 	const bytes = hexToBin(stored)
 	if (!bytes) {
-		return { data: cloneData(EMPTY_DATA), entries: ["SXXXACA0"], error: "Saved ICF state invalid" }
+		return { ...getEmptyState(), error: "Saved ICF state invalid" }
+	}
+
+	if (isBlank(bytes)) {
+		return getEmptyState()
 	}
 
 	return {
@@ -181,6 +194,11 @@ export const IcfEditor = function () {
 				return
 			}
 
+			if (isBlank(decoded)) {
+				setState({ ...getEmptyState(), data: cloneData(decoded) })
+				return
+			}
+
 			let data: Uint8Array = decoded
 			if (!showDecryptedDump) {
 				const decrypted = await decryptIcf(decoded)
@@ -206,7 +224,9 @@ export const IcfEditor = function () {
 	)
 
 	const handleDumpBlur = useCallback(() => {
-		if (!state.error) {
+		if (isBlank(state.data)) {
+			window.localStorage.removeItem(STORAGE_KEY)
+		} else if (!state.error) {
 			persist(state.data)
 		}
 	}, [persist, state.data, state.error])
@@ -239,7 +259,7 @@ export const IcfEditor = function () {
 
 	const handleReset = useCallback(() => {
 		window.localStorage.removeItem(STORAGE_KEY)
-		setState({ data: cloneData(EMPTY_DATA), entries: ["SXXXACA0"], error: "" })
+		setState(getEmptyState())
 	}, [])
 
 	return (
@@ -271,7 +291,7 @@ export const IcfEditor = function () {
 						<FileArrowUpIcon className="size-4" />
 						Load ICF
 					</Button>
-					<Button size="sm" onClick={() => void handleSave()} disabled={Boolean(state.error) || isBusy}>
+					<Button size="sm" onClick={() => void handleSave()} disabled={Boolean(state.error) || isBlank(state.data) || isBusy}>
 						<DownloadSimpleIcon className="size-4" />
 						Export ICF
 					</Button>

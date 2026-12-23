@@ -8,7 +8,7 @@ import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colo
 import { useAccentColorContext } from "@/app/shared/components/accent-color-provider"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Avatar, AvatarFallback } from "@/app/shared/components/ui/avatar"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
@@ -242,9 +242,7 @@ function GameProfiles() {
 
 	if (isLoading) {
 		return (
-			<div className="flex flex-1 items-center justify-center">
-				<Spinner size={32} />
-			</div>
+			<PageLoader />
 		)
 	}
 	if (!data) return null

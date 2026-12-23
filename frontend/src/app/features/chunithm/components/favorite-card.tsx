@@ -38,16 +38,16 @@ export const FavoriteCard = function ({
 		<div
 			className={cn(
 				"bg-surface-container-low flex items-center justify-between gap-3 rounded-[24px] p-4",
-				isGrid ? "min-h-24" : "min-h-20"
+				isGrid ? "min-h-30" : "min-h-28"
 			)}
 		>
 			<div className="flex min-w-0 flex-1 items-center gap-3.5">
 				<img
-					width={isGrid ? 64 : 56}
-					height={isGrid ? 64 : 56}
+					width={isGrid ? 88 : 80}
+					height={isGrid ? 88 : 80}
 					src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
 					alt={score.title}
-					className={cn("shrink-0 rounded-[14px] object-cover", isGrid ? "size-16" : "size-14")}
+					className={cn("shrink-0 rounded-[16px] object-cover", isGrid ? "size-22" : "size-20")}
 				/>
 				<div className="min-w-0">
 					<div className="font-display text-on-surface line-clamp-2 text-sm leading-snug font-semibold">
@@ -68,7 +68,7 @@ export const FavoriteCard = function ({
 				)}
 			>
 				<HeartIcon
-					weight={isFavorited ? "fill" : "duotone"}
+					weight={isFavorited ? "fill" : "bold"}
 					className={cn("size-[18px] transition-colors", !isFavorited && "text-on-surface-variant hover:text-error")}
 				/>
 			</Button>

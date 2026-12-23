@@ -12,9 +12,9 @@ import {
 	useRivals
 } from "@/app/features/ongeki/hooks"
 import Header from "@/app/shared/components/common/header"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import { RivalInfoCard } from "@/app/shared/components/common/rival-info-card"
-import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
@@ -81,9 +81,7 @@ export function OngekiRivals() {
 			<Container>
 				<Header title="Rivals" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

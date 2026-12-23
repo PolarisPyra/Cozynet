@@ -14,7 +14,7 @@ type HeaderProps = {
 
 const Header = ({ title, description, searchProps, actions }: HeaderProps) => {
 	return (
-		<header className="bg-surface/90 md:bg-surface-container-lowest/90 sticky top-0 z-40 shrink-0 backdrop-blur-md">
+		<header className="bg-surface/90 md:bg-surface-container-lowest/90 sticky top-0 z-40 shrink-0 backdrop-blur-md lg:bg-surface-container-lowest lg:backdrop-blur-none">
 			<div className="flex min-h-16 w-full flex-col justify-center gap-3 px-4 py-3 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-0 md:px-3">
 				<div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
 					<div className="flex min-w-0 items-center gap-3.5">

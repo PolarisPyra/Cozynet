@@ -78,14 +78,14 @@ export function OngekiScoreInfoCard({
 				className
 			)}
 		>
-			{/* Band 1: Header */}
-			<div className="flex h-14 items-center gap-3">
+			{/* Band 1: Header with status badges */}
+			<div className="flex h-20 items-center gap-3.5">
 				<CardImage
 					src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
 					alt={score.title ?? ""}
-					width={56}
-					height={56}
-					className="size-14 shrink-0 rounded-[12px] object-cover"
+					width={80}
+					height={80}
+					className="size-20 shrink-0 rounded-[14px] object-cover"
 				/>
 
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -106,6 +106,17 @@ export function OngekiScoreInfoCard({
 							{diffCode && <span className="opacity-80">{diffCode}</span>}
 							{formatLevel(score.level)}
 						</span>
+					</div>
+
+					<div className="flex h-6 items-center justify-between gap-3">
+						<OngekiAchievementBadges
+							isFullCombo={score.isFullCombo ?? 0}
+							isAllBreak={score.isAllBreak ?? 0}
+							isFullBell={score.isFullBell ?? 0}
+							techScore={score.techScore ?? 0}
+						/>
+
+						<PlatinumStars count={score.platinumScoreStar ?? 0} />
 					</div>
 				</div>
 			</div>
@@ -155,19 +166,7 @@ export function OngekiScoreInfoCard({
 				</div>
 			</div>
 
-			{/* Band 3: Status row */}
-			<div className="flex h-6 items-center justify-between gap-3">
-				<OngekiAchievementBadges
-					isFullCombo={score.isFullCombo ?? 0}
-					isAllBreak={score.isAllBreak ?? 0}
-					isFullBell={score.isFullBell ?? 0}
-					techScore={score.techScore ?? 0}
-				/>
-
-				<PlatinumStars count={score.platinumScoreStar ?? 0} />
-			</div>
-
-			{/* Band 4: Footer */}
+			{/* Band 3: Footer */}
 			<div className="mt-auto flex h-7 items-center justify-between gap-2 pt-0.5">
 				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-none tabular-nums">
 					{playTimestamp ?? ""}

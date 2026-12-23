@@ -228,7 +228,7 @@ const AdminUsers = () => {
 
 	const { containerRef, pageSize } = useViewportTable({
 		rowHeight: 58,
-		headerHeight: 58,
+		headerHeight: 64,
 		minRows: 5,
 		fallback: 10
 	})

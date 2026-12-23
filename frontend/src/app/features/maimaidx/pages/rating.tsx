@@ -8,7 +8,7 @@ import { ratingFilters, useMaimaiDxRatingData, useMaimaiDxVersion } from "@/app/
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
@@ -63,9 +63,7 @@ export function MaimaiDxRatingFrames() {
 			<Container>
 				<Header title="Rating" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

@@ -11,7 +11,7 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Button } from "@/app/shared/components/ui/button"
 import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
 import { Container, EmptyState } from "@/app/shared/pages/layout/layout"
@@ -376,9 +376,7 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 						</Button>
 					}
 				/>
-				<div className="flex flex-1 items-center justify-center">
-					<Spinner size={44} />
-				</div>
+				<PageLoader />
 			</Container>
 		)
 	}
@@ -440,9 +438,9 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 								)}
 							>
 								{note.tone === "warning" ? (
-									<WarningCircleIcon weight="fill" className="mt-0.5 size-4 shrink-0" />
+									<WarningCircleIcon weight="bold" className="mt-0.5 size-4 shrink-0" />
 								) : (
-									<InfoIcon weight="fill" className="mt-0.5 size-4 shrink-0" />
+									<InfoIcon weight="bold" className="mt-0.5 size-4 shrink-0" />
 								)}
 								<div>
 									<div className="font-display text-xs font-bold">{note.title}</div>

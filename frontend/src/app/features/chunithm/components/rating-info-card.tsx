@@ -62,14 +62,14 @@ export const ChunithmRatingInfoCard = function ({
 				className
 			)}
 		>
-			<div className="flex h-14 items-center gap-3">
-				<div className="relative size-14 shrink-0">
-					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[12px]" />}
+			<div className="flex h-20 items-center gap-3.5">
+				<div className="relative size-20 shrink-0">
+					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[14px]" />}
 					<img
-						width={56}
-						height={56}
+						width={80}
+						height={80}
 						src={`${CDN}/chunithm/jacket/${rating.jacketPath}`}
-						className="size-14 rounded-[12px] object-cover"
+						className="size-20 rounded-[14px] object-cover"
 						alt={rating.title ?? ""}
 						onLoad={onImageLoad}
 						style={{ display: imageLoaded ? "block" : "none" }}
@@ -105,6 +105,19 @@ export const ChunithmRatingInfoCard = function ({
 							)}
 						</span>
 					</div>
+
+					{!isPotential && (
+						<div className="flex h-6 items-center justify-between gap-3">
+							<ChunithmAchievementBadges
+								isFullCombo={rating.isFullCombo ?? 0}
+								isAllJustice={rating.isAllJustice ?? 0}
+								score={rating.score ?? 0}
+								isClear={rating.isClear ?? 0}
+								fullChainKind={rating.fullChainKind ?? 0}
+								skillId={rating.skillId}
+							/>
+						</div>
+					)}
 				</div>
 			</div>
 
@@ -148,19 +161,6 @@ export const ChunithmRatingInfoCard = function ({
 							)}
 						</div>
 					</div>
-				</div>
-			)}
-
-			{!isPotential && (
-				<div className="flex h-6 items-center justify-between gap-3">
-					<ChunithmAchievementBadges
-						isFullCombo={rating.isFullCombo ?? 0}
-						isAllJustice={rating.isAllJustice ?? 0}
-						score={rating.score ?? 0}
-						isClear={rating.isClear ?? 0}
-						fullChainKind={rating.fullChainKind ?? 0}
-						skillId={rating.skillId}
-					/>
 				</div>
 			)}
 

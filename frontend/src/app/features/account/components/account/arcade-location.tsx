@@ -134,7 +134,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 					</AlertDescription>
 				</Alert>
 			) : (
-				<div className="max-w-md space-y-4">
+				<div className="space-y-3.5">
 					<div className="space-y-1.5">
 						<Label className="text-on-surface-variant text-xs font-semibold">Arcade</Label>
 						<Popover open={openArcade} onOpenChange={setOpenArcade}>
@@ -143,7 +143,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 									variant="tonal"
 									role="combobox"
 									aria-expanded={openArcade}
-									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-9 w-full justify-between rounded-[12px] px-4 text-xs font-normal"
 								>
 									<span className="truncate">{selectedArcade ? selectedArcade.name : "Choose an arcade"}</span>
 									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
@@ -194,7 +194,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 									role="combobox"
 									aria-expanded={openCountry}
 									disabled={!selectedArcade}
-									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-9 w-full justify-between rounded-[12px] px-4 text-xs font-normal"
 								>
 									<span className="truncate">{selectedCountry || "Select country"}</span>
 									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
@@ -243,7 +243,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 									role="combobox"
 									aria-expanded={openState}
 									disabled={!selectedCountry}
-									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-9 w-full justify-between rounded-[12px] px-4 text-xs font-normal"
 								>
 									<span className="truncate">{selectedState || "Select state or region"}</span>
 									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
@@ -282,8 +282,8 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 						</Popover>
 					</div>
 
-					<div className="pt-1">
-						<Button onClick={handleSubmit} disabled={!isFormValid || isPending}>
+					<div className="flex justify-end pt-1">
+						<Button size="sm" className="h-9 px-4" onClick={handleSubmit} disabled={!isFormValid || isPending}>
 							{isPending && <Spinner size={16} color="currentColor" />}
 							{isPending ? "Updating..." : "Update Location"}
 						</Button>

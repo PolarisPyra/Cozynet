@@ -6,7 +6,7 @@ import { useScoreLeaderboard } from "@/app/features/ongeki/hooks/use-score-leade
 import { useOngekiVersion } from "@/app/features/ongeki/hooks/use-version"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Card } from "@/app/shared/components/ui/card"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
@@ -25,6 +25,7 @@ const OngekiSongLeaderboard = () => {
 		rowHeight: 74,
 		headerHeight: 4,
 		rowGap: 0,
+		maxStretch: 18,
 		minRows: 3,
 		fallback: 8
 	})
@@ -37,9 +38,7 @@ const OngekiSongLeaderboard = () => {
 			<Container>
 				<Header title="Song Leaderboard" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)
@@ -74,7 +73,7 @@ const OngekiSongLeaderboard = () => {
 						<img
 							src={`${CDN}/ongeki/jacket/${data.song.jacketPath}`}
 							alt={data.song.title}
-							className="size-16 shrink-0 rounded-[14px] object-cover"
+							className="size-24 shrink-0 rounded-[18px] object-cover"
 						/>
 						<div className="min-w-0 flex-1 space-y-1.5">
 							<div className="flex flex-wrap items-center justify-between gap-2">

@@ -301,9 +301,9 @@ export function PatchContainerPanel({
 								)}
 							>
 								{activeValidation.isFullMatch ? (
-									<CheckCircleIcon weight="fill" className="size-4" />
+									<CheckCircleIcon weight="bold" className="size-4" />
 								) : (
-									<WarningCircleIcon weight="fill" className="size-4" />
+									<WarningCircleIcon weight="bold" className="size-4" />
 								)}
 								{activeValidation.isFullMatch ? "Verified 100% match" : "Partial match"}
 							</span>
@@ -313,14 +313,14 @@ export function PatchContainerPanel({
 
 				{session?.crackProofError && (
 					<div className="bg-error-container text-on-error-container flex items-start gap-2.5 rounded-[18px] px-4 py-3 text-sm font-medium">
-						<WarningCircleIcon weight="fill" className="mt-0.5 size-5 shrink-0" />
+						<WarningCircleIcon weight="bold" className="mt-0.5 size-5 shrink-0" />
 						<span>{session.crackProofError}</span>
 					</div>
 				)}
 
 				{hasNoFullMatch && (
 					<div className="bg-error-container text-on-error-container flex items-start gap-2.5 rounded-[18px] px-4 py-3 text-sm font-medium">
-						<WarningCircleIcon weight="fill" className="mt-0.5 size-5 shrink-0" />
+						<WarningCircleIcon weight="bold" className="mt-0.5 size-5 shrink-0" />
 						<span>
 							No version definition was a 100% match for this file. Check the match percentages below and use Force
 							Load if you still want to inspect or patch it.

@@ -7,8 +7,8 @@ import { MaimaiDxSongInfoCard } from "@/app/features/maimaidx/components/song-in
 import { songFilters, useMaimaiDxSongs, useMaimaiDxVersion } from "@/app/features/maimaidx/hooks"
 import Header from "@/app/shared/components/common/header"
 import { MultiFilter } from "@/app/shared/components/common/multi-filter"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
@@ -70,9 +70,7 @@ export function MaimaiDxAllSongs() {
 			<Container>
 				<Header title="All Songs" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

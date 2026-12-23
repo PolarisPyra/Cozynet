@@ -5,8 +5,8 @@ import { SlidersHorizontalIcon, TrophyIcon } from "@phosphor-icons/react"
 import LeaderboardCard from "@/app/features/ongeki/components/leaderboard-card"
 import { useLeaderboard, useOngekiVersion } from "@/app/features/ongeki/hooks"
 import Header from "@/app/shared/components/common/header"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
@@ -69,9 +69,7 @@ export default function OngekiLeaderboard() {
 			<Container>
 				<Header title="Leaderboard" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

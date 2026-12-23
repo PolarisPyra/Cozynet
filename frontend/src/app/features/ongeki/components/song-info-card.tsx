@@ -29,9 +29,9 @@ export function SongInfoCard({ score, levelColorBadge, className, jacketArt }: C
 				<CardImage
 					src={`${CDN}/${jacketArt}/${score.jacketPath ?? ""}`}
 					alt={song.title ?? ""}
-					width={64}
-					height={64}
-					className="size-16 shrink-0 rounded-[14px] object-cover"
+					width={88}
+					height={88}
+					className="size-22 shrink-0 rounded-[16px] object-cover"
 				/>
 				<div className="min-w-0 flex-1">
 					<h3 className="font-display text-on-surface mb-1 line-clamp-2 text-sm leading-snug font-semibold break-words">

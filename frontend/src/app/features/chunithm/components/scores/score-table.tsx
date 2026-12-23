@@ -37,7 +37,7 @@ export function ChunithmScoreTable({ scores, version }: ChunithmScoreTableProps)
 				<TableRow>
 					<TableHead>Song</TableHead>
 					<TableHead className="w-28">Chart</TableHead>
-					<TableHead className="w-48">Status</TableHead>
+					<TableHead className="w-56">Status</TableHead>
 					<TableHead className="w-36 text-right">Score</TableHead>
 					<TableHead className="w-24 text-right">Play</TableHead>
 					<TableHead className="w-24 text-right">Player</TableHead>
@@ -60,9 +60,9 @@ export function ChunithmScoreTable({ scores, version }: ChunithmScoreTableProps)
 									<img
 										src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
 										alt={score.title || "Song jacket"}
-										width={40}
-										height={40}
-										className="block size-10 shrink-0 rounded-[10px] object-cover"
+										width={56}
+										height={56}
+										className="block size-14 shrink-0 rounded-[12px] object-cover"
 									/>
 									<div className="min-w-0">
 										<div

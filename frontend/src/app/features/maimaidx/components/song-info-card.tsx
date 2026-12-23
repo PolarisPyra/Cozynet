@@ -24,14 +24,14 @@ export function MaimaiDxSongInfoCard({
 	return (
 		<div className="bg-surface-container-low flex h-full min-h-[180px] flex-col rounded-[24px] p-4">
 			<div className="mb-3 flex items-start gap-3">
-				<div className="relative size-16 shrink-0">
-					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[14px]" />}
+				<div className="relative size-22 shrink-0">
+					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[16px]" />}
 					<img
-						width={64}
-						height={64}
+						width={88}
+						height={88}
 						src={`${CDN}/${jacketArt}/${song.jacketPath}`}
 						alt={song.title ?? ""}
-						className="size-16 shrink-0 rounded-[14px] object-cover"
+						className="size-22 shrink-0 rounded-[16px] object-cover"
 						onLoad={onImageLoad}
 						style={{ display: imageLoaded ? "block" : "none" }}
 					/>

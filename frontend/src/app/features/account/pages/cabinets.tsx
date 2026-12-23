@@ -12,7 +12,7 @@ import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 
 const CabinetsPage = () => {
 	const { data: currentArcades, isLoading } = useCurrentArcade()
-	const { containerRef, pageSize } = useViewportTable({ rowHeight: 58, headerHeight: 112, fallback: 10 })
+	const { containerRef, pageSize } = useViewportTable({ rowHeight: 58, headerHeight: 118, fallback: 10 })
 	const { page, setPage, totalPages, paged } = usePagination(currentArcades ?? [], pageSize)
 
 	return (

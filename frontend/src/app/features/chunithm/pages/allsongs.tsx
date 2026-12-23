@@ -9,8 +9,8 @@ import useGroupedSongs from "@/app/features/chunithm/hooks/use-grouped-songs"
 import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import Spinner from "@/app/shared/components/common/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
@@ -64,8 +64,8 @@ export default function ChunithmAllSongs() {
 	)
 
 	const viewport = useViewportContent({
-		grid: { minWidth: 290, minHeight: 198, gap: 14, minCols: 2, maxCols: 4, minRows: 2, maxRows: 5, fallback: 12 },
-		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+		grid: { minWidth: 290, minHeight: 208, gap: 14, minCols: 2, maxCols: 4, minRows: 2, maxRows: 5, fallback: 12 },
+		table: { rowHeight: 74, headerHeight: 64, minRows: 4, fallback: 10 }
 	})
 
 	const pageSize = viewMode === "list" ? viewport.listPageSize : viewport.gridPageSize
@@ -96,9 +96,7 @@ export default function ChunithmAllSongs() {
 			<Container>
 				<Header title="All Songs" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={24} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)
@@ -155,9 +153,9 @@ export default function ChunithmAllSongs() {
 												<img
 													src={`${CDN}/chunithm/jacket/${song.jacketPath}`}
 													alt={song.title || "Song jacket"}
-													width={40}
-													height={40}
-													className="block size-10 shrink-0 rounded-[10px] object-cover"
+													width={56}
+													height={56}
+													className="block size-14 shrink-0 rounded-[12px] object-cover"
 												/>
 												<div className="min-w-0">
 													<div

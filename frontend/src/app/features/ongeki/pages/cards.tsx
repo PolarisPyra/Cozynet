@@ -7,7 +7,7 @@ import { DeckBuilderDock } from "@/app/features/ongeki/components/cards/deck-bui
 import { cardFilters, useOngekiCards, useOngekiDecks } from "@/app/features/ongeki/hooks"
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Button } from "@/app/shared/components/ui/button"
 import { Progress } from "@/app/shared/components/ui/progress"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
@@ -133,9 +133,7 @@ export default function OngekiDeckManagementPage() {
 			<Container>
 				<Header title="Deck Builder" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

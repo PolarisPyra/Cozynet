@@ -234,7 +234,7 @@ function ChunithmUserboxStudio({ isVerseOrAbove }: { isVerseOrAbove: boolean }) 
 						ref={tabListRef}
 						role="tablist"
 						aria-label="Userbox categories"
-						className="bg-surface-container-low relative flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-[28px] p-1.5 sm:flex-wrap sm:overflow-visible"
+						className="bg-surface-container-low relative flex w-fit max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-[28px] p-1.5 sm:flex-wrap sm:overflow-visible"
 					>
 						<SlidingIndicator containerRef={tabListRef} activeKey={`${activeTab}-${isVerseOrAbove}`} />
 						{tabs.map(({ value, label, Icon }) => {
@@ -249,7 +249,7 @@ function ChunithmUserboxStudio({ isVerseOrAbove }: { isVerseOrAbove: boolean }) 
 									aria-selected={active}
 									onClick={() => setActiveTab(value)}
 									className={cn(
-										"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors duration-200 outline-none select-none sm:flex-1 sm:basis-[7.5rem] sm:text-sm",
+										"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors duration-200 outline-none select-none sm:text-sm",
 										active
 											? "text-on-primary"
 											: "text-on-surface-variant hover:bg-surface-container-high/65 hover:text-on-surface"

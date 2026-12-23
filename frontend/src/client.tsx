@@ -6,11 +6,12 @@ import { createRoot } from "react-dom/client"
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom"
 
 import { useIsAdmin } from "@/app/features/admin/hooks"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Toaster } from "@/app/shared/components/ui/sonner"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
-import { verifySessionRequest } from "@/app/shared/hooks/auth/use-verify-session"
+import { startSession } from "@/app/shared/hooks/auth/remembered-session"
 import {
+	lazyPage,
 	loadAccount,
 	loadAccountAllnet,
 	loadAccountBemani,
@@ -50,13 +51,14 @@ import {
 	loadSignUpContent,
 	loadWelcomeContent,
 	loadWelcomePage,
+	preloadRemainingRoutes,
 	preloadRoute
 } from "@/app/shared/utils/route-loaders"
 
 import { AccentColorProvider } from "./app/shared/components/accent-color-provider"
 import { SidebarComponent } from "./app/shared/components/common/sidebar"
 import { ThemeProvider } from "./app/shared/components/theme-provider"
-import { SidebarProvider } from "./app/shared/components/ui/sidebar"
+import { SidebarPanel, SidebarProvider } from "./app/shared/components/ui/sidebar"
 import { AuthProvider } from "./app/shared/context/auth"
 import { ProtectedRoute } from "./app/shared/utils/protected"
 import "@fontsource-variable/figtree"
@@ -64,45 +66,45 @@ import "@fontsource-variable/jetbrains-mono"
 import "./index.css"
 
 // Lazy-load pages and feature components to minimize initial JS payload
-const WelcomePage = React.lazy(loadWelcomePage)
-const WelcomeContent = React.lazy(loadWelcomeContent)
-const LoginContent = React.lazy(loadLoginContent)
-const SignUpContent = React.lazy(loadSignUpContent)
-const ServerNews = React.lazy(loadServerNews)
-const NotFound = React.lazy(loadNotFound)
-const Account = React.lazy(loadAccount)
-const AccountAllnet = React.lazy(loadAccountAllnet)
-const AccountBemani = React.lazy(loadAccountBemani)
-const AccountCabinets = React.lazy(loadAccountCabinets)
-const AccountGeneral = React.lazy(loadAccountGeneral)
-const ProfilePage = React.lazy(loadProfilePage)
-const AdminUsers = React.lazy(loadAdminUsers)
-const IcfEditorPage = React.lazy(loadIcfEditorPage)
-const ChunithmAllSongs = React.lazy(loadChunithmAllSongs)
-const ChunithmFavorites = React.lazy(loadChunithmFavorites)
-const ChunithmLeaderboard = React.lazy(loadChunithmLeaderboard)
-const ChunithmProfile = React.lazy(loadChunithmProfile)
-const ChunithmRatingBaseList = React.lazy(loadChunithmRating)
-const ChunithmRivals = React.lazy(loadChunithmRivals)
-const ChunithmScorePage = React.lazy(loadChunithmScores)
-const ChunithmSettingsPage = React.lazy(loadChunithmSettings)
-const ChunithmSongLeaderboard = React.lazy(loadChunithmSongLeaderboard)
-const ChunithmUserbox = React.lazy(loadChunithmUserbox)
-const OngekiAllSongs = React.lazy(loadOngekiAllSongs)
-const OngekiCards = React.lazy(loadOngekiCards)
-const OngekiLeaderboard = React.lazy(loadOngekiLeaderboard)
-const OngekiProfile = React.lazy(loadOngekiProfile)
-const OngekiRatingFrames = React.lazy(loadOngekiRating)
-const OngekiRivals = React.lazy(loadOngekiRivals)
-const OngekiScorePage = React.lazy(loadOngekiScores)
-const OngekiSettingsPage = React.lazy(loadOngekiSettings)
-const OngekiSongLeaderboard = React.lazy(loadOngekiSongLeaderboard)
-const OngekiUserbox = React.lazy(loadOngekiUserbox)
-const PopnAllSongs = React.lazy(loadPopnAllSongs)
-const PopnScorePage = React.lazy(loadPopnScores)
-const PopnSettingsPage = React.lazy(loadPopnSettings)
-const FsdecryptPage = React.lazy(loadFsdecryptPage)
-const PatcherPage = React.lazy(loadPatcherPage)
+const WelcomePage = lazyPage(loadWelcomePage)
+const WelcomeContent = lazyPage(loadWelcomeContent)
+const LoginContent = lazyPage(loadLoginContent)
+const SignUpContent = lazyPage(loadSignUpContent)
+const ServerNews = lazyPage(loadServerNews)
+const NotFound = lazyPage(loadNotFound)
+const Account = lazyPage(loadAccount)
+const AccountAllnet = lazyPage(loadAccountAllnet)
+const AccountBemani = lazyPage(loadAccountBemani)
+const AccountCabinets = lazyPage(loadAccountCabinets)
+const AccountGeneral = lazyPage(loadAccountGeneral)
+const ProfilePage = lazyPage(loadProfilePage)
+const AdminUsers = lazyPage(loadAdminUsers)
+const IcfEditorPage = lazyPage(loadIcfEditorPage)
+const ChunithmAllSongs = lazyPage(loadChunithmAllSongs)
+const ChunithmFavorites = lazyPage(loadChunithmFavorites)
+const ChunithmLeaderboard = lazyPage(loadChunithmLeaderboard)
+const ChunithmProfile = lazyPage(loadChunithmProfile)
+const ChunithmRatingBaseList = lazyPage(loadChunithmRating)
+const ChunithmRivals = lazyPage(loadChunithmRivals)
+const ChunithmScorePage = lazyPage(loadChunithmScores)
+const ChunithmSettingsPage = lazyPage(loadChunithmSettings)
+const ChunithmSongLeaderboard = lazyPage(loadChunithmSongLeaderboard)
+const ChunithmUserbox = lazyPage(loadChunithmUserbox)
+const OngekiAllSongs = lazyPage(loadOngekiAllSongs)
+const OngekiCards = lazyPage(loadOngekiCards)
+const OngekiLeaderboard = lazyPage(loadOngekiLeaderboard)
+const OngekiProfile = lazyPage(loadOngekiProfile)
+const OngekiRatingFrames = lazyPage(loadOngekiRating)
+const OngekiRivals = lazyPage(loadOngekiRivals)
+const OngekiScorePage = lazyPage(loadOngekiScores)
+const OngekiSettingsPage = lazyPage(loadOngekiSettings)
+const OngekiSongLeaderboard = lazyPage(loadOngekiSongLeaderboard)
+const OngekiUserbox = lazyPage(loadOngekiUserbox)
+const PopnAllSongs = lazyPage(loadPopnAllSongs)
+const PopnScorePage = lazyPage(loadPopnScores)
+const PopnSettingsPage = lazyPage(loadPopnSettings)
+const FsdecryptPage = lazyPage(loadFsdecryptPage)
+const PatcherPage = lazyPage(loadPatcherPage)
 
 const queryClient = new QueryClient({
 	defaultOptions: {
@@ -116,12 +118,9 @@ const queryClient = new QueryClient({
 })
 
 // Kick off route chunk download and session verification immediately in parallel before React mounts
-preloadRoute(window.location.pathname)
-void queryClient.prefetchQuery({
-	queryKey: ["auth", "verify"],
-	queryFn: verifySessionRequest,
-	staleTime: 5 * 60 * 1000
-})
+const firstPage = preloadRoute(window.location.pathname)
+startSession(queryClient)
+preloadRemainingRoutes()
 
 function AdminRoute() {
 	const { isLoading } = useAuth()
@@ -129,9 +128,7 @@ function AdminRoute() {
 
 	if (isLoading) {
 		return (
-			<div className="flex flex-1 items-center justify-center">
-				<Spinner size={44} />
-			</div>
+			<PageLoader />
 		)
 	}
 
@@ -163,8 +160,26 @@ function VisualViewportHeightUpdater() {
 	return null
 }
 
+// Inner shadow along the top edge of every icon stroke, used by the icon rule in index.css.
+const IconInsetFilter = () => (
+	<svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">
+		<filter id="icon-inset" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+			<feOffset in="SourceAlpha" dy="0.6" result="offset" />
+			<feGaussianBlur in="offset" stdDeviation="0.35" result="blurred" />
+			<feComposite in="SourceAlpha" in2="blurred" operator="out" result="edge" />
+			<feFlood floodColor="#000" floodOpacity="0.28" />
+			<feComposite in2="edge" operator="in" result="shade" />
+			<feMerge>
+				<feMergeNode in="SourceGraphic" />
+				<feMergeNode in="shade" />
+			</feMerge>
+		</filter>
+	</svg>
+)
+
 const app = (
-	<IconContext.Provider value={{ size: 20, weight: "duotone" }}>
+	<IconContext.Provider value={{ size: 20, weight: "bold" }}>
+		<IconInsetFilter />
 		<QueryClientProvider client={queryClient}>
 		<BrowserRouter useTransitions={false}>
 			<AuthProvider>
@@ -174,9 +189,7 @@ const app = (
 						<Toaster />
 						<Suspense
 							fallback={
-								<div className="bg-surface flex min-h-screen items-center justify-center">
-									<Spinner size={48} />
-								</div>
+								<PageLoader fullScreen />
 							}
 						>
 							<Routes>
@@ -192,17 +205,15 @@ const app = (
 											<div className="bg-surface-container text-on-surface flex h-[var(--visual-viewport-height,100dvh)] overflow-hidden">
 												<SidebarProvider>
 													<SidebarComponent />
-													<div className="bg-surface md:bg-surface-container-lowest flex min-h-0 flex-1 flex-col overflow-hidden md:my-2.5 md:mr-2.5 md:rounded-[2rem]">
+													<SidebarPanel className="bg-surface md:bg-surface-container-lowest md:rounded-[2rem]">
 														<Suspense
 															fallback={
-																<div className="flex flex-1 items-center justify-center">
-																	<Spinner size={44} />
-																</div>
+																<PageLoader />
 															}
 														>
 															<Outlet />
 														</Suspense>
-													</div>
+													</SidebarPanel>
 												</SidebarProvider>
 											</div>
 										}
@@ -265,4 +276,17 @@ const app = (
 )
 
 const root = createRoot(document.getElementById("root") as HTMLElement)
-root.render(env.USE_REACT_STRICT ? <React.StrictMode>{app}</React.StrictMode> : app)
+
+// Rendering the app before the page's code arrives makes Suspense show its spinner, which React then holds
+// for at least 300ms. Wait for the code, with a spinner of our own if it takes a moment.
+const showLoader = setTimeout(() => {
+	root.render(
+		<ThemeProvider>
+			<PageLoader fullScreen />
+		</ThemeProvider>
+	)
+}, 250)
+void firstPage.then(() => {
+	clearTimeout(showLoader)
+	root.render(env.USE_REACT_STRICT ? <React.StrictMode>{app}</React.StrictMode> : app)
+})

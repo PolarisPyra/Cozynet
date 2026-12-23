@@ -3,7 +3,7 @@ import { UserCircleIcon } from "@phosphor-icons/react"
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
 import { useChunithmProfile, useChunithmRatingColor, useChunithmVersion } from "@/app/features/chunithm/hooks"
 import Header from "@/app/shared/components/common/header"
-import Spinner from "@/app/shared/components/common/spinner"
+import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/shared/components/ui/card"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
@@ -87,9 +87,7 @@ const ChunithmProfile = () => {
 			<Container>
 				<Header title="Profile" />
 				<Body>
-					<div className="flex flex-1 items-center justify-center">
-						<Spinner size={28} />
-					</div>
+					<PageLoader />
 				</Body>
 			</Container>
 		)

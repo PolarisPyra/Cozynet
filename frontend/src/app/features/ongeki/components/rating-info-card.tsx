@@ -115,12 +115,12 @@ export function OngekiRatingInfoCard(props: OngekiRatingInfoCardProps) {
 				className
 			)}
 		>
-			<div className="flex h-14 items-center gap-3">
+			<div className="flex h-20 items-center gap-3.5">
 				<CardImage
-					width={56}
-					height={56}
+					width={80}
+					height={80}
 					src={`${CDN}/ongeki/jacket/${rating.jacketPath ?? ""}`}
-					className="size-14 shrink-0 rounded-[12px] object-cover"
+					className="size-20 shrink-0 rounded-[14px] object-cover"
 					alt={rating.title ?? ""}
 				/>
 
@@ -143,6 +143,19 @@ export function OngekiRatingInfoCard(props: OngekiRatingInfoCardProps) {
 							{formatLevel(rating.level)}
 						</span>
 					</div>
+
+					{!isRecommend && (
+						<div className="flex h-6 items-center justify-between gap-3">
+							<OngekiAchievementBadges
+								isFullCombo={rating.isFullCombo ?? 0}
+								isAllBreak={rating.isAllBreake ?? 0}
+								isFullBell={rating.isFullBell ?? 0}
+								techScore={rating.techScoreMax ?? 0}
+							/>
+
+							<PlatinumStars count={rating.platinumScoreStar ?? 0} />
+						</div>
+					)}
 				</div>
 			</div>
 
@@ -217,19 +230,6 @@ export function OngekiRatingInfoCard(props: OngekiRatingInfoCardProps) {
 					</>
 				)}
 			</div>
-
-			{!isRecommend && (
-				<div className="flex h-6 items-center justify-between gap-3">
-					<OngekiAchievementBadges
-						isFullCombo={rating.isFullCombo ?? 0}
-						isAllBreak={rating.isAllBreake ?? 0}
-						isFullBell={rating.isFullBell ?? 0}
-						techScore={rating.techScoreMax ?? 0}
-					/>
-
-					<PlatinumStars count={rating.platinumScoreStar ?? 0} />
-				</div>
-			)}
 
 			{playTimestamp && (
 				<div className="text-on-surface-variant mt-auto flex h-6 items-center text-xs leading-none tabular-nums">

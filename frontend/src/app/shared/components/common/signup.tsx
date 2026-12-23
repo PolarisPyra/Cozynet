@@ -78,15 +78,14 @@ export function SignUpContent() {
 
 	return (
 		<div className="bg-surface-container-low w-full max-w-md rounded-[32px] p-7 sm:p-9">
-			<div className="mb-7">
-				<Button asChild variant="tonal" size="sm" className="mb-5">
-					<Link to="/">
-						<ArrowLeftIcon className="size-4" />
-						Back
+			<div className="relative mb-8 text-center">
+				<Button asChild variant="ghost" size="icon" className="absolute -top-1 -left-2">
+					<Link to="/" aria-label="Back">
+						<ArrowLeftIcon className="size-5" />
 					</Link>
 				</Button>
-				<h1 className="m3-headline-small text-on-surface">Create your account</h1>
-				<p className="text-on-surface-variant mt-2 text-sm">
+				<h1 className="m3-headline-small text-on-surface px-10">Create your account</h1>
+				<p className="text-on-surface-variant mt-2 text-sm text-balance">
 					Register using your card access code to link your arcade data.
 				</p>
 			</div>
@@ -153,11 +152,12 @@ export function SignUpContent() {
 				</div>
 
 				{turnstile && (
-					<div className="pt-1">
+					<div className="min-h-[65px] pt-1">
 						<Turnstile
 							id="turnstile-1"
 							ref={refTurnstile}
 							siteKey={turnstile}
+							options={{ size: "flexible" }}
 							onSuccess={token => {
 								setTurnstileToken(token)
 								setCanSubmit(true)

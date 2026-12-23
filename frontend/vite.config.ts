@@ -3,6 +3,8 @@ import tailwindcss from "@tailwindcss/vite"
 import path from "path"
 import { defineConfig, loadEnv } from "vite"
 
+import { phosphorIcons } from "./vite-phosphor-icons.ts"
+
 // Generate a random hash for cache busting
 const buildHash = Math.floor(Math.random() * 90000) + 10000
 
@@ -84,6 +86,7 @@ export default defineConfig(({ mode }) => {
 		},
 		assetsInclude: ["**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.ttf", "**/*.woff", "**/*.woff2", "**/*.svg"],
 		plugins: [
+			phosphorIcons(path.resolve(import.meta.dirname, "./src")),
 			tailwindcss(),
 			webUpdateNotice({
 				hiddenDefaultNotification: false,
@@ -121,7 +124,9 @@ export default defineConfig(({ mode }) => {
 				credentials: true
 			},
 			host: env.VITE_HOST || "127.0.0.1",
-			strictPort: false // Allow fallback if port is busy
+			strictPort: false, // Allow fallback if port is busy
+			// Transform the app and its pages at startup instead of on the first visit
+			warmup: { clientFiles: ["./src/client.tsx", "./src/app/features/*/pages/*.tsx"] }
 		},
 		// Optimize dependency pre-bundling
 		optimizeDeps: {
