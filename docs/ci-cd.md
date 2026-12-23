@@ -13,6 +13,7 @@ the server: there are no deploy scripts, and nothing is built on the PC or the V
 | `frontend-check` | `frontend/`, the migrations in `backend/internal/db/migrations` or the workflow changed | typecheck, build, `bash -n`, packs `dist/`, `build/` and the production `node_modules` as the `frontend-release` artifact, and PREPAREs every SQL query against the schema built from the backend's migrations in the same commit |
 | `deploy-backend` | push to `main`, `backend/` changed, checks passed | uploads the artifact; `diana-release` backs up, migrates, restarts, health-checks and switches back on failure |
 | `deploy-frontend` | push to `main`, `frontend/` changed, checks passed, backend deploy didn't fail | uploads the artifact; `cozynet-release` switches, restarts, health-checks and switches back on failure |
+| `announce` | push to `main`, something deployed and nothing failed | posts the pushed commits' titles to Discord; does nothing but warn if the webhook secret isn't set |
 
 The artifact a deploy ships is the one its check job built and tested, kept for 14 days. Each
 deploy job ends with the server's release list in the run summary.
@@ -106,6 +107,7 @@ Running it again rotates the deploy key.
 | Name | Kind | Where |
 |---|---|---|
 | `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | secret | environment `production` |
+| `DISCORD_RELEASE_WEBHOOK_URL` (optional) | secret | environment `production`; set it with `gh secret set DISCORD_RELEASE_WEBHOOK_URL --env production` |
 | `SSH_HOST`, `SSH_PORT`, `SSH_USER` | variable | environment `production` |
 | `DEPLOY_ENABLED` | variable | repo |
 | `CDN_URL`, `TURNSTILE_SITE_KEY` | variable | repo |

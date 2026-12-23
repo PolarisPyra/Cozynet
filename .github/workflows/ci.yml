@@ -371,3 +371,43 @@ jobs:
             ssh -T vultr "sudo -n $HELPER status"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Tells Discord what went live after a push to main. Nothing is posted if a check or deploy
+  # failed, or for manual deploys and rollbacks. A trailing /github on the webhook URL is
+  # dropped, since that suffix makes Discord expect GitHub's payload.
+  announce:
+    needs: [changes, backend-check, frontend-check, deploy-backend, deploy-frontend]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      (needs.deploy-backend.result == 'success' || needs.deploy-frontend.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions: {}
+    steps:
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+          BACKEND: ${{ needs.deploy-backend.result }}
+          FRONTEND: ${{ needs.deploy-frontend.result }}
+        run: |
+          if [ -z "$DISCORD_RELEASE_WEBHOOK_URL" ]; then
+            echo "::warning::DISCORD_RELEASE_WEBHOOK_URL is not set, so the update was not announced."
+            exit 0
+          fi
+          case "$BACKEND/$FRONTEND" in
+            success/success) what="Diana and Cozynet" ;;
+            success/*) what="Diana" ;;
+            *) what="Cozynet" ;;
+          esac
+          jq --arg what "$what" '
+            [.commits[].message | split("\n")[0] | select(startswith("Merge ") | not) | "- " + .[:150]] as $all
+            | ($all[:10] + (if ($all | length) > 10 then ["- and \(($all | length) - 10) more"] else [] end)) as $list
+            | {
+                content: (["**\($what) updated**"] + $list + ["<\(.compare)>"] | join("\n")),
+                allowed_mentions: {parse: []}
+              }' "$GITHUB_EVENT_PATH" \
+            | curl -fsS --max-time 30 -H 'Content-Type: application/json' --data-binary @- \
+              "${DISCORD_RELEASE_WEBHOOK_URL%/github}" > /dev/null
