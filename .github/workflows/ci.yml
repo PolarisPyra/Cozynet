@@ -67,6 +67,7 @@ jobs:
               - 'backend/internal/db/migrations/**'
             workflow:
               - '.github/workflows/**'
+              - '!.github/workflows/announce.yml'
       - id: pick
         env:
           EVENT: ${{ github.event_name }}

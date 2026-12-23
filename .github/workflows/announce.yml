@@ -1,6 +1,6 @@
 name: Announce
 
-# Posts a release's changelog to Discord. scripts/release.py starts it; to post one again:
+# Posts a release to Discord. scripts/release.py starts it; to post one again:
 #   gh workflow run announce.yml -f tag=26.12.0
 on:
   workflow_dispatch:
@@ -21,8 +21,9 @@ jobs:
     timeout-minutes: 5
     environment: production
     steps:
-      # A trailing /github on the webhook URL is dropped, since that suffix makes Discord expect
-      # GitHub's payload. Discord allows 4096 characters, so a longer changelog is cut at a line.
+      # The same post as Patchwork's: one line with the release link, which Discord turns into
+      # GitHub's preview card. A trailing /github on the webhook URL is dropped, since that suffix
+      # makes Discord expect GitHub's payload.
       - name: Post to Discord
         env:
           GH_TOKEN: ${{ github.token }}
@@ -33,20 +34,7 @@ jobs:
             echo "::error::DISCORD_RELEASE_WEBHOOK_URL is not set in the production environment."
             exit 1
           fi
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json name,body,url,publishedAt > release.json
-          jq '
-            (.body | gsub("\r"; "") | split("\n") | map(select(startswith("**Full Changelog**") | not)) | join("\n")) as $notes
-            | {
-                embeds: [{
-                  title: .name,
-                  url: .url,
-                  description: (if ($notes | length) > 3800
-                    then ($notes[:3800] | split("\n")[:-1] | join("\n")) + "\n\n[Read the full changelog](\(.url))"
-                    else $notes end),
-                  color: 13156351,
-                  timestamp: .publishedAt
-                }],
-                allowed_mentions: {parse: []}
-              }' release.json > payload.json
-          curl -fsS --max-time 30 -H 'Content-Type: application/json' --data-binary @payload.json \
-            "${DISCORD_RELEASE_WEBHOOK_URL%/github}" > /dev/null
+          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+          jq -n --arg text "New release: Diana $TAG is out. $url" '{content: $text, allowed_mentions: {parse: []}}' \
+            | curl -fsS --max-time 30 -H 'Content-Type: application/json' --data-binary @- \
+              "${DISCORD_RELEASE_WEBHOOK_URL%/github}" > /dev/null

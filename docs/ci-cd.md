@@ -13,7 +13,7 @@ the server: there are no deploy scripts, and nothing is built on the PC or the V
 | `frontend-check` | `frontend/`, the migrations in `backend/internal/db/migrations` or the workflow changed | typecheck, build, `bash -n`, packs `dist/`, `build/` and the production `node_modules` as the `frontend-release` artifact, and PREPAREs every SQL query against the schema built from the backend's migrations in the same commit |
 | `deploy-backend` | push to `main`, `backend/` changed, checks passed | uploads the artifact; `diana-release` backs up, migrates, restarts, health-checks and switches back on failure |
 | `deploy-frontend` | push to `main`, `frontend/` changed, checks passed, backend deploy didn't fail | uploads the artifact; `cozynet-release` switches, restarts, health-checks and switches back on failure |
-| `release` | push to `main`, something deployed and nothing failed | `scripts/release.py` publishes a GitHub release with a changelog, then starts `announce.yml`, which posts it to Discord |
+| `release` | push to `main`, something deployed and nothing failed | `scripts/release.py` publishes a GitHub release with a changelog, then starts `announce.yml`, which posts its link to Discord |
 
 The artifact a deploy ships is the one its check job built and tested, kept for 14 days. Each
 deploy job ends with the server's release list in the run summary.
