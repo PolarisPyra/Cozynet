@@ -3,9 +3,9 @@ package chunidb
 import (
 	"context"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/titles/chuni/chuniconst"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chuniconst"
 )
 
 // The static importers pass opt_id as "int | None": a nil *int64 is None.

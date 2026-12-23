@@ -14,8 +14,8 @@ import (
 
 	"golang.org/x/text/encoding/japanese"
 
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
 
 // peFile is _PEFile: maps virtual addresses of the M39 DLL to file offsets.

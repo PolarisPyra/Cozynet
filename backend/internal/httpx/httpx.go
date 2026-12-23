@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // Raw writes body with status 200 and no Content-Type, like

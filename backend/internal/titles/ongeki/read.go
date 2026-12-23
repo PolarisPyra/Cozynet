@@ -18,11 +18,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/PolarisPyra/diana/backend/internal/imgcodec"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/title"
-	"github.com/PolarisPyra/diana/backend/internal/unity"
+	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/unity"
 )
 
 // This file is read.py (OngekiReader). The XML files are parsed the way

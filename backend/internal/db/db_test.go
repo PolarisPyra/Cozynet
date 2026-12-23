@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
 
 // Run with DIANA_TEST_PG="host=127.0.0.1 port=55432 user=postgres dbname=diana_go sslmode=disable"

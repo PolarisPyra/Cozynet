@@ -19,13 +19,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/aimedb"
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/server"
-	"github.com/PolarisPyra/diana/backend/internal/store"
-	"github.com/PolarisPyra/diana/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/aimedb"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/server"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
 
 func main() { os.Exit(run()) }

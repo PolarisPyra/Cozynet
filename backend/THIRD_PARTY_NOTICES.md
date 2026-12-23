@@ -1,7 +1,8 @@
 # Third-party notices
 
 Diana is a port of [ARTEMiS](https://gitea.tendokyu.moe/Hay1tsme/artemis), which is released
-under the WTFPL (the same license as Diana, see [LICENSE](LICENSE)).
+under the WTFPL. That license allows relicensing, and Diana is under the MIT License (see
+[LICENSE](LICENSE)).
 
 Parts of Diana are ports of code from the projects below. Their licenses require the
 notices that follow.

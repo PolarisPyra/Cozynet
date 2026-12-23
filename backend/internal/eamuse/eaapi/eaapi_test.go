@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/PolarisPyra/diana/backend/internal/httpx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/httpx"
 )
 
 // testdata/vectors.json was made by ARTEMiS's Python eaapi (core/eaapi) from

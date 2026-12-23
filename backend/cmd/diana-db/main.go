@@ -9,9 +9,9 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
 
 func usage() {

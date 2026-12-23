@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"

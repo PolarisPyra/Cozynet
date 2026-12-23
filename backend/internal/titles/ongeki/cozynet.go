@@ -3,7 +3,7 @@ package ongeki
 import (
 	"context"
 
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // PutNameplate is CozynetStaticOngekiData.put_nameplate. optID,

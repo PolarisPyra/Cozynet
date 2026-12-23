@@ -1,6 +1,6 @@
 # Diana
 
-[![CI](https://github.com/PolarisPyra/diana/actions/workflows/ci.yml/badge.svg)](https://github.com/PolarisPyra/diana/actions/workflows/ci.yml)
+[![CI](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml/badge.svg)](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml)
 
 An arcade network server for SEGA ALL.Net games and its web UI, in one repo.
 
@@ -21,7 +21,7 @@ before the new frontend goes live.
 Needs Go (see `backend/go.mod`), Node 24, pnpm 10 and PostgreSQL.
 
 ```sh
-git clone https://github.com/PolarisPyra/diana && cd diana
+git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
 make install        # frontend dependencies
 make build          # backend/bin/* and frontend/build
 make check          # gofmt, vet, tests, typecheck (and the SQL check if DATABASE_URL is set)
@@ -45,6 +45,6 @@ See [docs/ci-cd.md](docs/ci-cd.md) and [docs/deployment.md](docs/deployment.md).
 
 ## Licenses
 
-- `backend/` is under the WTFPL (see [backend/LICENSE](backend/LICENSE)), with third-party
-  notices in [backend/THIRD_PARTY_NOTICES.md](backend/THIRD_PARTY_NOTICES.md).
-- `frontend/` has no license file yet.
+Both halves are under the MIT License ([LICENSE](LICENSE), also in [backend/](backend/LICENSE)
+and [frontend/](frontend/LICENSE)). The backend's third-party notices are in
+[backend/THIRD_PARTY_NOTICES.md](backend/THIRD_PARTY_NOTICES.md).

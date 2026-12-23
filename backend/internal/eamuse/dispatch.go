@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/PolarisPyra/diana/backend/internal/eamuse/eaapi"
+	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse/eaapi"
 )
 
 // HandlerFunc is the signature of a handle_* method.

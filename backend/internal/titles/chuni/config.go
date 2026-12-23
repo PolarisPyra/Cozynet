@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/titles/chuni/chuniconst"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chuniconst"
 )
 
 // ChuniConfig is titles/chuni/config.py ChuniConfig: chuni.yaml with the

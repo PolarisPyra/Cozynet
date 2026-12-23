@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // ItemData is Mai2ItemData (schema/item.py).

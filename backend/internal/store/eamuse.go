@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // The e-amusement tables of core/data/schema (eamuse_card, refid, paseli_*)

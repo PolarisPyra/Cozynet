@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // kwargsDup panics like Python's "got multiple values for keyword

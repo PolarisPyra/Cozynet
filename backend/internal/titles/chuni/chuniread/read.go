@@ -17,11 +17,11 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/title"
-	"github.com/PolarisPyra/diana/backend/internal/titles/chuni/chuniconst"
-	"github.com/PolarisPyra/diana/backend/internal/titles/chuni/chunidb"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chuniconst"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chunidb"
 )
 
 func init() {

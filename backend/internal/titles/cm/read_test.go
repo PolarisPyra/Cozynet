@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/store"
-	"github.com/PolarisPyra/diana/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
 
 // Run with DIANA_TEST_PG pointing at a migrated database.

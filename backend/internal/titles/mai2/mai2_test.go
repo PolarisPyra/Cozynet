@@ -15,13 +15,13 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/router"
-	"github.com/PolarisPyra/diana/backend/internal/store"
-	"github.com/PolarisPyra/diana/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/router"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
 
 // Test keys for the encrypted path. The expected hashes and ciphertexts

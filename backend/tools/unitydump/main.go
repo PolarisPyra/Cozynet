@@ -17,7 +17,7 @@ import (
 	"math"
 	"os"
 
-	"github.com/PolarisPyra/diana/backend/internal/unity"
+	"github.com/PolarisPyra/Cozynet/backend/internal/unity"
 )
 
 func norm(v any) any {

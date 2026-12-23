@@ -11,7 +11,7 @@
 package chunidb
 
 import (
-	"github.com/PolarisPyra/diana/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
 )
 
 // Data is ChuniData.

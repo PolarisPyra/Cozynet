@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/PolarisPyra/diana/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
 
 // ReaderArgs are read.py's command line arguments.

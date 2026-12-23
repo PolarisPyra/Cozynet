@@ -7,7 +7,7 @@ import (
 	"image"
 	"math/bits"
 
-	"github.com/PolarisPyra/diana/backend/internal/imgcodec"
+	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
 )
 
 // decodeDDS decodes the top mip level of a DirectDraw Surface the way

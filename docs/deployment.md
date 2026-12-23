@@ -221,7 +221,7 @@ The repo has the game server in `backend/` and the web UI in `frontend/`. The PC
 this section run from `backend/`.
 
 ```sh
-git clone https://github.com/PolarisPyra/diana && cd diana/backend
+git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet/backend
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 make build     # bin/diana, bin/diana-db, bin/diana-read
 ```
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // PutGpLog is put_gp_log. aimeID nil = None (guest). Python logged the

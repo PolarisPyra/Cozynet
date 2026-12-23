@@ -1,6 +1,6 @@
 # Porting conventions (Python ARTEMiS -> Go)
 
-Source: the Python ARTEMiS code. Target: this module (github.com/PolarisPyra/diana/backend).
+Source: the Python ARTEMiS code. Target: this module (github.com/PolarisPyra/Cozynet/backend).
 The goal is behaviour parity: same routes, same request decoding, same response JSON
 (same keys, same key order, same value types), same database effects.
 

@@ -10,14 +10,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/PolarisPyra/diana/backend/internal/allnet"
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/httpx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/router"
-	"github.com/PolarisPyra/diana/backend/internal/store"
-	"github.com/PolarisPyra/diana/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/allnet"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/httpx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/router"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
 
 // fakeTitle is a title servlet serving SDBT.

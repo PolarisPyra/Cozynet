@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // ScoreData is Mai2ScoreData (schema/score.py).

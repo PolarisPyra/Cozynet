@@ -3,7 +3,7 @@ package eaapi
 import (
 	"errors"
 
-	"github.com/PolarisPyra/diana/backend/internal/httpx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/httpx"
 )
 
 const (

@@ -12,13 +12,13 @@ import (
 
 	"golang.org/x/text/encoding/japanese"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/eamuse"
-	"github.com/PolarisPyra/diana/backend/internal/eamuse/eaapi"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/store"
-	"github.com/PolarisPyra/diana/backend/internal/title"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse"
+	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse/eaapi"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
 
 func testEnv(t *testing.T, withDB bool) *title.Env {

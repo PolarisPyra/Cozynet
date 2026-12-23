@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // optS turns an optional string into a SQL value (nil = NULL).

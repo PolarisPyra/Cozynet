@@ -4,7 +4,7 @@ import (
 	"context"
 	"reflect"
 
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // HandlerFunc is the Go shape of a Python title handler:

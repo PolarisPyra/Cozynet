@@ -6,8 +6,8 @@
 - `scripts/setup-server.sh`: installs the root release helpers and their sudoers rule (user runs it, needs sudo).
 - `scripts/setup-ci.sh`: one-time GitHub Actions setup (secrets, deploy key, Tailscale).
 
-Until 2026-12 these were two repos, PolarisPyra/diana and PolarisPyra/Cozynet. Both histories are kept
-here (`git log -- frontend/...` works).
+The repo is PolarisPyra/Cozynet. Until 2026-12 the halves were two repos (the server was PolarisPyra/diana).
+Both histories are kept here (`git log -- frontend/...` works).
 
 ## Changes that cross both halves
 

@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
-	"github.com/PolarisPyra/diana/backend/internal/titles/chuni/chuniconst"
-	"github.com/PolarisPyra/diana/backend/internal/titles/chuni/chunidb"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chuniconst"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chunidb"
 )
 
 // ChuniLuminousPlus is titles/chuni/luminousplus.py ChuniLuminousPlus.

@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/eamuse/eaapi"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse/eaapi"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // HiCheers is PopnHiCheers (M39 Hi~Cheers), the only version with a saved

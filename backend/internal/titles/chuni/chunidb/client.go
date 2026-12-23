@@ -3,8 +3,8 @@ package chunidb
 import (
 	"context"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // PutBookkeeping is put_bookkeeping: upsert on (placeId, clientId).

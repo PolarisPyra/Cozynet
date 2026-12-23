@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/PolarisPyra/diana/backend/internal/db"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
-	"github.com/PolarisPyra/diana/backend/internal/store"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
 )
 
 // Data is OngekiData (database.py): the core tables plus the O.N.G.E.K.I.

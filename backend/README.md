@@ -1,6 +1,6 @@
 # Diana
 
-[![CI](https://github.com/PolarisPyra/diana/actions/workflows/ci.yml/badge.svg)](https://github.com/PolarisPyra/diana/actions/workflows/ci.yml)
+[![CI](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml/badge.svg)](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml)
 
 Diana is an arcade network server for SEGA ALL.Net games and Konami's pop'n music, written in Go with a PostgreSQL
 database. It is a port of the Python server [ARTEMiS](https://gitea.tendokyu.moe/Hay1tsme/artemis):
@@ -256,8 +256,8 @@ Before sending a change, run `gofmt -l .`, `go vet ./...` and the tests with a d
 ## Credits and license
 
 Diana is a port of [ARTEMiS](https://gitea.tendokyu.moe/Hay1tsme/artemis) by Hay1tsme and
-its contributors, and follows its behaviour closely. Like ARTEMiS it is released under the
-WTFPL; see [LICENSE](LICENSE). The Unity reader and image decoders are ports of parts of
+its contributors, and follows its behaviour closely. ARTEMiS is under the WTFPL, which allows
+relicensing; Diana is released under the MIT License, see [LICENSE](LICENSE). The Unity reader and image decoders are ports of parts of
 UnityPy and Pillow, whose licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This project is not affiliated with SEGA. It contains no game data; you need your own

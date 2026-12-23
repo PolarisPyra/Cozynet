@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/PolarisPyra/diana/backend/internal/httpx"
-	"github.com/PolarisPyra/diana/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/httpx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
 // parseQsl is dict(urllib.parse.parse_qsl(qs)): "&"-separated pairs, "+" as

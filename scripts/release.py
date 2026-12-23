@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 
-REPO = "PolarisPyra/diana"
+REPO = "PolarisPyra/Cozynet"
 
 
 def run(*cmd, check=True):

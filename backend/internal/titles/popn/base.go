@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/PolarisPyra/diana/backend/internal/eamuse"
+	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse"
 )
 
 // Base is PopnBase: the hooks every pop'n version shares.

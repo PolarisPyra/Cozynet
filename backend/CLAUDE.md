@@ -25,7 +25,7 @@ By hand, from the repo root: `make deploy TARGET=backend`, `make rollback TARGET
 - CI keeps 5 releases.
 - Config is in `/opt/diana/config` and certs in `/opt/diana/cert` (root:diana 750, unreadable without sudo).
 - Migrations are embedded in the binary (`internal/db/migrations`).
-- The web UI is `../frontend`. When both change, CI deploys the backend first. The Go module is `github.com/PolarisPyra/diana/backend`.
+- The web UI is `../frontend`. When both change, CI deploys the backend first. The Go module is `github.com/PolarisPyra/Cozynet/backend`.
 
 ## Notes
 

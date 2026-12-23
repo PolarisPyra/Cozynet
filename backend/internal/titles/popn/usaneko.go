@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/PolarisPyra/diana/backend/internal/eamuse/eaapi"
+	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse/eaapi"
 )
 
 // Usaneko is PopnUsaneko (pop'n music 24).

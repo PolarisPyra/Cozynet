@@ -1,8 +1,8 @@
 package mai2
 
 import (
-	"github.com/PolarisPyra/diana/backend/internal/config"
-	"github.com/PolarisPyra/diana/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
 
 // Config is Mai2Config: a view over mai2.yaml (with CFG_mai2_* overrides).

@@ -1,4 +1,4 @@
-module github.com/PolarisPyra/diana/backend
+module github.com/PolarisPyra/Cozynet/backend
 
 go 1.27.4
 
