@@ -35,6 +35,6 @@ jobs:
             exit 1
           fi
           url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
-          jq -n --arg text "New release: Diana $TAG is out. $url" '{content: $text, allowed_mentions: {parse: []}}' \
+          jq -n --arg text "New release: Cozynet $TAG is out. $url" '{content: $text, allowed_mentions: {parse: []}}' \
             | curl -fsS --max-time 30 -H 'Content-Type: application/json' --data-binary @- \
               "${DISCORD_RELEASE_WEBHOOK_URL%/github}" > /dev/null

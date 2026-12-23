@@ -1,4 +1,4 @@
-# Diana
+# Cozynet
 
 [![CI](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml/badge.svg)](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml)
 

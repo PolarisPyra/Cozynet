@@ -77,7 +77,7 @@ def main():
         return
     notes += f"\n\n\n**Full Changelog**: https://github.com/{REPO}/compare/{previous}...{version}\n"
     if args.dry_run:
-        print(f"Diana {version}\n\n{notes}")
+        print(f"Cozynet {version}\n\n{notes}")
         return
 
     # From a PC the tag goes over git, which may tag any commit; CI has to leave it to the API.
@@ -87,13 +87,13 @@ def main():
         run("git", "push", "-q", "origin", f"{sha}:refs/tags/{version}")
         tag = ["--verify-tag"]
     made = subprocess.run(["gh", "release", "create", version, "--repo", REPO, *tag, "--latest",
-                           "--title", f"Diana {version}", "--notes-file", "-"], input=notes, text=True)
+                           "--title", f"Cozynet {version}", "--notes-file", "-"], input=notes, text=True)
     if made.returncode:
         # GitHub doesn't let CI's token tag a commit that changes .github/workflows.
         sys.exit("::error::Everything is deployed, but the release wasn't published. "
                  "Run scripts/release.py from your PC to publish it.")
     run("gh", "workflow", "run", "announce.yml", "--repo", REPO, "--ref", "main", "-f", f"tag={version}")
-    print(f"Published Diana {version}")
+    print(f"Published Cozynet {version}")
 
 
 if __name__ == "__main__":
