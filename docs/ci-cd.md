@@ -13,7 +13,7 @@ the server: there are no deploy scripts, and nothing is built on the PC or the V
 | `frontend-check` | `frontend/`, the migrations in `backend/internal/db/migrations` or the workflow changed | typecheck, build, `bash -n`, packs `dist/`, `build/` and the production `node_modules` as the `frontend-release` artifact, and PREPAREs every SQL query against the schema built from the backend's migrations in the same commit |
 | `deploy-backend` | push to `main`, `backend/` changed, checks passed | uploads the artifact; `diana-release` backs up, migrates, restarts, health-checks and switches back on failure |
 | `deploy-frontend` | push to `main`, `frontend/` changed, checks passed, backend deploy didn't fail | uploads the artifact; `cozynet-release` switches, restarts, health-checks and switches back on failure |
-| `announce` | push to `main`, something deployed and nothing failed | posts the pushed commits' titles to Discord; does nothing but warn if the webhook secret isn't set |
+| `release` | push to `main`, something deployed and nothing failed | `scripts/release.py` publishes a GitHub release with a changelog, then starts `announce.yml`, which posts it to Discord |
 
 The artifact a deploy ships is the one its check job built and tested, kept for 14 days. Each
 deploy job ends with the server's release list in the run summary.
@@ -31,6 +31,18 @@ deploy job ends with the server's release list in the run summary.
   and `make status` do the same through `gh` (`TARGET=backend` or `TARGET=frontend` for one half).
   A manual deploy runs the checks first.
 - The frontend's lint isn't part of the checks yet: `pnpm lint` reports 70 old errors.
+
+## Releases and changelogs
+
+Each deploy from a push to `main` becomes a GitHub release, versioned `YY.M.N`. The changelog lists
+the commits since the last release under Website, Game server and Behind the scenes. A commit's title
+is its entry and its description goes underneath, so write both for players.
+
+- If nothing changed for players, there's no release. Those commits go into the next one.
+- `scripts/release.py --dry-run` prints what the next release would say.
+- GitHub doesn't let CI tag a commit that changes `.github/workflows`. If the `release` job fails for
+  that reason, everything is already deployed: run `scripts/release.py` from your PC to publish it.
+- Post a release to Discord again: `gh workflow run announce.yml -f tag=26.12.0`.
 
 ## How the runner reaches the server
 

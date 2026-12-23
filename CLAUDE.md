@@ -30,6 +30,9 @@ here (`git log -- frontend/...` works).
 - After editing `backend/deploy/diana-release.sh` or `frontend/deploy/cozynet-release.sh`, the user must run
   `scripts/setup-server.sh`; deploys fail with a drift error until then.
 
+- Each deploy from a push to `main` becomes a GitHub release and a Discord post, with the changelog built
+  from the commits (`scripts/release.py`). Write commit titles and descriptions for players.
+
 ## Rules
 
 - The game server (ports 80/8443/22345) must not use SSL or go through Cloudflare's proxy. Cabinets connect by IP.
