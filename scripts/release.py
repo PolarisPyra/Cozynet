@@ -5,9 +5,10 @@
   scripts/release.py --dry-run    print the version and changelog, publish nothing
   scripts/release.py --notes F    use the changelog in file F instead of the generated one
 
-Versions are YY.M.N, N counting up from 0 each month. The changelog lists the commits since the
-last release: each title, with the commit's description under it. Commits that touch neither the
-website nor the game server go under "Behind the scenes", and a release needs at least one that does.
+Versions are YY.M.N, N counting up from 0 each month. The notes look like Patchwork's: "What's
+Changed", then one line per commit since the last release, its Conventional Commits title
+("fix(ui): ...", checked by .githooks/commit-msg) with its author and link. A release needs at least
+one commit that changes the website or the game server; until then, commits wait for the next one.
 """
 import argparse
 import datetime
@@ -17,56 +18,36 @@ import subprocess
 import sys
 
 REPO = "PolarisPyra/diana"
-SITE, SERVER, BOTH, OTHER = "Website", "Game server", "Website and game server", "Behind the scenes"
-TRAILER = re.compile(r"^(co-authored-by|signed-off-by|claude-session):|generated with \[?claude", re.I)
 
 
 def run(*cmd, check=True):
     return subprocess.run(cmd, check=check, text=True, stdout=subprocess.PIPE).stdout.strip()
 
 
-def area(paths):
-    def ships(path, half):
-        return (path.startswith(f"{half}/") and not path.endswith(".md")
-                and not path.startswith((f"{half}/deploy/", f"{half}/docs/", f"{half}/scripts/")))
-
-    site = any(ships(p, "frontend") for p in paths)
-    server = any(ships(p, "backend") for p in paths)
-    return BOTH if site and server else SITE if site else SERVER if server else OTHER
+def ships(paths):
+    """Whether a commit changes the website or the game server, not just docs, CI or deploy scripts."""
+    return any(p.startswith(f"{half}/") and not p.endswith(".md")
+               and not p.startswith((f"{half}/deploy/", f"{half}/docs/", f"{half}/scripts/"))
+               for p in paths for half in ("frontend", "backend"))
 
 
-def details(body):
-    """The paragraphs and bullets of a commit description, each unwrapped to one line."""
-    items, fresh = [], True
-    for line in body.splitlines():
-        text = line.strip()
-        if not text or TRAILER.search(text):
-            fresh = True
-        elif re.match(r"[-*] ", text):
-            items.append(text[2:].strip())
-            fresh = False
-        elif fresh:
-            items.append(text)
-            fresh = False
-        else:
-            items[-1] += " " + text
-    return items
+def author(commit):
+    """The GitHub login of a commit's author, as GitHub's generated notes give it."""
+    login = run("gh", "api", f"repos/{REPO}/commits/{commit}", "--jq", ".author.login // empty", check=False)
+    return f" by @{login}" if login else ""
 
 
-def changelog(previous, version, sha):
-    groups = {BOTH: [], SITE: [], SERVER: [], OTHER: []}
-    for commit in run("git", "rev-list", "--no-merges", f"{previous}..{sha}").split():
-        subject, _, body = run("git", "show", "-s", "--format=%s%n%b", commit).partition("\n")
-        where = area(run("git", "show", "--format=", "--name-only", commit).splitlines())
-        lines = [f"- {subject} ({commit[:7]})"]
-        if where != OTHER:
-            lines += [f"  - {d}" for d in details(body)]
-        groups[where].append("\n".join(lines))
-    if not (groups[BOTH] or groups[SITE] or groups[SERVER]):
+def changelog(previous, sha):
+    """Patchwork's format: GitHub's generated notes, with commits where Patchwork has pull requests."""
+    commits = run("git", "rev-list", "--reverse", "--no-merges", f"{previous}..{sha}").split()
+    if not any(ships(run("git", "show", "--format=", "--name-only", c).splitlines()) for c in commits):
         return None
-    parts = [f"## {name}\n" + "\n".join(entries) for name, entries in groups.items() if entries]
-    # A zero-width space keeps GitHub from notifying whoever has a name like "@types".
-    return "\n\n".join(parts).replace("@", "@\u200b")
+    lines = []
+    for commit in commits:
+        subject = run("git", "show", "-s", "--format=%s", commit).replace(" [skip ci]", "")
+        url = f"https://github.com/{REPO}/commit/{commit}"
+        lines.append(f"* {subject}{author(commit)} in {url}")
+    return "## What's Changed\n" + "\n".join(lines)
 
 
 def main():
@@ -96,11 +77,11 @@ def main():
         with open(args.notes, encoding="utf-8") as f:
             notes = f.read().strip()
     else:
-        notes = changelog(previous, version, sha)
+        notes = changelog(previous, sha)
     if not notes:
         print(f"::notice::Nothing for players since {previous}, so these commits wait for the next release.")
         return
-    notes += f"\n\n**Full Changelog**: https://github.com/{REPO}/compare/{previous}...{version}\n"
+    notes += f"\n\n\n**Full Changelog**: https://github.com/{REPO}/compare/{previous}...{version}\n"
     if args.dry_run:
         print(f"Diana {version}\n\n{notes}")
         return

@@ -52,6 +52,7 @@ deploy rollback status:
 setup:
 	scripts/setup-server.sh
 	scripts/setup-ci.sh
+	git config core.hooksPath .githooks
 
 setup-server:
 	scripts/setup-server.sh

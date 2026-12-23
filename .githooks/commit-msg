@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Commit titles become the lines of the release notes, so they follow Conventional Commits like
+# Patchwork's PR titles: type(scope): summary, such as "fix(ui): keep the sidebar pill one size".
+# Turned on by: git config core.hooksPath .githooks   (make setup does it)
+title=$(grep -v '^#' "$1" | head -n 1)
+types='feat|fix|perf|refactor|style|docs|test|build|ci|chore|revert'
+if [[ $title =~ ^(Merge|Revert|fixup!|squash!) ]] || [[ $title =~ ^($types)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]]; then
+	exit 0
+fi
+echo "Commit title must look like \"fix(ui): keep the sidebar pill one size\"." >&2
+echo "Types: ${types//|/, }. The scope in brackets is optional." >&2
+exit 1

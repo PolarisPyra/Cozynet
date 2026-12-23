@@ -30,8 +30,11 @@ here (`git log -- frontend/...` works).
 - After editing `backend/deploy/diana-release.sh` or `frontend/deploy/cozynet-release.sh`, the user must run
   `scripts/setup-server.sh`; deploys fail with a drift error until then.
 
-- Each deploy from a push to `main` becomes a GitHub release and a Discord post, with the changelog built
-  from the commits (`scripts/release.py`). Write commit titles and descriptions for players.
+- Push straight to `main`; there are no PRs. Each deploy becomes a GitHub release and a Discord post, with
+  notes in Patchwork's format built from the commit titles (`scripts/release.py`).
+- Commit titles follow Conventional Commits, like Patchwork's PR titles: `fix(ui): keep the sidebar pill one size`.
+  Types: feat, fix, perf, refactor, style, docs, test, build, ci, chore, revert. `.githooks/commit-msg` checks it
+  (`make setup` turns it on).
 
 ## Rules
 
