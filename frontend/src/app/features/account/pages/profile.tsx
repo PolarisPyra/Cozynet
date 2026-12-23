@@ -1,20 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 
-import { GameControllerIcon, HashIcon, PaletteIcon, UserIcon } from "@phosphor-icons/react"
-import { HexColorPicker } from "react-colorful"
+import { GameControllerIcon, HashIcon, UserIcon } from "@phosphor-icons/react"
 
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
-import { useAccentColorContext } from "@/app/shared/components/accent-color-provider"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Avatar, AvatarFallback } from "@/app/shared/components/ui/avatar"
 import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
 import { Card, CardContent } from "@/app/shared/components/ui/card"
-import { Input } from "@/app/shared/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
 import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
@@ -78,7 +73,6 @@ const GAMES = [
 	}
 ] as const
 
-const isValidHex = (v: string) => /^#[0-9A-Fa-f]{6}$/.test(v)
 const getVersionName = (versions: Record<number, string>, version: number) => versions[version] ?? `Version ${version}`
 
 function formatPlayerName(name: string | null | undefined): string | null {
@@ -109,67 +103,10 @@ function VersionLogo({ src, alt }: { src: string; alt: string }) {
 	)
 }
 
-function ColorPicker({ color, onChange }: { color: string; onChange: (c: string) => void }) {
-	const [draft, setDraft] = useState(color)
-
-	useEffect(() => {
-		setDraft(color)
-	}, [color])
-
-	return (
-		<Popover>
-			<PopoverTrigger asChild>
-				<Button
-					size="sm"
-					variant="ghost"
-					className="absolute top-3 right-3 h-8 gap-1.5 rounded-full bg-black/30 px-3 text-xs font-semibold text-white backdrop-blur-sm hover:bg-black/45 hover:text-white"
-					aria-label="Customize banner color"
-				>
-					<PaletteIcon className="size-4" />
-					<span className="hidden sm:inline">Banner</span>
-				</Button>
-			</PopoverTrigger>
-			<PopoverContent className="w-auto p-4" align="end">
-				<div className="space-y-3">
-					<HexColorPicker color={color} onChange={onChange} />
-					<div className="flex items-center gap-2">
-						<Input
-							type="text"
-							value={draft}
-							onChange={e => {
-								const next = e.target.value
-								setDraft(next)
-								if (isValidHex(next)) onChange(next)
-							}}
-							aria-label="Hex color code"
-							className="h-9 w-28 font-mono text-xs"
-						/>
-						<div className="h-9 w-9 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-					</div>
-				</div>
-			</PopoverContent>
-		</Popover>
-	)
-}
-
 function ProfileHeader({ user }: { user: { username: string; userId: number; permissions?: number } }) {
-	const { accentColor, setAccentColor } = useAccentColorContext()
-	const [color, setColor] = useState(accentColor)
-
-	useEffect(() => {
-		setColor(accentColor)
-	}, [accentColor])
-
-	const handleColorChange = (newColor: string) => {
-		setColor(newColor)
-		setAccentColor(newColor)
-	}
-
 	return (
 		<Card className="shrink-0 gap-0 overflow-hidden rounded-[28px] py-0">
-			<div className="relative h-20 sm:h-24" style={{ backgroundColor: color }}>
-				<ColorPicker color={color} onChange={handleColorChange} />
-			</div>
+			<div className="bg-primary-container h-20 sm:h-24" />
 			<CardContent className="px-5 pt-0 pb-4">
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 					<div className="flex items-end gap-3.5">

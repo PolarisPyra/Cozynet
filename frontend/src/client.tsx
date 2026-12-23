@@ -55,7 +55,6 @@ import {
 	preloadRoute
 } from "@/app/shared/utils/route-loaders"
 
-import { AccentColorProvider } from "./app/shared/components/accent-color-provider"
 import { SidebarComponent } from "./app/shared/components/common/sidebar"
 import { ThemeProvider } from "./app/shared/components/theme-provider"
 import { SidebarPanel, SidebarProvider } from "./app/shared/components/ui/sidebar"
@@ -184,90 +183,88 @@ const app = (
 		<BrowserRouter useTransitions={false}>
 			<AuthProvider>
 				<ThemeProvider>
-					<AccentColorProvider>
-						<VisualViewportHeightUpdater />
-						<Toaster />
-						<Suspense
-							fallback={
-								<PageLoader fullScreen />
-							}
-						>
-							<Routes>
-								<Route path="/" element={<WelcomePage />}>
-									<Route index element={<WelcomeContent />} />
-									<Route path="/signup" element={<SignUpContent />} />
-									<Route path="/login" element={<LoginContent />} />
-								</Route>
-								{/* Protected routes with Material 3 Expressive two-tone shell */}
-								<Route element={<ProtectedRoute />}>
-									<Route
-										element={
-											<div className="bg-surface-container text-on-surface flex h-[var(--visual-viewport-height,100dvh)] overflow-hidden">
-												<SidebarProvider>
-													<SidebarComponent />
-													<SidebarPanel className="bg-surface md:bg-surface-container-lowest md:rounded-[2rem]">
-														<Suspense
-															fallback={
-																<PageLoader />
-															}
-														>
-															<Outlet />
-														</Suspense>
-													</SidebarPanel>
-												</SidebarProvider>
-											</div>
-										}
-									>
-										<Route path="/home" element={<ServerNews />} />
-										<Route path="/profile" element={<ProfilePage />} />
-										<Route element={<AdminRoute />}>
-											<Route path="/admin" element={<Navigate to="/admin/users" replace />} />
-											<Route path="/admin/users" element={<AdminUsers />} />
-										</Route>
-										<Route path="/admin/icf" element={<Navigate to="/tools/icf" replace />} />
-										<Route path="/account" element={<Account />} />
-										<Route path="/account/allnet" element={<AccountAllnet />} />
-										<Route path="/account/bemani" element={<AccountBemani />} />
-										<Route path="/account/cabinets" element={<AccountCabinets />} />
-										<Route path="/account/general" element={<AccountGeneral />} />
-										<Route path="/tools/fsdecrypt" element={<FsdecryptPage />} />
-										<Route path="/tools/icf" element={<IcfEditorPage />} />
-										<Route path="/tools/patcher" element={<PatcherPage />} />
-										<Route path="/tools/patcher/:gameId" element={<PatcherPage />} />
-
-										<Route path="/chunithm/settings" element={<ChunithmSettingsPage />} />
-										<Route path="/chunithm/userbox" element={<ChunithmUserbox />} />
-										<Route path="/chunithm/scores" element={<ChunithmScorePage />} />
-										<Route path="/chunithm/favorites" element={<ChunithmFavorites />} />
-										<Route path="/chunithm/favorites/:songId" element={<ChunithmFavorites />} />
-										<Route path="/chunithm/leaderboard" element={<ChunithmLeaderboard />} />
-										<Route path="/chunithm/song-leaderboard/:musicId/:chartId" element={<ChunithmSongLeaderboard />} />
-										<Route path="/chunithm/allsongs" element={<ChunithmAllSongs />} />
-										<Route path="/chunithm/rivals" element={<ChunithmRivals />} />
-										<Route path="/chunithm/rating" element={<ChunithmRatingBaseList />} />
-										<Route path="/chunithm/profile" element={<ChunithmProfile />} />
-
-										<Route path="/ongeki/settings" element={<OngekiSettingsPage />} />
-										<Route path="/ongeki/userbox" element={<OngekiUserbox />} />
-										<Route path="/ongeki/allsongs" element={<OngekiAllSongs />} />
-										<Route path="/ongeki/scores" element={<OngekiScorePage />} />
-										<Route path="/ongeki/cards" element={<OngekiCards />} />
-										<Route path="/ongeki/rating" element={<OngekiRatingFrames />} />
-										<Route path="/ongeki/leaderboard" element={<OngekiLeaderboard />} />
-										<Route path="/ongeki/song-leaderboard/:musicId/:chartId" element={<OngekiSongLeaderboard />} />
-										<Route path="/ongeki/rivals" element={<OngekiRivals />} />
-										<Route path="/ongeki/profile" element={<OngekiProfile />} />
-
-										<Route path="/konami/popn/settings" element={<PopnSettingsPage />} />
-										<Route path="/konami/popn/scores" element={<PopnScorePage />} />
-										<Route path="/konami/popn/allsongs" element={<PopnAllSongs />} />
+					<VisualViewportHeightUpdater />
+					<Toaster />
+					<Suspense
+						fallback={
+							<PageLoader fullScreen />
+						}
+					>
+						<Routes>
+							<Route path="/" element={<WelcomePage />}>
+								<Route index element={<WelcomeContent />} />
+								<Route path="/signup" element={<SignUpContent />} />
+								<Route path="/login" element={<LoginContent />} />
+							</Route>
+							{/* Protected routes with Material 3 Expressive two-tone shell */}
+							<Route element={<ProtectedRoute />}>
+								<Route
+									element={
+										<div className="bg-shell text-on-surface flex h-[var(--visual-viewport-height,100dvh)] overflow-hidden">
+											<SidebarProvider>
+												<SidebarComponent />
+												<SidebarPanel className="bg-surface md:bg-surface-container-lowest md:rounded-[2rem]">
+													<Suspense
+														fallback={
+															<PageLoader />
+														}
+													>
+														<Outlet />
+													</Suspense>
+												</SidebarPanel>
+											</SidebarProvider>
+										</div>
+									}
+								>
+									<Route path="/home" element={<ServerNews />} />
+									<Route path="/profile" element={<ProfilePage />} />
+									<Route element={<AdminRoute />}>
+										<Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+										<Route path="/admin/users" element={<AdminUsers />} />
 									</Route>
-								</Route>
+									<Route path="/admin/icf" element={<Navigate to="/tools/icf" replace />} />
+									<Route path="/account" element={<Account />} />
+									<Route path="/account/allnet" element={<AccountAllnet />} />
+									<Route path="/account/bemani" element={<AccountBemani />} />
+									<Route path="/account/cabinets" element={<AccountCabinets />} />
+									<Route path="/account/general" element={<AccountGeneral />} />
+									<Route path="/tools/fsdecrypt" element={<FsdecryptPage />} />
+									<Route path="/tools/icf" element={<IcfEditorPage />} />
+									<Route path="/tools/patcher" element={<PatcherPage />} />
+									<Route path="/tools/patcher/:gameId" element={<PatcherPage />} />
 
-								<Route path="*" element={<NotFound />} />
-							</Routes>
-						</Suspense>
-					</AccentColorProvider>
+									<Route path="/chunithm/settings" element={<ChunithmSettingsPage />} />
+									<Route path="/chunithm/userbox" element={<ChunithmUserbox />} />
+									<Route path="/chunithm/scores" element={<ChunithmScorePage />} />
+									<Route path="/chunithm/favorites" element={<ChunithmFavorites />} />
+									<Route path="/chunithm/favorites/:songId" element={<ChunithmFavorites />} />
+									<Route path="/chunithm/leaderboard" element={<ChunithmLeaderboard />} />
+									<Route path="/chunithm/song-leaderboard/:musicId/:chartId" element={<ChunithmSongLeaderboard />} />
+									<Route path="/chunithm/allsongs" element={<ChunithmAllSongs />} />
+									<Route path="/chunithm/rivals" element={<ChunithmRivals />} />
+									<Route path="/chunithm/rating" element={<ChunithmRatingBaseList />} />
+									<Route path="/chunithm/profile" element={<ChunithmProfile />} />
+
+									<Route path="/ongeki/settings" element={<OngekiSettingsPage />} />
+									<Route path="/ongeki/userbox" element={<OngekiUserbox />} />
+									<Route path="/ongeki/allsongs" element={<OngekiAllSongs />} />
+									<Route path="/ongeki/scores" element={<OngekiScorePage />} />
+									<Route path="/ongeki/cards" element={<OngekiCards />} />
+									<Route path="/ongeki/rating" element={<OngekiRatingFrames />} />
+									<Route path="/ongeki/leaderboard" element={<OngekiLeaderboard />} />
+									<Route path="/ongeki/song-leaderboard/:musicId/:chartId" element={<OngekiSongLeaderboard />} />
+									<Route path="/ongeki/rivals" element={<OngekiRivals />} />
+									<Route path="/ongeki/profile" element={<OngekiProfile />} />
+
+									<Route path="/konami/popn/settings" element={<PopnSettingsPage />} />
+									<Route path="/konami/popn/scores" element={<PopnScorePage />} />
+									<Route path="/konami/popn/allsongs" element={<PopnAllSongs />} />
+								</Route>
+							</Route>
+
+							<Route path="*" element={<NotFound />} />
+						</Routes>
+					</Suspense>
 				</ThemeProvider>
 			</AuthProvider>
 		</BrowserRouter>

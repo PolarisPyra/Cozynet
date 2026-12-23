@@ -135,7 +135,7 @@ const WelcomePage = () => {
 	return (
 		<div className="bg-surface text-on-surface relative flex min-h-dvh w-full flex-col overflow-x-hidden">
 			<div
-				className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-primary/[0.06] to-transparent"
+				className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-primary/[0.06] to-transparent oled:hidden"
 				aria-hidden="true"
 			/>
 

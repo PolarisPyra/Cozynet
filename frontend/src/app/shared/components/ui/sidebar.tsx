@@ -120,7 +120,7 @@ function SidebarProvider({
 						} as React.CSSProperties
 					}
 					className={cn(
-						"group/sidebar-wrapper bg-surface-container flex h-full min-h-0 w-full",
+						"group/sidebar-wrapper bg-shell flex h-full min-h-0 w-full",
 						className
 					)}
 					{...props}
@@ -177,7 +177,7 @@ function Sidebar({
 		return (
 			<div
 				data-slot="sidebar"
-				className={cn("bg-surface-container text-on-surface flex h-full w-(--sidebar-width) flex-col", className)}
+				className={cn("bg-shell text-on-surface flex h-full w-(--sidebar-width) flex-col", className)}
 				{...props}
 			>
 				{children}
@@ -192,7 +192,7 @@ function Sidebar({
 					data-sidebar="sidebar"
 					data-slot="sidebar"
 					data-mobile="true"
-					className="bg-surface-container text-on-surface w-(--sidebar-width) p-0 [&>button]:hidden"
+					className="bg-shell text-on-surface w-(--sidebar-width) p-0 [&>button]:hidden"
 					style={
 						{
 							"--sidebar-width": SIDEBAR_WIDTH_MOBILE
@@ -204,7 +204,7 @@ function Sidebar({
 						<SheetTitle>Navigation</SheetTitle>
 						<SheetDescription>Application navigation menu.</SheetDescription>
 					</SheetHeader>
-					<div className="bg-surface-container flex h-[var(--visual-viewport-height,100svh)] min-h-0 w-full flex-col overflow-hidden">
+					<div className="bg-shell flex h-[var(--visual-viewport-height,100svh)] min-h-0 w-full flex-col overflow-hidden">
 						{children}
 					</div>
 				</SheetContent>
@@ -251,7 +251,7 @@ function Sidebar({
 				<div
 					data-sidebar="sidebar"
 					data-slot="sidebar-inner"
-					className="bg-surface-container flex h-full w-full flex-col group-data-[variant=floating]:rounded-[28px] group-data-[variant=floating]:shadow-md"
+					className="bg-shell flex h-full w-full flex-col group-data-[variant=floating]:rounded-[28px] group-data-[variant=floating]:shadow-md"
 				>
 					{children}
 				</div>
@@ -297,7 +297,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
 				"hover:after:bg-outline-variant absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] sm:flex",
 				"in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
 				"[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-				"hover:group-data-[collapsible=offcanvas]:bg-surface-container group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full",
+				"hover:group-data-[collapsible=offcanvas]:bg-shell group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full",
 				"[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
 				"[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
 				className
