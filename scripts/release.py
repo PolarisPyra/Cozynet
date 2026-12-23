@@ -7,7 +7,7 @@
 
 Versions are YY.M.N, N counting up from 0 each month. The notes look like Patchwork's: "What's
 Changed", then one line per commit since the last release, its Conventional Commits title
-("fix(ui): ...", checked by .githooks/commit-msg) with its author and link. A release needs at least
+("fix(ui): ...", checked by .githooks/commit-msg) with its link. A release needs at least
 one commit that changes the website or the game server; until then, commits wait for the next one.
 """
 import argparse
@@ -31,12 +31,6 @@ def ships(paths):
                for p in paths for half in ("frontend", "backend"))
 
 
-def author(commit):
-    """The GitHub login of a commit's author, as GitHub's generated notes give it."""
-    login = run("gh", "api", f"repos/{REPO}/commits/{commit}", "--jq", ".author.login // empty", check=False)
-    return f" by @{login}" if login else ""
-
-
 def changelog(previous, sha):
     """Patchwork's format: GitHub's generated notes, with commits where Patchwork has pull requests."""
     commits = run("git", "rev-list", "--reverse", "--no-merges", f"{previous}..{sha}").split()
@@ -46,7 +40,7 @@ def changelog(previous, sha):
     for commit in commits:
         subject = run("git", "show", "-s", "--format=%s", commit).replace(" [skip ci]", "")
         url = f"https://github.com/{REPO}/commit/{commit}"
-        lines.append(f"* {subject}{author(commit)} in {url}")
+        lines.append(f"* {subject} in {url}")
     return "## What's Changed\n" + "\n".join(lines)
 
 

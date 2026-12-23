@@ -35,7 +35,7 @@ deploy job ends with the server's release list in the run summary.
 ## Releases and changelogs
 
 Each deploy from a push to `main` becomes a GitHub release, versioned `YY.M.N`. The notes look like
-Patchwork's: "What's Changed", then one line per commit since the last release with its author and link.
+Patchwork's: "What's Changed", then one line per commit since the last release with its link.
 Commit titles are those lines, so they follow Conventional Commits (`fix(ui): keep the sidebar pill one size`);
 `.githooks/commit-msg` rejects other titles once `make setup` (or `git config core.hooksPath .githooks`) has turned it on.
 
