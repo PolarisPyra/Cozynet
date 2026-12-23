@@ -1,29 +1,38 @@
 import { Hono } from "hono"
 
-import { db } from "@/server/db"
-import { rethrowWithMessage } from "@/server/utils/error"
 import { DB } from "@/app/shared/types"
+import { db } from "@/server/db"
+import { cachedJsonResponse } from "@/server/utils/cache"
+import { rethrowWithMessage } from "@/server/utils/error"
 import type { Row } from "@/server/db"
+
+const LEADERBOARD_TTL_MS = 15 * 1000
 
 const ChunithmLeaderboardRoutes = new Hono().get("", async c => {
 	try {
 		const { versions } = c.payload
 		const version = versions.chunithm_version
 
-		const [results] = await db.execute<(DB.ChuniProfileData & Row)[]>(
-			`
-				SELECT
-					cpd."user",
-					cpd."playerRating",
-					cpd."userName"
-				FROM chuni_profile_data cpd
-				WHERE cpd.version = ?
-				ORDER BY cpd."playerRating" DESC
-			`,
-			[version]
+		return await cachedJsonResponse(
+			c,
+			`chuni_leaderboard:${version}`,
+			LEADERBOARD_TTL_MS,
+			async () => {
+				const [results] = await db.execute<(DB.ChuniProfileData & Row)[]>(
+					`SELECT
+						cpd."user",
+						cpd."playerRating",
+						cpd."userName"
+					FROM chuni_profile_data cpd
+					WHERE cpd.version = ?
+					ORDER BY cpd."playerRating" DESC
+					LIMIT 500`,
+					[version]
+				)
+				return results
+			},
+			"private, no-cache"
 		)
-
-		return c.json(results)
 	} catch (error) {
 		throw rethrowWithMessage("Failed to get leaderboard", error)
 	}

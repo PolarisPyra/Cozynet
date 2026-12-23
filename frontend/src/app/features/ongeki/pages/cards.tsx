@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { LayoutGrid, Search, Sparkles } from "lucide-react"
+
+import { GridFourIcon, MagnifyingGlassIcon, SparkleIcon, StackIcon } from "@phosphor-icons/react"
 
 import { CardGallery } from "@/app/features/ongeki/components/cards/card-gallery"
 import { DeckBuilderDock } from "@/app/features/ongeki/components/cards/deck-builder-dock"
@@ -10,7 +11,7 @@ import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
 import { Progress } from "@/app/shared/components/ui/progress"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
-import { Body, Container } from "@/app/shared/pages/layout/layout"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { DB } from "@/app/shared/types"
 
 export default function OngekiDeckManagementPage() {
@@ -27,7 +28,6 @@ export default function OngekiDeckManagementPage() {
 	const cards = useMemo(() => cardData?.cards || [], [cardData])
 	const filtered = useFiltering(cards, cardFilters, searchQuery, filterValues, "name")
 
-	// Initialize draft deck
 	useEffect(() => {
 		if (decks.length > 0 && !draftDeck) {
 			setDraftDeck(decks[0])
@@ -48,7 +48,7 @@ export default function OngekiDeckManagementPage() {
 	const hasChanges = useMemo(() => {
 		if (!draftDeck) return false
 		const original = decks.find(d => d.deckId === draftDeck.deckId)
-		if (!original) return true // Treat as changed if no original found (new deck)
+		if (!original) return true
 		return (
 			draftDeck.cardId1 !== original.cardId1 ||
 			draftDeck.cardId2 !== original.cardId2 ||
@@ -65,30 +65,36 @@ export default function OngekiDeckManagementPage() {
 		setSearchQuery("")
 	}
 
-	const handleCardClick = useCallback((card: DB.OngekiUserCard & DB.OngekiStaticCards) => {
-		if (!activeSlot || !draftDeck) return
+	const handleCardClick = useCallback(
+		(card: DB.OngekiUserCard & DB.OngekiStaticCards) => {
+			if (!activeSlot || !draftDeck) return
 
-		const newDeck = { ...draftDeck }
-		if (activeSlot === 1) newDeck.cardId1 = card.cardId
-		if (activeSlot === 2) newDeck.cardId2 = card.cardId
-		if (activeSlot === 3) newDeck.cardId3 = card.cardId
+			const newDeck = { ...draftDeck }
+			if (activeSlot === 1) newDeck.cardId1 = card.cardId
+			if (activeSlot === 2) newDeck.cardId2 = card.cardId
+			if (activeSlot === 3) newDeck.cardId3 = card.cardId
 
-		setDraftDeck(newDeck)
-		setActiveSlot(null)
-		setIsDockVisible(true)
-	}, [activeSlot, draftDeck])
+			setDraftDeck(newDeck)
+			setActiveSlot(null)
+			setIsDockVisible(true)
+		},
+		[activeSlot, draftDeck]
+	)
 
-	const handleCardDrop = useCallback((card: DB.OngekiUserCard & DB.OngekiStaticCards, slot: number) => {
-		if (!draftDeck) return
+	const handleCardDrop = useCallback(
+		(card: DB.OngekiUserCard & DB.OngekiStaticCards, slot: number) => {
+			if (!draftDeck) return
 
-		const newDeck = { ...draftDeck }
-		if (slot === 1) newDeck.cardId1 = card.cardId
-		if (slot === 2) newDeck.cardId2 = card.cardId
-		if (slot === 3) newDeck.cardId3 = card.cardId
+			const newDeck = { ...draftDeck }
+			if (slot === 1) newDeck.cardId1 = card.cardId
+			if (slot === 2) newDeck.cardId2 = card.cardId
+			if (slot === 3) newDeck.cardId3 = card.cardId
 
-		setDraftDeck(newDeck)
-		setIsDockVisible(true)
-	}, [draftDeck])
+			setDraftDeck(newDeck)
+			setIsDockVisible(true)
+		},
+		[draftDeck]
+	)
 
 	const handleReset = () => {
 		if (!draftDeck) return
@@ -125,10 +131,10 @@ export default function OngekiDeckManagementPage() {
 	if (cardsLoading || decksLoading) {
 		return (
 			<Container>
-				<Header title="Ongeki" />
+				<Header title="Deck Builder" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={28} />
 					</div>
 				</Body>
 			</Container>
@@ -139,6 +145,14 @@ export default function OngekiDeckManagementPage() {
 		<Container>
 			<Header
 				title="Deck Builder"
+				actions={
+					!isDockVisible ? (
+						<Button size="sm" onClick={() => setIsDockVisible(true)}>
+							<StackIcon className="size-[18px]" />
+							Deck Editor
+						</Button>
+					) : undefined
+				}
 				searchProps={{
 					items: cards.map(c => ({ id: c.cardId ?? 0, title: c.name || "" })),
 					onSelect: setSearchQuery,
@@ -149,8 +163,39 @@ export default function OngekiDeckManagementPage() {
 				}}
 			/>
 
-			<Body>
-				<div className="mb-6 flex justify-center sm:justify-end">
+			<Body className="gap-3">
+				<div className="bg-surface-container-low flex shrink-0 flex-col gap-3 rounded-[22px] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+					<div className="flex flex-wrap items-center gap-4">
+						<div className="flex items-center gap-3">
+							<div className="bg-primary-container text-on-primary-container flex size-9 items-center justify-center rounded-[12px]">
+								<GridFourIcon className="size-[18px]" />
+							</div>
+							<div>
+								<h2 className="font-display text-on-surface text-sm font-semibold tracking-tight">Card Collection</h2>
+								<p className="text-on-surface-variant text-xs font-medium tabular-nums">
+									{filtered.length.toLocaleString()} cards
+								</p>
+							</div>
+						</div>
+
+						<div className="bg-outline-variant/40 hidden h-7 w-px sm:block" />
+
+						<div className="flex items-center gap-3">
+							<div className="bg-tertiary-container text-on-tertiary-container flex size-9 items-center justify-center rounded-[12px]">
+								<SparkleIcon className="size-[18px]" />
+							</div>
+							<div className="flex flex-col gap-1">
+								<div className="flex items-center justify-between gap-3">
+									<span className="text-on-surface-variant text-xs font-medium">Collection</span>
+									<span className="font-display text-on-surface text-xs font-bold tabular-nums">
+										{stats.percentage}%
+									</span>
+								</div>
+								<Progress value={stats.percentage} className="h-1.5 w-32" />
+							</div>
+						</div>
+					</div>
+
 					<InlineFilters
 						filters={cardFilters}
 						filterValues={filterValues}
@@ -158,74 +203,25 @@ export default function OngekiDeckManagementPage() {
 						onClearAll={resetFilters}
 					/>
 				</div>
-				{/* Modern Stats / Info Bar */}
-				<div className="mb-6 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-6">
-					<div className="flex flex-wrap items-center gap-6">
-						<div className="flex items-center gap-4">
-							<div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
-								<LayoutGrid className="h-5 w-5 text-primary" />
-							</div>
-							<div>
-								<h2 className="text-sm font-bold tracking-tight">Team Management</h2>
-								<p className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
-									{filtered.length} Cards Available
-								</p>
-							</div>
-						</div>
 
-						<div className="hidden h-8 w-[1px] bg-border/50 sm:block" />
-
-						<div className="flex items-center gap-4">
-							<div className="bg-pink-500/10 flex h-10 w-10 items-center justify-center rounded-xl">
-								<Sparkles className="h-5 w-5 text-pink-500" />
-							</div>
-							<div className="flex flex-col gap-1.5">
-								<div className="flex items-center gap-3">
-									<span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-										Collection Rate
-									</span>
-									<span className="text-sm font-bold text-pink-500">{stats.percentage}%</span>
-								</div>
-								<Progress value={stats.percentage} className="h-1.5 w-32 bg-muted" />
-							</div>
-						</div>
-					</div>
-
-					<div className="flex items-center gap-2">
-						{!isDockVisible && (
-							<Button
-								onClick={() => setIsDockVisible(true)}
-								className="h-10 bg-primary text-primary-foreground font-bold px-6"
-							>
-								Deck Editor
-							</Button>
-						)}
-					</div>
-				</div>
-
-				<div className="flex flex-col gap-6 lg:flex-row pb-32">
-
-					{/* Visual Gallery */}
-					<div className="flex-1">
-						{filtered.length > 0 ? (
-							<CardGallery
-								cards={filtered}
-								itemsPerPage={80}
-								onCardClick={handleCardClick}
-							/>
-						) : (
-							<div className="bg-accent/5 flex h-64 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/10">
-								<Search className="text-muted-foreground mb-4 h-12 w-12 opacity-20" />
-								<p className="text-muted-foreground">No cards found</p>
-								<Button variant="link" onClick={resetFilters}>
-									Reset Search
+				<div className="flex min-h-0 flex-1 flex-col">
+					{filtered.length > 0 ? (
+						<CardGallery cards={filtered} onCardClick={handleCardClick} />
+					) : (
+						<EmptyState
+							icon={<MagnifyingGlassIcon className="h-5 w-5" />}
+							title="No cards match your filters"
+							description="Try adjusting your search query or clearing active card filters."
+							action={
+								<Button variant="tonal" size="sm" onClick={resetFilters}>
+									Reset filters
 								</Button>
-							</div>
-						)}
-					</div>
+							}
+							className="flex-1"
+						/>
+					)}
 				</div>
 
-				{/* The Modern Floating Dock */}
 				{isDockVisible && draftDeck && (
 					<DeckBuilderDock
 						deck={draftDeck}

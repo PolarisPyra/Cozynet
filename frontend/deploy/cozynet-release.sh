@@ -80,15 +80,29 @@ rel=${3:-}
 keep=${4:-5}
 [[ $rel =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7,40}$ ]] || die "bad release id: $rel"
 [[ $keep =~ ^[1-9][0-9]?$ ]] || die "bad keep: $keep"
+[[ $tarball == /tmp/* ]] && [[ ! $tarball =~ (^|/)\.\.(/|$) ]] || die "tarball must be an absolute path under /tmp"
 [ -f "$tarball" ] && [ ! -L "$tarball" ] || die "no tarball at $tarball"
 caller=${SUDO_USER:-root}
 owner=$(stat -c %U "$tarball")
 [ "$owner" = "$caller" ] || die "tarball is owned by $owner, not $caller"
 [ ! -e "$releases/$rel" ] || die "release $rel already exists"
 
+stage=$(mktemp -d "$base/.stage.XXXXXX")
+chown root:root "$stage"
+chmod 700 "$stage"
+trap 'rm -rf -- "$stage"' EXIT
+
+staged="$stage/release.tgz"
+cp --no-dereference --preserve=ownership -- "$tarball" "$staged"
+[ -f "$staged" ] && [ ! -L "$staged" ] || die "staged tarball is not a regular file"
+staged_owner=$(stat -c %U "$staged")
+[ "$staged_owner" = "$caller" ] || die "staged tarball is owned by $staged_owner, not $caller"
+chown root:root "$staged"
+chmod 600 "$staged"
+
 # Only regular files and directories in the expected places.
-long=$(tar tvzf "$tarball") || die "can't read $tarball"
-names=$(tar tzf "$tarball")
+long=$(tar --force-local -tvzf "$staged") || die "can't read $tarball"
+names=$(tar --force-local -tzf "$staged")
 bad=$(awk '$1 !~ /^[-d]/' <<<"$long")
 [ -z "$bad" ] || die "tarball has links or special files: $(head -n3 <<<"$bad")"
 bad=$(grep -Ev '^((dist|build|node_modules)(/.*)?|package\.json|pnpm-lock\.yaml)$' <<<"$names" || true)
@@ -100,11 +114,13 @@ done
 
 cur=$(current)
 echo "Unpacking $rel"
-install -d -o root -g $service -m 750 "$releases/$rel"
-tar xzf "$tarball" --no-same-owner --no-same-permissions -C "$releases/$rel"
+install -d -o root -g $service -m 755 "$releases/$rel"
+tar --force-local -xzf "$staged" --no-same-owner --no-same-permissions -C "$releases/$rel"
 rm -f -- "$tarball"
 chown -R root:$service "$releases/$rel"
 chmod -R u=rwX,g=rX,o= "$releases/$rel"
+chmod 755 "$releases/$rel"
+chmod -R a+rX "$releases/$rel/dist"
 
 echo "Switching ${cur:-nothing} -> $rel"
 switch "$rel"

@@ -1,49 +1,28 @@
 import { memo } from "react"
 
-import { Star } from "lucide-react"
+import { StarIcon } from "@phosphor-icons/react"
 
 import { ChunithmAchievementBadges } from "@/app/features/chunithm/components/achievement-badges"
 import { CardImage } from "@/app/shared/components/common/card-image"
+import { ScoreCardLeaderboardPreview } from "@/app/shared/components/common/score-card-leaderboard-preview"
 import { Leaderboard } from "@/app/shared/components/leaderboard"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Separator } from "@/app/shared/components/ui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { ChunithmPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import {
-	calculateChunithmRating,
-	chunithmBadgeColors,
-	getChunithmGrade
-} from "@/app/shared/utils/chunithm"
+import { calculateChunithmRating, chunithmBadgeColors, getChunithmGrade } from "@/app/shared/utils/chunithm"
 import { CDN } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
-import { ScoreCardLeaderboardPreview } from "@/app/shared/components/common/score-card-leaderboard-preview"
 
 import { useChunithmScoreCard } from "../hooks/use-chunithm-score-card"
 import { ChunithmRatingColors } from "./rating-colors"
 
-interface VersionLogoBadgeProps {
-	logoUrl: string | null
-	tooltip: string
-	alt: string
+const CHUNITHM_SHORT_DIFF: Record<number, string> = {
+	0: "BAS",
+	1: "ADV",
+	2: "EXP",
+	3: "MAS",
+	4: "ULT",
+	5: "WE"
 }
-
-const VersionLogoBadge = memo(function VersionLogoBadge({ logoUrl, tooltip, alt }: VersionLogoBadgeProps) {
-	if (!logoUrl) return null
-
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Badge variant="secondary" className="h-5 rounded-sm p-0.5">
-					<img src={logoUrl} alt={alt} className="max-h-4 w-auto object-contain" />
-				</Badge>
-			</TooltipTrigger>
-			<TooltipContent>
-				<p>{tooltip}</p>
-			</TooltipContent>
-		</Tooltip>
-	)
-})
 
 export type ChunithmScoreInfoCardProps = {
 	score: ChunithmPlaylog
@@ -64,8 +43,6 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 		isDialogOpen,
 		setIsDialogOpen,
 		scoreVersionId,
-		scoreVersionLogo,
-		songVersionLogo,
 		ratingValue,
 		isWorldsEnd,
 		starCount,
@@ -73,150 +50,130 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 		isLoadingLeaderboard,
 		isLoadingPreviewLeaderboard,
 		topFourEntries,
-		metaBadges
+		playTimestamp
 	} = useChunithmScoreCard({ score })
+
+	const diffCode = score.chartId != null ? CHUNITHM_SHORT_DIFF[score.chartId] : undefined
 
 	return (
 		<div
 			className={cn(
-				"bg-card border-border flex h-full w-full flex-col rounded-lg border p-3 shadow-sm transition-all hover:shadow-md",
+				"bg-surface-container-low flex h-full w-full flex-col gap-3.5 rounded-[20px] p-4",
 				className
 			)}
 		>
-			<div className="mb-2 flex items-start gap-3">
-				<div className="flex-shrink-0">
-					<CardImage
-						src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
-						alt={score.title ?? ""}
-						width={72}
-						height={72}
-						className="h-16 w-16 rounded-md object-cover"
-					/>
-				</div>
+			{/* Band 1: Header (fixed 56px height across all cards) */}
+			<div className="flex h-14 items-center gap-3">
+				<CardImage
+					src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
+					alt={score.title ?? ""}
+					width={56}
+					height={56}
+					className="size-14 shrink-0 rounded-[12px] object-cover"
+				/>
 
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-					<h3 className="text-foreground line-clamp-2 break-words text-base font-semibold leading-snug">
+					<h3
+						title={score.title ?? undefined}
+						className="font-display text-on-surface truncate text-[15px] leading-5 font-semibold tracking-[-0.01em]"
+					>
 						{score.title}
 					</h3>
 
-					<div className="flex flex-wrap items-center gap-1.5">
-						<Badge
-							variant="outline"
+					<div className="flex min-w-0 items-center gap-2">
+						<span
 							className={cn(
-								"inline-flex h-6 items-center rounded-md border-2 px-2.5 py-0.5 text-xs font-bold",
+								"inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] leading-none font-bold tabular-nums",
 								levelColorBadge ? levelColorBadge(score.chartId ?? undefined) : chunithmBadgeColors(score.chartId ?? 0)
 							)}
 						>
+							{diffCode && !isWorldsEnd && <span className="opacity-80">{diffCode}</span>}
 							{score.level == null || !Number.isFinite(score.level) ? (
 								"?"
 							) : isWorldsEnd ? (
-								<div className="flex items-center gap-0.5">
+								<span className="flex items-center gap-0.5">
 									{Array.from({ length: starCount }, (_, i) => (
-										<Star key={i} className="h-3 w-3 fill-current" />
+										<StarIcon weight="fill" key={i} className="size-3" />
 									))}
-								</div>
+								</span>
 							) : (
 								formatLevel(score.level)
 							)}
-						</Badge>
-					</div>
-				</div>
-
-				<div className="flex flex-shrink-0 flex-col items-end gap-2.5 text-right">
-					<div className="flex flex-wrap justify-end gap-1.5">
-						{score.isImported === 1 ? (
-							<Badge variant="secondary" className="h-5 rounded-md px-2 text-xs font-medium">
-								Imported
-							</Badge>
-						) : (
-							<VersionLogoBadge
-								logoUrl={scoreVersionLogo}
-								tooltip="Version the score was set in"
-								alt={`Score version ${scoreVersionId ?? "unknown"}`}
-							/>
-						)}
-
-						<VersionLogoBadge
-							logoUrl={songVersionLogo}
-							tooltip="Version the song originated in"
-							alt={`Song version ${score.songVersion ?? "unknown"}`}
-						/>
-					</div>
-
-					<div>
-						<div className="text-muted-foreground mb-0.5 text-[9px] font-medium tracking-[0.08em] uppercase">
-							Score
-						</div>
-
-						<div className="flex items-baseline justify-end gap-1.5">
-							<span className="text-foreground text-lg font-bold tabular-nums">
-								{score.score?.toLocaleString() ?? "-"}
-							</span>
-							<span className="text-foreground text-xs font-semibold">{getChunithmGrade(score.score ?? 0)}</span>
-						</div>
-					</div>
-
-					<div>
-						<div className="text-muted-foreground mb-0.5 text-[9px] font-medium tracking-[0.08em] uppercase">
-							Player Rating
-						</div>
-
-						<div>
-							{ratingValue > 0 ? (
-								version || scoreVersionId ? (
-									<ChunithmRatingColors rating={ratingValue} version={version || scoreVersionId} />
-								) : (
-									<span className="text-foreground text-sm font-semibold">{ratingValue.toFixed(2)}</span>
-								)
-							) : (
-								<span className="text-muted-foreground text-xs font-medium">-</span>
-							)}
-						</div>
+						</span>
 					</div>
 				</div>
 			</div>
 
-			<div className="mb-2 flex items-end justify-between gap-2">
-				<ChunithmAchievementBadges
-					isFullCombo={score.isFullCombo ?? 0}
-					isAllJustice={score.isAllJustice ?? 0}
-					isClear={score.isClear ?? 0}
-					fullChainKind={score.fullChainKind ?? 0}
-					score={score.score ?? 0}
-					skillId={score.skillId ?? 0}
+			{/* Band 2: Score & Rating (shared label row + shared number baseline) */}
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+				<div className="min-w-0">
+					<div className="mb-1.5 flex items-center gap-2">
+						<span className="text-on-surface-variant text-[11px] leading-none font-medium">Score</span>
+						{score.isNewRecord === 1 && (
+							<span className="text-primary text-[11px] leading-none font-semibold">New Record</span>
+						)}
+					</div>
+					<div className="flex items-baseline gap-2">
+						<span className="font-display text-on-surface text-[22px] leading-none font-bold tracking-tight tabular-nums">
+							{score.score?.toLocaleString() ?? "-"}
+						</span>
+						<span className="text-on-surface-variant text-xs leading-none font-bold">
+							{getChunithmGrade(score.score ?? 0)}
+						</span>
+					</div>
+				</div>
+
+				<div className="text-right">
+					<div className="text-on-surface-variant mb-1.5 text-[11px] leading-none font-medium">Rating</div>
+					<div className="font-display text-[22px] leading-none font-bold tracking-tight tabular-nums">
+						{ratingValue > 0 ? (
+							version || scoreVersionId ? (
+								<ChunithmRatingColors rating={ratingValue} version={version || scoreVersionId} />
+							) : (
+								<span className="text-on-surface">{ratingValue.toFixed(2)}</span>
+							)
+						) : (
+							<span className="text-on-surface-variant">-</span>
+						)}
+					</div>
+				</div>
+			</div>
+
+			{/* Band 3: Status row (fixed 24px height, left badges, right skill) */}
+			<div className="flex h-6 items-center justify-between gap-3">
+				<div className="flex shrink-0 items-center">
+					<ChunithmAchievementBadges
+						isFullCombo={score.isFullCombo ?? 0}
+						isAllJustice={score.isAllJustice ?? 0}
+						isClear={score.isClear ?? 0}
+						fullChainKind={score.fullChainKind ?? 0}
+						score={score.score ?? 0}
+						skillId={score.skillId ?? 0}
+					/>
+				</div>
+
+				{score.skillName && (
+					<span
+						title={score.skillName}
+						className="text-on-surface-variant min-w-0 truncate text-right text-[11px] leading-none"
+					>
+						{score.skillName}
+					</span>
+				)}
+			</div>
+
+			{/* Band 4: Footer (fixed 28px height, left timestamp, right ranks) */}
+			<div className="mt-auto flex h-7 items-center justify-between gap-2 pt-0.5">
+				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-none tabular-nums">
+					{playTimestamp ?? ""}
+				</span>
+
+				<ScoreCardLeaderboardPreview
+					topFourEntries={topFourEntries}
+					isLoading={isLoadingPreviewLeaderboard}
+					onViewAll={() => setIsDialogOpen(true)}
 				/>
 			</div>
-
-			{metaBadges.length > 0 && (
-				<>
-					<Separator className="my-1.5" />
-
-					<div className="min-w-0 overflow-hidden">
-						<div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5">
-							{metaBadges.map(badge => (
-								<Badge
-									key={badge.key}
-									variant="secondary"
-									className={cn(
-										"h-5 shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs",
-										badge.key === "new-record" && "px-2 font-semibold uppercase"
-									)}
-								>
-									{badge.label}
-								</Badge>
-							))}
-						</div>
-					</div>
-				</>
-			)}
-
-			<Separator className="my-2" />
-
-			<ScoreCardLeaderboardPreview
-				topFourEntries={topFourEntries}
-				isLoading={isLoadingPreviewLeaderboard}
-				onViewAll={() => setIsDialogOpen(true)}
-			/>
 
 			{isDialogOpen && (
 				<Leaderboard

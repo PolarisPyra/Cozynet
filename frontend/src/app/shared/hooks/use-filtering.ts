@@ -10,6 +10,8 @@ export interface Filter<T = unknown> {
 	predicate: (item: T, value: string, values?: FilterValues) => boolean
 }
 
+const EMPTY_ARRAY: never[] = []
+
 export function useFiltering<T extends Record<string, unknown>>(
 	data: T[] | undefined,
 	filters: Filter<T>[],
@@ -18,15 +20,23 @@ export function useFiltering<T extends Record<string, unknown>>(
 	searchField: keyof T = "title" as keyof T
 ): T[] {
 	return useMemo(() => {
-		if (!data) return []
+		if (!data || data.length === 0) return EMPTY_ARRAY as T[]
 		const q = searchQuery.trim().toLowerCase()
+		const activeFilters: Array<[Filter<T>, string]> = []
+		for (let i = 0; i < filters.length; i++) {
+			const f = filters[i]
+			const v = filterValues?.[f.identifier]
+			if (v !== undefined && v !== "all") activeFilters.push([f, v])
+		}
+		if (!q && activeFilters.length === 0) return data
 
 		return data.filter(item => {
 			if (q && !String(item[searchField] ?? "").toLowerCase().includes(q)) return false
-			return filters.every(f => {
-				const v = filterValues?.[f.identifier]
-				return v === undefined || v === "all" || f.predicate(item, v, filterValues)
-			})
+			for (let i = 0; i < activeFilters.length; i++) {
+				const [f, v] = activeFilters[i]
+				if (!f.predicate(item, v, filterValues)) return false
+			}
+			return true
 		})
 	}, [data, filters, searchQuery, filterValues, searchField])
 }

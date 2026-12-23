@@ -99,8 +99,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 			// Always clear local state for security, even if server request fails
 			setUser(null)
 			setError("")
-			// Clear React Query cache to prevent stale auth data
-			queryClient.removeQueries({ queryKey: ["auth", "verify"] })
+			// Cancel in-flight requests and clear React Query cache to prevent stale user/auth data
+			await queryClient.cancelQueries()
+			queryClient.clear()
 			queryClient.setQueryData<UserMeta | null>(["auth", "verify"], null)
 			navigate("/", { replace: true })
 		}

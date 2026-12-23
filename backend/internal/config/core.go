@@ -70,7 +70,7 @@ func (c ServerConfig) AllowUnregisteredSerials() bool {
 	return c.t.Bool(true, "server", "allow_unregistered_serials")
 }
 func (c ServerConfig) Name() string           { return c.t.Str("Diana", "server", "name") }
-func (c ServerConfig) IsDevelop() bool        { return c.t.Bool(true, "server", "is_develop") }
+func (c ServerConfig) IsDevelop() bool        { return c.t.Bool(false, "server", "is_develop") }
 func (c ServerConfig) IsUsingProxy() bool     { return c.t.Bool(false, "server", "is_using_proxy") }
 func (c ServerConfig) ProxyPort() int         { return c.t.Int(0, "server", "proxy_port") }
 func (c ServerConfig) ProxyPortSSL() int      { return c.t.Int(0, "server", "proxy_port_ssl") }

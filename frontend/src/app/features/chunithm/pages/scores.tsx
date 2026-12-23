@@ -1,20 +1,20 @@
 import { useMemo } from "react"
 
-
+import { TrophyIcon } from "@phosphor-icons/react"
 
 import { ChunithmKamaiImportDialog } from "@/app/features/chunithm/components/kamai-import-dialog"
-import { scoreFilters, useChunithmScores, useScoreExporter, useChunithmVersion } from "@/app/features/chunithm/hooks"
-import { KamaiSyncButtons } from "@/app/shared/components/common/kamai-sync-buttons"
 import { ChunithmScoreGrid } from "@/app/features/chunithm/components/scores/score-grid"
 import { ChunithmScoreTable } from "@/app/features/chunithm/components/scores/score-table"
+import { scoreFilters, useChunithmScores, useChunithmVersion, useScoreExporter } from "@/app/features/chunithm/hooks"
+import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
+import { KamaiSyncButtons } from "@/app/shared/components/common/kamai-sync-buttons"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
-
-import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import { useScorePageState } from "@/app/shared/hooks/use-score-page-state"
-import { Body, Container } from "@/app/shared/pages/layout/layout"
+import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { exportToJson, useExportState } from "@/app/shared/utils/export-utils"
 
 const CHUNITHM_SCORES_DENSITY_KEY = "scores-density"
@@ -24,6 +24,11 @@ export default function ChunithmScorePage() {
 	const { data: scores, isLoading } = useChunithmScores()
 	const { refetch: fetchExport } = useScoreExporter()
 	const { isExporting, setIsExporting } = useExportState()
+
+	const viewport = useViewportContent({
+		grid: { minWidth: 330, minHeight: 214, gap: 14, minCols: 2, maxCols: 4, minRows: 1, maxRows: 4, fallback: 9 },
+		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+	})
 
 	const {
 		setSearchQuery,
@@ -41,7 +46,9 @@ export default function ChunithmScorePage() {
 	} = useScorePageState({
 		data: scores,
 		filters: scoreFilters,
-		storageKey: CHUNITHM_SCORES_DENSITY_KEY
+		storageKey: CHUNITHM_SCORES_DENSITY_KEY,
+		listPageSize: viewport.listPageSize,
+		gridPageSize: viewport.gridPageSize
 	})
 
 	const searchItems = useMemo(() => (scores || []).map(score => ({ id: score.id, title: score.title || "" })), [scores])
@@ -60,8 +67,8 @@ export default function ChunithmScorePage() {
 			<Container>
 				<Header title="Scores" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={24} />
 					</div>
 				</Body>
 			</Container>
@@ -72,6 +79,13 @@ export default function ChunithmScorePage() {
 		<Container>
 			<Header
 				title="Scores"
+				actions={
+					<KamaiSyncButtons
+						onExport={handleExport}
+						isExporting={isExporting}
+						importDialog={<ChunithmKamaiImportDialog existingScores={scores || []} />}
+					/>
+				}
 				searchProps={{
 					items: searchItems,
 					onSelect: setSearchQuery,
@@ -82,46 +96,39 @@ export default function ChunithmScorePage() {
 				}}
 			/>
 
-			<Body>
-				<div className="mb-4 flex flex-col gap-4">
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<KamaiSyncButtons
-							onExport={handleExport}
-							isExporting={isExporting}
-							importDialog={<ChunithmKamaiImportDialog existingScores={scores || []} />}
-						/>
-					</div>
-
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<InlineFilters
-							filters={scoreFilters}
-							filterValues={filterValues}
-							onFilterChange={handleFilterChange}
-							onClearAll={resetFilters}
-						/>
-						<DensityToggle density={density} onChange={setDensity} />
-					</div>
+			<Body className="gap-3.5">
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+					<InlineFilters
+						filters={scoreFilters}
+						filterValues={filterValues}
+						onFilterChange={handleFilterChange}
+						onClearAll={resetFilters}
+					/>
+					<DensityToggle density={density} onChange={setDensity} />
 				</div>
 
-				{showEmptyState ? (
-					<div className="text-muted-foreground py-20 text-center">
-						{hasActiveFilters ? "No scores match your filters" : "No scores found"}
-					</div>
-				) : (
-					<>
-						{density === "list" ? (
-							<ChunithmScoreTable scores={paged} version={version} />
-						) : (
-							<ChunithmScoreGrid scores={paged} version={version} />
-						)}
+				<div ref={viewport.containerRef} className="flex min-h-0 flex-1 flex-col">
+					{showEmptyState ? (
+						<EmptyState
+							icon={<TrophyIcon className="h-5 w-5" />}
+							title={hasActiveFilters ? "No scores match your filters" : "No scores recorded"}
+							description={
+								hasActiveFilters
+									? "Try adjusting or clearing your active filters."
+									: "Play CHUNITHM on a connected cabinet or import records from Kamaitachi."
+							}
+							className="flex-1"
+						/>
+					) : density === "list" ? (
+						<ChunithmScoreTable scores={paged} version={version} />
+					) : (
+						<ChunithmScoreGrid scores={paged} version={version} gridStyle={viewport.gridStyle} />
+					)}
+				</div>
 
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				)}
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

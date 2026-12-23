@@ -1,281 +1,208 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 
 import {
-	Bell,
-	BoomBox,
-	ChevronRight,
-	Folder,
-	FolderOpen,
-	Globe2,
+	BellIcon,
+	CaretRightIcon,
+	CreditCardIcon,
+	DesktopTowerIcon,
+	FileCodeIcon,
+	GearSixIcon,
+	GlobeIcon,
+	GridFourIcon,
 	HeartIcon,
-	Joystick,
-	LayoutGrid,
-	List,
-	MonitorCog,
-	NotepadText,
-	Pencil,
-	SettingsIcon,
-	Swords,
-	Trophy,
-	User
-} from "lucide-react"
+	KeyIcon,
+	ListNumbersIcon,
+	MusicNotesIcon,
+	NotebookIcon,
+	PaletteIcon,
+	PuzzlePieceIcon,
+	SwordIcon,
+	TrophyIcon,
+	UserIcon,
+	UsersThreeIcon
+} from "@phosphor-icons/react"
 import { Link, useLocation } from "react-router-dom"
 
-import { useAccentColor } from "@/app/shared/components/accent-color-provider"
+import { useIsAdmin } from "@/app/features/admin/hooks"
 import {
 	Sidebar,
 	SidebarContent,
 	SidebarFooter,
 	SidebarGroup,
 	SidebarGroupContent,
+	SidebarGroupLabel,
 	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
-	SidebarMenuSub
+	SidebarMenuSub,
+	SidebarMenuSubButton,
+	SidebarMenuSubItem,
+	useSidebar
 } from "@/app/shared/components/ui/sidebar"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { cn } from "@/app/shared/utils"
+import { preloadRoute } from "@/app/shared/utils/route-loaders"
 
 import { NavUser } from "./nav-user"
 
-interface MenuItem {
+interface NavLeaf {
 	name: string
-	href?: string
-	icon?: React.ElementType
-	children?: MenuItem[]
+	href: string
+	icon: React.ElementType
+	matchPrefix?: string
 }
 
-const MENU_CONFIG: MenuItem[] = [
+interface GameGroup {
+	id: string
+	name: string
+	publisher: string
+	prefix: string
+	items: NavLeaf[]
+}
+
+const OVERVIEW_ITEMS: NavLeaf[] = [
+	{ name: "Announcements", href: "/home", icon: BellIcon },
+	{ name: "Profile", href: "/profile", icon: UserIcon }
+]
+
+const GAME_GROUPS: GameGroup[] = [
 	{
-		name: "General",
-		icon: LayoutGrid,
-		children: [
-			{ name: "Announcements", icon: Bell, href: "/home" },
-			{ name: "Profile", icon: User, href: "/profile" }
+		id: "chunithm",
+		name: "Chunithm",
+		publisher: "SEGA",
+		prefix: "/chunithm",
+		items: [
+			{ name: "Scores", href: "/chunithm/scores", icon: NotebookIcon },
+			{ name: "Rating Frame", href: "/chunithm/rating", icon: ListNumbersIcon },
+			{ name: "All Songs", href: "/chunithm/allsongs", icon: MusicNotesIcon },
+			{ name: "Favorites", href: "/chunithm/favorites", icon: HeartIcon, matchPrefix: "/chunithm/favorites" },
+			{ name: "Rivals", href: "/chunithm/rivals", icon: SwordIcon },
+			{ name: "Leaderboard", href: "/chunithm/leaderboard", icon: TrophyIcon, matchPrefix: "/chunithm/song-leaderboard" },
+			{ name: "Userbox", href: "/chunithm/userbox", icon: PaletteIcon },
+			{ name: "Profile", href: "/chunithm/profile", icon: UserIcon },
+			{ name: "Settings", href: "/chunithm/settings", icon: GearSixIcon }
 		]
 	},
 	{
-		name: "SEGA",
-		icon: Joystick,
-		children: [
-			{
-				name: "Chunithm",
-				icon: Folder,
-				children: [
-					{ name: "Scores", href: "/chunithm/scores", icon: NotepadText },
-					{ name: "Userbox", href: "/chunithm/userbox", icon: Pencil },
-					{ name: "Favorites", href: "/chunithm/favorites", icon: HeartIcon },
-					{ name: "Rivals", href: "/chunithm/rivals", icon: Swords },
-					{ name: "Leaderboard", href: "/chunithm/leaderboard", icon: Trophy },
-					{ name: "All Songs", href: "/chunithm/allsongs", icon: BoomBox },
-					{ name: "Rating Frame", href: "/chunithm/rating", icon: List },
-					{ name: "Profile", href: "/chunithm/profile", icon: User }
-				]
-			},
-			{
-				name: "Ongeki",
-				icon: Folder,
-				children: [
-					{ name: "Scores", href: "/ongeki/scores", icon: NotepadText },
-					{ name: "Deck Builder", href: "/ongeki/cards", icon: LayoutGrid },
-					{ name: "Rivals", href: "/ongeki/rivals", icon: Swords },
-					{ name: "Leaderboard", href: "/ongeki/leaderboard", icon: Trophy },
-					{ name: "All Songs", href: "/ongeki/allsongs", icon: BoomBox },
-					{ name: "Rating Frame", href: "/ongeki/rating", icon: List },
-					{ name: "Profile", href: "/ongeki/profile", icon: User }
-				]
-			}
+		id: "ongeki",
+		name: "Ongeki",
+		publisher: "SEGA",
+		prefix: "/ongeki",
+		items: [
+			{ name: "Scores", href: "/ongeki/scores", icon: NotebookIcon },
+			{ name: "Rating Frame", href: "/ongeki/rating", icon: ListNumbersIcon },
+			{ name: "All Songs", href: "/ongeki/allsongs", icon: MusicNotesIcon },
+			{ name: "Deck Builder", href: "/ongeki/cards", icon: GridFourIcon },
+			{ name: "Rivals", href: "/ongeki/rivals", icon: SwordIcon },
+			{ name: "Leaderboard", href: "/ongeki/leaderboard", icon: TrophyIcon, matchPrefix: "/ongeki/song-leaderboard" },
+			{ name: "Userbox", href: "/ongeki/userbox", icon: PaletteIcon },
+			{ name: "Profile", href: "/ongeki/profile", icon: UserIcon },
+			{ name: "Settings", href: "/ongeki/settings", icon: GearSixIcon }
 		]
 	},
 	{
-		name: "Konami",
-		icon: Joystick,
-		children: [
-			{
-				name: "Pop'n Music",
-				icon: Folder,
-				children: [
-					{ name: "Scores", href: "/konami/popn/scores", icon: NotepadText },
-					{ name: "All Songs", href: "/konami/popn/allsongs", icon: BoomBox }
-				]
-			}
-		]
-	},
-	{
-		name: "Account",
-		icon: User,
-		children: [
-			{ name: "General", icon: SettingsIcon, href: "/account/general" },
-			{ name: "Cabinets", icon: MonitorCog, href: "/account/cabinets" },
-			{ name: "Allnet", icon: Globe2, href: "/account/allnet" },
-			{ name: "Bemani", icon: Globe2, href: "/account/bemani" }
+		id: "popn",
+		name: "Pop'n Music",
+		publisher: "Konami",
+		prefix: "/konami/popn",
+		items: [
+			{ name: "Scores", href: "/konami/popn/scores", icon: NotebookIcon },
+			{ name: "All Songs", href: "/konami/popn/allsongs", icon: MusicNotesIcon },
+			{ name: "Settings", href: "/konami/popn/settings", icon: GearSixIcon }
 		]
 	}
 ]
 
-const STORAGE_KEY = "sidebar-expanded"
+const ACCOUNT_ITEMS: NavLeaf[] = [
+	{ name: "General", href: "/account/general", icon: GearSixIcon },
+	{ name: "Cabinets", href: "/account/cabinets", icon: DesktopTowerIcon },
+	{ name: "ALLNET", href: "/account/allnet", icon: GlobeIcon },
+	{ name: "BEMANI", href: "/account/bemani", icon: CreditCardIcon }
+]
 
-function getAllExpandableNames(items: MenuItem[]): string[] {
-	return items.flatMap(item => (item.children ? [item.name, ...getAllExpandableNames(item.children)] : []))
+const TOOL_ITEMS: NavLeaf[] = [
+	{ name: "Patcher", href: "/tools/patcher", icon: PuzzlePieceIcon, matchPrefix: "/tools/patcher" },
+	{ name: "fsdecrypt", href: "/tools/fsdecrypt", icon: KeyIcon },
+	{ name: "ICF Editor", href: "/tools/icf", icon: FileCodeIcon }
+]
+
+const ADMIN_ITEMS: NavLeaf[] = [{ name: "Users", href: "/admin/users", icon: UsersThreeIcon }]
+
+const STORAGE_KEY = "cozynet-sidebar-games"
+
+function isLeafActive(item: NavLeaf, pathname: string): boolean {
+	if (pathname === item.href) return true
+	if (item.matchPrefix && pathname.startsWith(item.matchPrefix)) return true
+	return false
 }
 
-function useExpandedState() {
+function useGameExpandedState(currentPath: string) {
 	const [expanded, setExpanded] = useState<Set<string>>(() => {
 		try {
 			const saved = localStorage.getItem(STORAGE_KEY)
-			return new Set(saved ? JSON.parse(saved) : getAllExpandableNames(MENU_CONFIG))
+			if (saved) {
+				const parsed = JSON.parse(saved)
+				if (Array.isArray(parsed)) return new Set(parsed)
+			}
 		} catch {
-			return new Set(getAllExpandableNames(MENU_CONFIG))
+			// Ignore malformed storage
 		}
+		return new Set(["chunithm", "ongeki"])
 	})
 
 	useEffect(() => {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify([...expanded]))
+		const activeGame = GAME_GROUPS.find(group => currentPath.startsWith(group.prefix))
+		if (activeGame) {
+			setExpanded(prev => {
+				if (prev.has(activeGame.id)) return prev
+				const next = new Set(prev)
+				next.add(activeGame.id)
+				return next
+			})
+		}
+	}, [currentPath])
+
+	useEffect(() => {
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify([...expanded]))
+		} catch {
+			// Ignore storage errors
+		}
 	}, [expanded])
 
-	const toggle = useCallback((name: string) => {
+	const toggle = useCallback((id: string) => {
 		setExpanded(prev => {
 			const next = new Set(prev)
-			if (next.has(name)) {
-				next.delete(name)
+			if (next.has(id)) {
+				next.delete(id)
 			} else {
-				next.add(name)
+				next.add(id)
 			}
 			return next
 		})
 	}, [])
 
-	const isExpanded = useCallback((name: string) => expanded.has(name), [expanded])
-
-	return { toggle, isExpanded }
+	return { expanded, toggle }
 }
 
-interface MenuItemProps {
-	item: MenuItem
-	depth?: number
-	isExpanded: (name: string) => boolean
-	onToggle: (name: string) => void
-	currentPath: string
-	accentColor?: string
-}
-
-const MenuItemComponent = React.memo(function MenuItemComponent({
-	item,
-	depth = 0,
-	isExpanded,
-	onToggle,
-	currentPath,
-	accentColor: accentColorProp
-}: MenuItemProps) {
-	const { name, href, icon: Icon, children } = item
-	const hasChildren = children && children.length > 0
-	const isOpen = isExpanded(name)
-	const isActive = href === currentPath
-
-	const DisplayIcon = useMemo(() => {
-		if (hasChildren && Icon === Folder) {
-			return isOpen ? FolderOpen : Folder
-		}
-		return Icon
-	}, [hasChildren, Icon, isOpen])
-
-	const borderColor = isActive && accentColorProp ? accentColorProp : undefined
-	const iconColor = isActive && accentColorProp ? accentColorProp : undefined
-	const textColor = isActive && accentColorProp ? accentColorProp : undefined
-
-	const buttonContent = (
-		<>
-			{DisplayIcon && (
-				<DisplayIcon
-					className={cn("size-4 shrink-0", !iconColor && isActive && "text-primary")}
-					style={iconColor ? { color: iconColor } : undefined}
-				/>
-			)}
-			<span
-				className={cn("truncate font-medium", !textColor && isActive && "text-primary")}
-				style={textColor ? { color: textColor } : undefined}
-			>
-				{name}
-			</span>
-			{hasChildren && (
-				<ChevronRight
-					className={cn("ml-auto size-4 shrink-0 transition-all duration-500", isOpen && "scale-125 rotate-90")}
-					style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
-				/>
-			)}
-		</>
-	)
-
-	const renderChildren = () => {
-		if (!hasChildren || !isOpen) return null
-
-		return (
-			<SidebarMenuSub className="mr-0 pr-0">
-				{children.map(child => (
-					<MenuItemComponent
-						key={child.name}
-						item={child}
-						depth={depth + 1}
-						isExpanded={isExpanded}
-						onToggle={onToggle}
-						currentPath={currentPath}
-						accentColor={accentColorProp}
-					/>
-				))}
-			</SidebarMenuSub>
-		)
-	}
-
-	if (depth === 0) {
-		return (
-			<SidebarMenu>
-				<SidebarMenuItem>
-					<SidebarMenuButton onClick={() => hasChildren && onToggle(name)} className="cursor-pointer !font-normal">
-						{buttonContent}
-					</SidebarMenuButton>
-					{renderChildren()}
-				</SidebarMenuItem>
-			</SidebarMenu>
-		)
-	}
-
-	return (
-		<SidebarMenuItem>
-			{href ? (
-				<SidebarMenuButton
-					asChild
-					isActive={isActive}
-					className={cn(
-						"hover:bg-accent/50 transition-colors duration-200",
-						isActive && "border-l-2",
-						!borderColor && isActive && "border-primary"
-					)}
-					style={borderColor ? { borderLeftColor: borderColor } : undefined}
-				>
-					<Link to={href}>{buttonContent}</Link>
-				</SidebarMenuButton>
-			) : (
-				<SidebarMenuButton onClick={() => hasChildren && onToggle(name)} className="cursor-pointer">
-					{buttonContent}
-				</SidebarMenuButton>
-			)}
-			{renderChildren()}
-		</SidebarMenuItem>
-	)
-})
-
-export function SidebarComponent() {
+export const SidebarComponent = React.memo(function SidebarComponent() {
 	const { user } = useAuth()
+	const isAdmin = useIsAdmin()
 	const location = useLocation()
-	const { toggle, isExpanded } = useExpandedState()
-	const accentColor = useAccentColor()
+	const { isMobile, setOpenMobile } = useSidebar()
+	const { expanded, toggle } = useGameExpandedState(location.pathname)
+
+	const handleNavigate = useCallback(() => {
+		if (isMobile) setOpenMobile(false)
+	}, [isMobile, setOpenMobile])
 
 	const userData = useMemo(() => {
 		if (!user) return null
 		return {
 			username: user.username,
 			aimeCardId: user.aimeCardId ?? "",
+			hideAimeCard: user.hideAimeCard ?? true,
 			avatar: ""
 		}
 	}, [user])
@@ -283,32 +210,192 @@ export function SidebarComponent() {
 	if (!userData) return null
 
 	return (
-		<Sidebar className="bg-background">
-			<SidebarHeader>
-				<div className="flex items-center gap-2 px-2 py-4">
-					<span className="text-lg font-semibold">Cozynet</span>
-				</div>
+		<Sidebar>
+			<SidebarHeader className="px-2.5 pt-4 pb-2">
+				<Link
+					to="/home"
+					onClick={handleNavigate}
+					onMouseEnter={() => preloadRoute("/home")}
+					onFocus={() => preloadRoute("/home")}
+					className="hover:bg-on-surface/6 inline-flex w-fit items-center rounded-full px-3.5 py-1.5 transition-colors duration-150 ease-out outline-none"
+				>
+					<span className="font-display text-on-surface text-lg font-bold tracking-tight">Cozynet</span>
+				</Link>
 			</SidebarHeader>
 
-			<SidebarContent>
-				{MENU_CONFIG.map(section => (
-					<SidebarGroup key={section.name} className="py-0">
+			<SidebarContent className="gap-2 px-2.5 py-2">
+				<SidebarGroup className="p-0">
+					<SidebarGroupLabel>Overview</SidebarGroupLabel>
+					<SidebarGroupContent>
+						<SidebarMenu>
+							{OVERVIEW_ITEMS.map(item => {
+								const active = isLeafActive(item, location.pathname)
+								const Icon = item.icon
+								return (
+									<SidebarMenuItem key={item.href}>
+										<SidebarMenuButton asChild isActive={active}>
+											<Link
+												to={item.href}
+												onClick={handleNavigate}
+												onMouseEnter={() => preloadRoute(item.href)}
+												onFocus={() => preloadRoute(item.href)}
+											>
+												<Icon className={cn("size-5 shrink-0", active && "text-on-secondary-container")} />
+												<span className="truncate">{item.name}</span>
+											</Link>
+										</SidebarMenuButton>
+									</SidebarMenuItem>
+								)
+							})}
+						</SidebarMenu>
+					</SidebarGroupContent>
+				</SidebarGroup>
+
+				<SidebarGroup className="p-0">
+					<SidebarGroupLabel>Games</SidebarGroupLabel>
+					<SidebarGroupContent>
+						<SidebarMenu>
+							{GAME_GROUPS.map(game => {
+								const isOpen = expanded.has(game.id)
+								const isGroupActive = location.pathname.startsWith(game.prefix)
+								return (
+									<SidebarMenuItem key={game.id}>
+										<SidebarMenuButton
+											type="button"
+											onClick={() => toggle(game.id)}
+											aria-expanded={isOpen}
+											className={cn("cursor-pointer", isGroupActive && "text-on-surface")}
+										>
+											<span className="truncate">{game.name}</span>
+											<CaretRightIcon
+												weight="bold"
+												className={cn(
+													"text-on-surface-variant m3-spring-fast ml-auto size-3.5! shrink-0",
+													isOpen && "text-on-surface rotate-90"
+												)}
+											/>
+										</SidebarMenuButton>
+										<div
+											aria-hidden={!isOpen}
+											inert={!isOpen}
+											className={cn(
+												"grid transition-[grid-template-rows] duration-250 ease-[cubic-bezier(0.2,0,0,1)] group-data-[collapsible=icon]:hidden motion-reduce:transition-none",
+												isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+											)}
+										>
+											<div className="min-h-0 overflow-hidden">
+												<SidebarMenuSub>
+													{game.items.map(leaf => {
+														const active = isLeafActive(leaf, location.pathname)
+														const Icon = leaf.icon
+														return (
+															<SidebarMenuSubItem key={leaf.href}>
+																<SidebarMenuSubButton asChild isActive={active}>
+																	<Link
+																		to={leaf.href}
+																		onClick={handleNavigate}
+																		onMouseEnter={() => preloadRoute(leaf.href)}
+																		onFocus={() => preloadRoute(leaf.href)}
+																	>
+																		<Icon className="size-[18px] shrink-0" />
+																		<span className="truncate">{leaf.name}</span>
+																	</Link>
+																</SidebarMenuSubButton>
+															</SidebarMenuSubItem>
+														)
+													})}
+												</SidebarMenuSub>
+											</div>
+										</div>
+									</SidebarMenuItem>
+								)
+							})}
+						</SidebarMenu>
+					</SidebarGroupContent>
+				</SidebarGroup>
+
+				<SidebarGroup className="p-0">
+					<SidebarGroupLabel>Account</SidebarGroupLabel>
+					<SidebarGroupContent>
+						<SidebarMenu>
+							{ACCOUNT_ITEMS.map(item => {
+								const active = isLeafActive(item, location.pathname)
+								const Icon = item.icon
+								return (
+									<SidebarMenuItem key={item.href}>
+										<SidebarMenuButton asChild isActive={active}>
+											<Link
+												to={item.href}
+												onClick={handleNavigate}
+												onMouseEnter={() => preloadRoute(item.href)}
+												onFocus={() => preloadRoute(item.href)}
+											>
+												<Icon className="size-5 shrink-0" />
+												<span className="truncate">{item.name}</span>
+											</Link>
+										</SidebarMenuButton>
+									</SidebarMenuItem>
+								)
+							})}
+						</SidebarMenu>
+					</SidebarGroupContent>
+				</SidebarGroup>
+
+				<SidebarGroup className="p-0">
+					<SidebarGroupLabel>Tools</SidebarGroupLabel>
+					<SidebarGroupContent>
+						<SidebarMenu>
+							{TOOL_ITEMS.map(item => {
+								const active = isLeafActive(item, location.pathname)
+								const Icon = item.icon
+								return (
+									<SidebarMenuItem key={item.href}>
+										<SidebarMenuButton asChild isActive={active}>
+											<Link
+												to={item.href}
+												onClick={handleNavigate}
+												onMouseEnter={() => preloadRoute(item.href)}
+												onFocus={() => preloadRoute(item.href)}
+											>
+												<Icon className="size-5 shrink-0" />
+												<span className="truncate">{item.name}</span>
+											</Link>
+										</SidebarMenuButton>
+									</SidebarMenuItem>
+								)
+							})}
+						</SidebarMenu>
+					</SidebarGroupContent>
+				</SidebarGroup>
+
+				{isAdmin && (
+					<SidebarGroup className="p-0">
+						<SidebarGroupLabel>Admin</SidebarGroupLabel>
 						<SidebarGroupContent>
-							<MenuItemComponent
-								item={section}
-								isExpanded={isExpanded}
-								onToggle={toggle}
-								currentPath={location.pathname}
-								accentColor={accentColor}
-							/>
+							<SidebarMenu>
+								{ADMIN_ITEMS.map(item => {
+									const active = isLeafActive(item, location.pathname)
+									const Icon = item.icon
+									return (
+										<SidebarMenuItem key={item.href}>
+											<SidebarMenuButton asChild isActive={active}>
+												<Link to={item.href} onClick={handleNavigate}>
+													<Icon className="size-5 shrink-0" />
+													<span className="truncate">{item.name}</span>
+												</Link>
+											</SidebarMenuButton>
+										</SidebarMenuItem>
+									)
+								})}
+							</SidebarMenu>
 						</SidebarGroupContent>
 					</SidebarGroup>
-				))}
+				)}
 			</SidebarContent>
 
-			<SidebarFooter>
+			<SidebarFooter className="px-3 pb-3 pt-1">
 				<NavUser user={userData} />
 			</SidebarFooter>
 		</Sidebar>
 	)
-}
+})

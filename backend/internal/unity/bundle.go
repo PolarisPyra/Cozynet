@@ -17,6 +17,12 @@ const (
 	typeZip
 )
 
+const (
+	maxUnityAlloc   = 256 << 20 // 256 MiB cap on header-driven allocations
+	maxUnityEntries = 1 << 20
+	maxBundleDepth  = 16
+)
+
 var (
 	sigFA   = bytes.Repeat([]byte{0xfa}, 8)
 	gzipMag = []byte{0x1f, 0x8b}
@@ -114,7 +120,10 @@ func tupleLess(a [3]int, b ...int) bool {
 	return false
 }
 
-func parseBundle(env *Env, name string, b []byte) *bundleFile {
+func parseBundle(env *Env, name string, b []byte, depth int) *bundleFile {
+	if depth > maxBundleDepth {
+		fail("bundle %s: nesting depth exceeds %d", name, maxBundleDepth)
+	}
 	r := newReader(b, true)
 	bf := &bundleFile{name: name}
 	bf.signature = r.cstring()
@@ -136,7 +145,7 @@ func parseBundle(env *Env, name string, b []byte) *bundleFile {
 			fail("bundle %s: entry %s is outside the data", name, d.path)
 		}
 		sub := blocks[d.offset : d.offset+d.size]
-		f := parseFile(env, bf, d.path, sub)
+		f := parseFile(env, bf, d.path, sub, depth+1)
 		switch f.(type) {
 		case *SerializedFile, []byte:
 			env.registerCab(d.path, f)
@@ -169,8 +178,14 @@ func (bf *bundleFile) readWebRaw(r *binReader) ([]dirInfo, []byte) {
 	headerSize := int(r.u32())
 	r.u32() // numberOfLevelsToDownloadBeforeStreaming
 	levelCount := int(r.i32())
+	if levelCount < 1 || levelCount > maxUnityEntries {
+		fail("bundle %s: invalid level count %d", bf.name, levelCount)
+	}
 	r.pos += 4 * 2 * (levelCount - 1)
 	compressedSize := int(r.u32())
+	if compressedSize < 0 || compressedSize > maxUnityAlloc {
+		fail("bundle %s: compressed size %d exceeds limit", bf.name, compressedSize)
+	}
 	r.u32() // uncompressedSize
 	if bf.version >= 2 {
 		r.u32()
@@ -185,7 +200,10 @@ func (bf *bundleFile) readWebRaw(r *binReader) ([]dirInfo, []byte) {
 	}
 	br := newReader(data, true)
 	n := int(br.i32())
-	dirs := make([]dirInfo, 0, max(n, 0))
+	if n < 0 || n > maxUnityEntries {
+		fail("bundle %s: invalid directory count %d", bf.name, n)
+	}
+	dirs := make([]dirInfo, 0, n)
 	for i := 0; i < n; i++ {
 		path := br.cstring()
 		off := int64(br.u32())
@@ -208,6 +226,9 @@ func decompressLZMA(b []byte, withSize bool, size int64) []byte {
 		}
 		size = int64(newReader(b[5:13], false).u64())
 		data = b[13:]
+	}
+	if size > maxUnityAlloc {
+		fail("lzma uncompressed size %d exceeds limit", size)
 	}
 	out, err := lzmaDecode(props, data, size)
 	if err != nil {
@@ -240,6 +261,9 @@ func (bf *bundleFile) readFS(r *binReader) ([]dirInfo, []byte) {
 	r.i64() // size
 	compressedSize := int(r.u32())
 	uncompressedSize := int(r.u32())
+	if compressedSize < 0 || compressedSize > maxUnityAlloc || uncompressedSize < 0 || uncompressedSize > maxUnityAlloc {
+		fail("bundle %s: header block size exceeds limit", bf.name)
+	}
 	flags := r.u32()
 	v := bf.versionTuple()
 	oldFlags := tupleLess(v, 2020) ||
@@ -275,16 +299,22 @@ func (bf *bundleFile) readFS(r *binReader) ([]dirInfo, []byte) {
 	ir := newReader(info, true)
 	ir.take(16)
 	nb := int(ir.i32())
+	if nb < 0 || nb > maxUnityEntries {
+		fail("bundle %s: invalid block count %d", bf.name, nb)
+	}
 	type block struct {
 		usize, csize uint32
 		flags        uint16
 	}
-	blocks := make([]block, 0, max(nb, 0))
+	blocks := make([]block, 0, nb)
 	for i := 0; i < nb; i++ {
 		blocks = append(blocks, block{ir.u32(), ir.u32(), ir.u16()})
 	}
 	nn := int(ir.i32())
-	dirs := make([]dirInfo, 0, max(nn, 0))
+	if nn < 0 || nn > maxUnityEntries {
+		fail("bundle %s: invalid directory count %d", bf.name, nn)
+	}
+	dirs := make([]dirInfo, 0, nn)
 	for i := 0; i < nn; i++ {
 		off := ir.i64()
 		size := ir.i64()
@@ -296,6 +326,9 @@ func (bf *bundleFile) readFS(r *binReader) ([]dirInfo, []byte) {
 	}
 	var data []byte
 	for _, blk := range blocks {
+		if int64(blk.csize) > maxUnityAlloc || int64(blk.usize) > maxUnityAlloc || int64(len(data))+int64(blk.usize) > maxUnityAlloc {
+			fail("bundle %s: decompressed size exceeds limit", bf.name)
+		}
 		raw := r.take(int(blk.csize))
 		data = append(data, decompressBlock(raw, int(blk.usize), uint32(blk.flags))...)
 	}
@@ -303,7 +336,7 @@ func (bf *bundleFile) readFS(r *binReader) ([]dirInfo, []byte) {
 }
 
 // parseFile is ImportHelper.parse_file for data inside the environment.
-func parseFile(env *Env, parent *bundleFile, name string, b []byte) any {
+func parseFile(env *Env, parent *bundleFile, name string, b []byte, depth int) any {
 	switch checkFileType(b) {
 	case typeAssets:
 		for _, ext := range []string{".resS", ".resource", ".config", ".xml", ".dat"} {
@@ -313,7 +346,7 @@ func parseFile(env *Env, parent *bundleFile, name string, b []byte) any {
 		}
 		return parseSerialized(env, parent, name, b)
 	case typeBundle:
-		return parseBundle(env, name, b)
+		return parseBundle(env, name, b, depth)
 	case typeWeb:
 		fail("%s: Unity web files are not supported", name)
 	}

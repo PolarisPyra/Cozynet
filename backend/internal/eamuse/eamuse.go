@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"strings"
 
@@ -23,6 +24,16 @@ import (
 // InfinitePaseliBalance is the signed 32-bit balance a cabinet shows for an
 // unlimited wallet. Finite wallets use their database balance instead.
 const InfinitePaseliBalance = 5730
+
+var (
+	redactElemRe = regexp.MustCompile(`(?i)<(pass|passwd|pin)(\b[^>]*)>[^<]*</(pass|passwd|pin)>`)
+	redactAttrRe = regexp.MustCompile(`(?i)\b(pass|passwd|pin)="[^"]*"`)
+)
+
+func redactEamuseXML(s string) string {
+	s = redactElemRe.ReplaceAllString(s, `<$1$2>[REDACTED]</$3>`)
+	return redactAttrRe.ReplaceAllString(s, `$1="[REDACTED]"`)
+}
 
 // Protocol is EAProtocol: one decoded request.
 type Protocol struct {
@@ -170,7 +181,7 @@ func (s *Servlet) parse(model, method string, body []byte, eainfo string, hasInf
 	p.Req = root
 	s.log.Debugf("Eamuse %s %s request", m, method)
 	if s.log.Enabled(logging.Debug) {
-		s.log.Debugf("%s", root.String())
+		s.log.Debugf("%s", redactEamuseXML(root.String()))
 	}
 	return p, nil
 }
@@ -234,7 +245,7 @@ func (s *Servlet) handle(w http.ResponseWriter, r *http.Request, model, method s
 		resp.Set("dstid", p.PCBID)
 	}
 	if s.log.Enabled(logging.Debug) {
-		s.log.Debugf("Eamuse response: %s", resp.String())
+		s.log.Debugf("Eamuse response: %s", redactEamuseXML(resp.String()))
 	}
 	var enc []byte
 	if p.IsText {

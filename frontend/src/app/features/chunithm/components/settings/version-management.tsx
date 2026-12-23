@@ -1,7 +1,7 @@
 import { toast } from "sonner"
 
-import { VersionManagement } from "@/app/shared/components/common/version-management"
 import { useChunithmVersion, useChunithmVersions, useUpdateChunithmVersion } from "@/app/features/chunithm/hooks"
+import { VersionManagement } from "@/app/shared/components/common/version-management"
 import { ChunithmVersions } from "@/app/shared/utils/chunithm"
 
 const ChunithmVersionManager = () => {
@@ -18,14 +18,15 @@ const ChunithmVersionManager = () => {
 
 	return (
 		<VersionManagement
-			title="Set Chunithm Version"
+			title="Game Version"
 			currentVersion={version}
 			availableVersions={availableVersions}
 			isUpdating={isPending}
 			onUpdateVersion={handleUpdateVersion}
 			versions={ChunithmVersions}
-			buttonLabel="Update Chunithm settings"
-			updatingLabel="Updating..."
+			buttonLabel="Apply"
+			updatingLabel="Saving..."
+			embedded
 		/>
 	)
 }

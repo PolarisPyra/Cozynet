@@ -1,20 +1,32 @@
+import { ArrowLeftIcon } from "@phosphor-icons/react"
 import { Link } from "react-router-dom"
+
+import { Button } from "@/app/shared/components/ui/button"
+import { M3SoftBurstShape } from "@/app/shared/components/ui/m3-shapes"
 
 export const NotFound = () => {
 	return (
-		<>
-			<div className="flex min-h-screen flex-col items-center justify-center bg-gray-900 p-8 text-center">
-				<h1 className="mb-4 text-6xl font-bold text-gray-800 md:text-8xl">404</h1>
-				<p className="mb-8 max-w-md text-lg text-gray-600 md:text-xl">
-					Oops! The page you are looking for does not exist.
+		<div className="bg-surface text-on-surface flex h-dvh flex-col items-center justify-center overflow-hidden p-6">
+			<div className="bg-surface-container-low w-full max-w-md rounded-[32px] p-9 text-center">
+				<div className="relative mx-auto mb-6 flex size-24 items-center justify-center">
+					<M3SoftBurstShape className="text-tertiary-container absolute inset-0 size-full" />
+					<span className="font-display text-on-tertiary-container relative z-10 text-2xl font-bold tabular-nums">
+						404
+					</span>
+				</div>
+				<h1 className="m3-headline-small text-on-surface">Page not found</h1>
+				<p className="text-on-surface-variant mt-2 text-sm leading-relaxed">
+					The route you requested does not exist or may have been moved.
 				</p>
-				<Link
-					to="/"
-					className="rounded-sm bg-blue-600 px-6 py-3 text-white transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-				>
-					Go back to Home
-				</Link>
+				<div className="mt-7">
+					<Button asChild size="lg">
+						<Link to="/">
+							<ArrowLeftIcon className="size-[18px]" />
+							Return to home
+						</Link>
+					</Button>
+				</div>
 			</div>
-		</>
+		</div>
 	)
 }

@@ -159,9 +159,17 @@ func (u *UserData) CreatePaseliBalance(ctx context.Context, userID int64, arcade
 	u.DB.Run(ctx, `INSERT INTO paseli_balance ("user", arcade, balance) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, userID, optI(arcade), start)
 }
 
-// SpendPaseliBalanceById is UserData.spend_paseli_balance_by_id.
-func (u *UserData) SpendPaseliBalanceById(ctx context.Context, id, amount int64) {
-	u.DB.Run(ctx, `UPDATE paseli_balance SET balance = balance - $2, ammount_spend = COALESCE(ammount_spend, 0) + $2 WHERE id = $1`, id, amount)
+// SpendPaseliBalanceById atomically deducts amount when balance >= amount and
+// returns the new balance and true, or (0, false) if funds are insufficient.
+func (u *UserData) SpendPaseliBalanceById(ctx context.Context, id, amount int64) (int64, bool) {
+	if amount <= 0 {
+		return 0, false
+	}
+	row := u.DB.One(ctx, `UPDATE paseli_balance SET balance = balance - $2, ammount_spend = COALESCE(ammount_spend, 0) + $2 WHERE id = $1 AND balance >= $2 RETURNING balance`, id, amount)
+	if row == nil {
+		return 0, false
+	}
+	return row.Int("balance"), true
 }
 
 // GetBemaniMachine is ArcadeData.get_bemani_machine: by pcbid, then by the

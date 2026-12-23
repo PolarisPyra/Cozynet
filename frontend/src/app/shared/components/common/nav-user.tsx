@@ -1,8 +1,7 @@
-import { Binary, ChevronsUpDown, KeyRound, LogOut, SettingsIcon, Users } from "lucide-react"
+import { CaretUpDownIcon, EyeIcon, EyeSlashIcon, GearSixIcon, SignOutIcon, UserIcon } from "@phosphor-icons/react"
 import { useNavigate } from "react-router-dom"
+import { toast } from "sonner"
 
-import { useIsAdmin } from "@/app/features/admin/hooks"
-import { useAccentColor } from "@/app/shared/components/accent-color-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/app/shared/components/ui/avatar"
 import {
 	DropdownMenu,
@@ -15,6 +14,7 @@ import {
 } from "@/app/shared/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/app/shared/components/ui/sidebar"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
+import { useUpdateAimeCardVisibility } from "@/app/shared/hooks/users"
 
 export function NavUser({
 	user
@@ -22,14 +22,31 @@ export function NavUser({
 	user: {
 		username: string
 		aimeCardId: string
+		hideAimeCard: boolean
 		avatar: string
 	}
 }) {
-	const { isMobile } = useSidebar()
+	const { isMobile, setOpenMobile } = useSidebar()
 	const { logout } = useAuth()
+	const { mutate: updateAimeCardVisibility, isPending: isUpdatingVisibility } = useUpdateAimeCardVisibility()
 	const navigate = useNavigate()
-	const isAdmin = useIsAdmin()
-	const accentColor = useAccentColor()
+
+	const showAimeCard = Boolean(user.aimeCardId) && !user.hideAimeCard
+
+	const goTo = (path: string) => {
+		if (isMobile) setOpenMobile(false)
+		navigate(path)
+	}
+
+	const toggleAimeCardVisibility = () => {
+		const nextHidden = !user.hideAimeCard
+		updateAimeCardVisibility(
+			{ hideAimeCard: nextHidden },
+			{
+				onError: (err: Error) => toast.error(err.message || "Failed to update Aime card visibility")
+			}
+		)
+	}
 
 	return (
 		<SidebarMenu>
@@ -38,112 +55,79 @@ export function NavUser({
 					<DropdownMenuTrigger asChild>
 						<SidebarMenuButton
 							size="lg"
-							className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer rounded-none border-t ring-0 focus-visible:ring-0 focus-visible:outline-none"
-							style={{ borderTopColor: accentColor, borderTopWidth: "1px" }}
+							className="bg-surface-container-high/80 hover:bg-secondary-container/75 data-[state=open]:bg-secondary-container data-[state=open]:text-on-secondary-container h-13 cursor-pointer rounded-full px-2.5"
 						>
-							<Avatar className="bg-background h-8 w-8 rounded-sm">
+							<Avatar className="size-9 rounded-full">
 								<AvatarImage src={user.avatar} alt={user.username} />
-								<AvatarFallback className="bg-background text-primary rounded-sm">
+								<AvatarFallback className="bg-primary-container text-on-primary-container font-display rounded-full text-xs font-bold">
 									{user.username.substring(0, 2).toUpperCase()}
 								</AvatarFallback>
 							</Avatar>
-							<div className="grid flex-1 text-left text-sm leading-tight">
-								<span className="text-primary truncate font-semibold">{user.username}</span>
+							<div className="grid min-w-0 flex-1 text-left leading-tight">
+								<span className="font-display text-on-surface truncate text-sm font-semibold">{user.username}</span>
+								{showAimeCard && (
+									<span className="text-on-surface-variant truncate font-mono text-[11px] tabular-nums">
+										{user.aimeCardId}
+									</span>
+								)}
 							</div>
-							<ChevronsUpDown className="ml-auto size-4 text-gray-400" />
+							<CaretUpDownIcon weight="bold" className="text-on-surface-variant mr-1 ml-auto size-4! shrink-0" />
 						</SidebarMenuButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent
-						className="bg-background border-sidebar-border w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-sm border"
-						side={isMobile ? "bottom" : "right"}
+						className="w-[--radix-dropdown-menu-trigger-width] min-w-60"
+						side={isMobile ? "top" : "right"}
 						align="end"
-						sideOffset={4}
+						sideOffset={8}
 					>
-						<DropdownMenuLabel className="p-0 font-normal">
-							<div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-								<Avatar className="bg-background h-8 w-8 rounded-sm">
+						<DropdownMenuLabel className="p-2.5 font-normal">
+							<div className="flex items-center gap-3 text-left">
+								<Avatar className="size-9 rounded-full">
 									<AvatarImage src={user.avatar} alt={user.username} />
-									<AvatarFallback className="text-primary bg-background rounded-sm">
+									<AvatarFallback className="bg-primary-container text-on-primary-container font-display rounded-full text-xs font-bold">
 										{user.username.substring(0, 2).toUpperCase()}
 									</AvatarFallback>
 								</Avatar>
-								<div className="grid flex-1 text-left text-sm leading-tight">
-									<span className="text-primary truncate font-semibold">{user.username}</span>
-									<span className="text-primary truncate text-xs">{user.aimeCardId}</span>
+								<div className="grid min-w-0 flex-1 leading-tight">
+									<span className="font-display text-on-surface truncate text-sm font-bold">{user.username}</span>
+									{showAimeCard && (
+										<span className="text-on-surface-variant truncate font-mono text-xs tabular-nums">
+											{user.aimeCardId}
+										</span>
+									)}
 								</div>
 							</div>
 						</DropdownMenuLabel>
 
-						<DropdownMenuSeparator className="bg-border" />
-						{isAdmin && (
-							<>
-								<DropdownMenuGroup>
-									<DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-normal">
-										Admin
-									</DropdownMenuLabel>
-									<DropdownMenuItem
-										onClick={() => navigate("/admin/users")}
-										className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-									>
-										<Users className="text-primary" />
-										User Management
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => navigate("/admin/icf")}
-										className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-									>
-										<Binary className="text-primary" />
-										ICF Editor
-									</DropdownMenuItem>
-								</DropdownMenuGroup>
-								<DropdownMenuSeparator className="bg-border" />
-							</>
-						)}
+						<DropdownMenuSeparator />
+
 						<DropdownMenuGroup>
-							<DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-normal">
-								Tools
-							</DropdownMenuLabel>
-							<DropdownMenuItem
-								onClick={() => navigate("/tools/fsdecrypt")}
-								className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-							>
-								<KeyRound className="text-primary" />
-								fsdecrypt
+							<DropdownMenuItem onClick={() => goTo("/profile")}>
+								<UserIcon className="size-[18px]" />
+								Profile
 							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => goTo("/account/general")}>
+								<GearSixIcon className="size-[18px]" />
+								Account Settings
+							</DropdownMenuItem>
+							{user.aimeCardId && (
+								<DropdownMenuItem
+									disabled={isUpdatingVisibility}
+									onSelect={event => {
+										event.preventDefault()
+										toggleAimeCardVisibility()
+									}}
+								>
+									{user.hideAimeCard ? <EyeIcon className="size-[18px]" /> : <EyeSlashIcon className="size-[18px]" />}
+									{user.hideAimeCard ? "Show Aime Card" : "Hide Aime Card"}
+								</DropdownMenuItem>
+							)}
 						</DropdownMenuGroup>
-						<DropdownMenuSeparator className="bg-border" />
-						<DropdownMenuGroup>
-							<DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-normal">
-								Settings
-							</DropdownMenuLabel>
-							<DropdownMenuItem
-								onClick={() => navigate("/chunithm/settings")}
-								className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-							>
-								<SettingsIcon className="text-primary" />
-								Chunithm
-							</DropdownMenuItem>
-							<DropdownMenuItem
-								onClick={() => navigate("/ongeki/settings")}
-								className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-							>
-								<SettingsIcon className="text-primary" />
-								Ongeki
-							</DropdownMenuItem>
-							<DropdownMenuItem
-								onClick={() => navigate("/konami/popn/settings")}
-								className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-							>
-								<SettingsIcon className="text-primary" />
-								Pop'n Music
-							</DropdownMenuItem>
-						</DropdownMenuGroup>
-						<DropdownMenuSeparator className="bg-border" />
-						<DropdownMenuItem
-							onClick={logout}
-							className="text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground cursor-pointer"
-						>
-							<LogOut className="text-primary" />
+
+						<DropdownMenuSeparator />
+
+						<DropdownMenuItem variant="destructive" onClick={logout}>
+							<SignOutIcon className="size-[18px]" />
 							Log out
 						</DropdownMenuItem>
 					</DropdownMenuContent>

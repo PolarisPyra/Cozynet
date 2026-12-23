@@ -4,15 +4,37 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson, validateParams } from "@/server/middleware/validator"
+import {
+	STATIC_TTL_MS,
+	cached,
+	cachedUserJsonResponse,
+	hasWebPermission,
+	invalidateUserResponsePrefix
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
-interface SystemVoiceItem {
+interface StaticSystemVoice {
 	systemVoiceId: number
 	label: string
 	imagePath: string
-	locked: boolean
 }
+
+interface StaticSystemVoiceCatalog {
+	items: StaticSystemVoice[]
+	byId: Map<number, StaticSystemVoice>
+}
+
+const INT32_MAX = 2_147_483_647
+const boundedIdParam = z
+	.string()
+	.regex(/^\d{1,10}$/)
+	.transform(Number)
+	.refine(n => Number.isSafeInteger(n) && n >= 0 && n <= INT32_MAX, {
+		message: "Invalid systemvoice ID"
+	})
+
+const USERBOX_TTL_MS = 60 * 1000
 
 const SearchRequestSchema = z.object({
 	filter: z.object({
@@ -21,73 +43,92 @@ const SearchRequestSchema = z.object({
 })
 
 const EquipRequestSchema = z.object({
-	systemVoiceId: z.number()
+	systemVoiceId: z.number().int().positive().max(INT32_MAX)
 })
 
-async function getCurrentSystemVoice(userId: number, version: number): Promise<SystemVoiceItem | null> {
-	const [result] = await db.execute<(SystemVoiceItem & Row)[]>(
-		`
-		SELECT
-			dssv."systemVoiceId",
-			dssv.name as label,
-			dssv."imagePath",
-			CASE
-				WHEN cii."itemId" IS NOT NULL THEN 0
-				ELSE 1
-			END as locked
-		FROM chuni_profile_data cpd
-		JOIN cozynet_static_chuni_system_voice dssv ON cpd."voiceId" = dssv."systemVoiceId"
-		LEFT JOIN chuni_item_item cii ON cii."itemId" = dssv."systemVoiceId" AND cii."user" = cpd."user" AND cii."itemKind" = 9
-		LEFT JOIN chuni_static_opts cso ON dssv.opt = cso.id
-		LEFT JOIN cozynet_web_permissions dwp ON dwp."user" = ?
-		WHERE cpd."user" = ? AND cpd.version = ? AND dssv.version <= ?
-		AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)
-		LIMIT 1
-		`,
-		[userId, userId, version, version]
-	)
+const getStaticSystemVoiceCatalog = (version: number, allowed: boolean): Promise<StaticSystemVoiceCatalog> =>
+	cached(`static_chuni_systemvoice:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(StaticSystemVoice & Row)[]>(
+			`SELECT DISTINCT ON (dssv."systemVoiceId")
+				dssv."systemVoiceId",
+				dssv.name AS label,
+				dssv."imagePath"
+			FROM cozynet_static_chuni_system_voice dssv
+			LEFT JOIN chuni_static_opts cso ON dssv.opt = cso.id
+			WHERE dssv.version <= ?
+				AND (?::boolean OR cso."isEnable" = true OR cso.name IS NULL)
+			ORDER BY dssv."systemVoiceId" DESC, dssv.version DESC`,
+			[version, allowed]
+		)
+		const byId = new Map<number, StaticSystemVoice>()
+		for (const row of rows) byId.set(row.systemVoiceId, row)
+		return { items: rows, byId }
+	})
 
-	return result.length > 0 ? result[0] : null
+async function getCurrentSystemVoice(userId: number, version: number, allowed: boolean) {
+	const [[profileRows], catalog] = await Promise.all([
+		db.execute<({ voiceId: number | null } & Row)[]>(
+			`SELECT "voiceId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+			[userId, version]
+		),
+		getStaticSystemVoiceCatalog(version, allowed)
+	])
+	const voiceId = profileRows[0]?.voiceId
+	if (voiceId == null) return null
+	const item = catalog.byId.get(voiceId)
+	if (!item) return null
+
+	const [owned] = await db.execute<Row[]>(
+		`SELECT 1 FROM chuni_item_item WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 9`,
+		[userId, voiceId]
+	)
+	return {
+		systemVoiceId: item.systemVoiceId,
+		label: item.label,
+		imagePath: item.imagePath,
+		locked: owned.length === 0
+	}
 }
 
 const routes = new Hono()
-	// Get current equipped systemvoice
 	.get("", async c => {
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
+			const allowed = await hasWebPermission(userId)
 
-			const result = await getCurrentSystemVoice(userId, version)
-			if (!result) {
-				// Return default system voice if none found
-				return c.json({
-					systemVoiceId: 1,
-					label: "Default",
-					imagePath: "CHU_UI_SystemVoice_000001",
-					locked: false
-				})
-			}
-
-			return c.json(result)
+			return await cachedUserJsonResponse(
+				c,
+				`userbox:chuni_systemvoice:${userId}:${version}:${allowed}:current`,
+				USERBOX_TTL_MS,
+				async () => {
+					const result = await getCurrentSystemVoice(userId, version, allowed)
+					if (!result) {
+						return {
+							systemVoiceId: 1,
+							label: "Default",
+							imagePath: "CHU_UI_SystemVoice_000001",
+							locked: false
+						}
+					}
+					return result
+				}
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to fetch current systemvoice", error)
 		}
 	})
 
-	// Equip systemvoice
 	.post("", validateJson(EquipRequestSchema), async c => {
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
 			const { systemVoiceId } = c.req.valid("json")
 
-			// Check if user owns this systemvoice (itemKind 9 for system voices)
 			const [ownershipResult] = await db.execute<Row[]>(
-				`
-				SELECT 1
+				`SELECT 1
 				FROM chuni_item_item
-				WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 9
-				`,
+				WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 9`,
 				[userId, systemVoiceId]
 			)
 
@@ -97,13 +138,10 @@ const routes = new Hono()
 				})
 			}
 
-			// Update profile with new systemvoice
 			const [result] = await db.execute<ResultHeader>(
-				`
-				UPDATE chuni_profile_data
+				`UPDATE chuni_profile_data
 				SET "voiceId" = ?
-				WHERE "user" = ? AND version = ?
-				`,
+				WHERE "user" = ? AND version = ?`,
 				[systemVoiceId, userId, version]
 			)
 
@@ -113,129 +151,89 @@ const routes = new Hono()
 				})
 			}
 
-			// Return updated systemvoice
-			const updatedSystemVoice = await getCurrentSystemVoice(userId, version)
+			invalidateUserResponsePrefix(`userbox:chuni_systemvoice:${userId}:`)
+			const allowed = await hasWebPermission(userId)
+			const updatedSystemVoice = await getCurrentSystemVoice(userId, version, allowed)
 			return c.json(updatedSystemVoice)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to equip systemvoice", error)
 		}
 	})
 
-	// Search systemvoices
 	.post("search", validateJson(SearchRequestSchema), async c => {
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
+			const allowed = await hasWebPermission(userId)
 			const { filter } = c.req.valid("json")
+			const { locked } = filter
 
-			let additionalWhere = ""
-			const params: any[] = [userId, userId, version, userId, version]
+			return await cachedUserJsonResponse(
+				c,
+				`userbox:chuni_systemvoice:${userId}:${version}:${allowed}:search:${locked}`,
+				USERBOX_TTL_MS,
+				async () => {
+					const [catalog, [ownedRows]] = await Promise.all([
+						getStaticSystemVoiceCatalog(version, allowed),
+						db.execute<({ itemId: number } & Row)[]>(
+							`SELECT "itemId" FROM chuni_item_item WHERE "user" = ? AND "itemKind" = 9`,
+							[userId]
+						)
+					])
 
-			if (filter.locked === true) {
-				additionalWhere = " AND cii.itemId IS NULL"
-			} else if (filter.locked === false) {
-				additionalWhere = " AND cii.itemId IS NOT NULL"
-			}
+					const owned = new Set<number>()
+					for (const r of ownedRows) owned.add(r.itemId)
 
-			// Get total count
-			const [countResult] = await db.execute<({ total: number } & Row)[]>(
-				`
-			SELECT COUNT(DISTINCT dssv."systemVoiceId") as total
-			FROM cozynet_static_chuni_system_voice dssv
-			LEFT JOIN chuni_item_item cii ON cii."itemId" = dssv."systemVoiceId" AND cii."user" = ? AND cii."itemKind" = 9
-			LEFT JOIN chuni_static_opts cso ON dssv.opt = cso.id
-			LEFT JOIN cozynet_web_permissions dwp ON dwp."user" = ?
-			WHERE dssv.version <= ?
-			AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)${additionalWhere}
-			`,
-				[userId, userId, version]
+					const lockedItems = []
+					const unlockedItems = []
+
+					for (const item of catalog.items) {
+						const isLocked = !owned.has(item.systemVoiceId)
+						if (locked === true && !isLocked) continue
+						if (locked === false && isLocked) continue
+
+						const entry = {
+							systemVoiceId: item.systemVoiceId,
+							label: item.label,
+							imagePath: item.imagePath,
+							locked: isLocked
+						}
+						if (isLocked) lockedItems.push(entry)
+						else unlockedItems.push(entry)
+					}
+
+					const items = lockedItems.concat(unlockedItems)
+					return { items, total: items.length }
+				}
 			)
-
-			const total = countResult.length > 0 ? countResult[0].total : 0
-
-			// Get paginated results
-			const [results] = await db.execute<
-				(SystemVoiceItem & { sort_current: number; total_count: number } & Row)[]
-			>(
-				`
-			SELECT DISTINCT
-				dssv."systemVoiceId",
-				dssv.name as label,
-				dssv."imagePath",
-				CASE
-					WHEN cii."itemId" IS NOT NULL THEN 0
-					ELSE 1
-				END as locked,
-				CASE
-					WHEN cpd."voiceId" = dssv."systemVoiceId" THEN 0
-					ELSE 1
-				END as sort_current,
-				COUNT(*) OVER() as total_count
-			FROM cozynet_static_chuni_system_voice dssv
-			LEFT JOIN chuni_item_item cii ON cii."itemId" = dssv."systemVoiceId" AND cii."user" = ? AND cii."itemKind" = 9
-			LEFT JOIN chuni_profile_data cpd ON cpd."user" = ? AND cpd.version = ?
-			LEFT JOIN chuni_static_opts cso ON dssv.opt = cso.id
-			LEFT JOIN cozynet_web_permissions dwp ON dwp."user" = ?
-			WHERE dssv.version <= ?
-			AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)${additionalWhere}
-			ORDER BY
-				locked DESC,
-				dssv."systemVoiceId" DESC
-			`,
-				params
-			)
-
-			const items = results.map(({ sort_current, total_count, ...item }) => ({
-				...item,
-				locked: Boolean(item.locked)
-			}))
-
-			return c.json({
-				items,
-				total
-			})
 		} catch (error) {
 			throw rethrowWithMessage("Failed to search systemvoices", error)
 		}
 	})
 
-	// Unlock systemvoice
 	.patch(
 		"unlock/:id",
 		validateParams(
 			z.object({
-				id: z
-					.string()
-					.transform(val => parseInt(val))
-					.refine(val => !isNaN(val), {
-						message: "Invalid systemvoice ID"
-					})
+				id: boundedIdParam
 			})
 		),
 		async c => {
 			try {
-				const { userId } = c.payload
-				const { id } = c.req.param()
+				const { userId, versions } = c.payload
+				const version = versions.chunithm_version
+				const { id } = c.req.valid("param")
 
-				// Check if systemvoice exists
-				const [systemvoiceResult] = await db.execute<Row[]>(
-					`
-				SELECT "systemVoiceId" FROM cozynet_static_chuni_system_voice WHERE "systemVoiceId" = ?
-				`,
-					[id]
-				)
-
-				if (systemvoiceResult.length === 0) {
+				const allowed = await hasWebPermission(userId)
+				const catalog = await getStaticSystemVoiceCatalog(version, allowed)
+				if (!catalog.byId.has(id)) {
 					throw new HTTPException(404, {
 						message: "Systemvoice not found"
 					})
 				}
 
-				// Check if already owned
 				const [ownershipResult] = await db.execute<Row[]>(
-					`
-				SELECT 1 FROM chuni_item_item WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 9
-				`,
+					`SELECT 1 FROM chuni_item_item WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 9`,
 					[userId, id]
 				)
 
@@ -245,15 +243,14 @@ const routes = new Hono()
 					})
 				}
 
-				// Add to user's inventory (itemKind 9 for system voices)
 				await db.execute<ResultHeader>(
-					`
-				INSERT INTO chuni_item_item ("user", "itemId", "itemKind", stock, "isValid")
-				VALUES (?, ?, 9, 1, true)
-				`,
+					`INSERT INTO chuni_item_item ("user", "itemId", "itemKind", stock, "isValid")
+					VALUES (?, ?, 9, 1, true)
+					ON CONFLICT DO NOTHING`,
 					[userId, id]
 				)
 
+				invalidateUserResponsePrefix(`userbox:chuni_systemvoice:${userId}:`)
 				return c.json({ message: "Systemvoice unlocked successfully" })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock systemvoice", error)

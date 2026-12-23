@@ -10,15 +10,15 @@ export const getDifficultyFromPopnChart = (chartId: number): string => POPN_DIFF
 export const popnBadgeColors = (chartId?: number): string => {
 	switch (chartId) {
 		case 0:
-			return "border-green-600 text-primary"
+			return "bg-emerald-500/16 text-emerald-700 dark:bg-emerald-400/18 dark:text-emerald-300"
 		case 1:
-			return "border-blue-600 text-primary"
+			return "bg-sky-500/16 text-sky-700 dark:bg-sky-400/18 dark:text-sky-300"
 		case 2:
-			return "border-orange-500 text-primary"
+			return "bg-amber-500/16 text-amber-700 dark:bg-amber-400/18 dark:text-amber-300"
 		case 3:
-			return "border-red-600 text-primary"
+			return "bg-rose-500/16 text-rose-700 dark:bg-rose-400/18 dark:text-rose-300"
 		default:
-			return "border-gray-700 text-primary"
+			return "bg-surface-container-high text-on-surface-variant"
 	}
 }
 

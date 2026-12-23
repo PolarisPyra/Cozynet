@@ -428,7 +428,7 @@ func readXMLFile(p string) (*xnode, error) {
 // Read is read().
 func (r *Reader) Read() error {
 	for _, d := range []string{"card", "jacket", "userplate"} {
-		if err := os.MkdirAll(ImgDir+"/"+d, 0o777); err != nil {
+		if err := os.MkdirAll(ImgDir+"/"+d, 0o755); err != nil {
 			return err
 		}
 	}
@@ -989,7 +989,7 @@ func (r *Reader) extractTexture(o *unity.Object) {
 	}
 	b, err := imgcodec.EncodeWebP(img)
 	if err == nil {
-		if err = os.MkdirAll(dir, 0o777); err == nil {
+		if err = os.MkdirAll(dir, 0o755); err == nil {
 			err = os.WriteFile(dir+"/"+filename, b, 0o644)
 		}
 	}

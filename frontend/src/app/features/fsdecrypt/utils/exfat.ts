@@ -10,6 +10,7 @@ const EXFAT_NO_FAT_CHAIN = 0x02
 const EXFAT_CLUSTER_FIRST = 2
 const EXFAT_CLUSTER_END = 0xfffffff8
 const EXFAT_DIRECTORY_ENTRY_SIZE = 32
+const MAX_DIR_DEPTH = 64
 const EXTRACTION_CONCURRENCY = 4
 const LARGE_FILE_THRESHOLD = 64 * 1024 * 1024
 
@@ -86,10 +87,16 @@ function decodeUtf16(bytes: Uint8Array, offset: number, codeUnits: number) {
 }
 
 function sanitizePathSegment(name: string) {
-	return Array.from(name, character => {
+	const sanitized = Array.from(name, character => {
 		const code = character.charCodeAt(0)
 		return code < 32 || '<>:"/\\|?*'.includes(character) ? "_" : character
-	}).join("")
+	})
+		.join("")
+		.replace(/[. ]+$/, "")
+	if (!sanitized || sanitized === "." || sanitized === "..") {
+		return "_"
+	}
+	return sanitized
 }
 
 function throwIfAborted(signal: AbortSignal | undefined) {
@@ -305,10 +312,10 @@ async function readDirectoryEntries(
 			name += decodeUtf16(directoryBytes, nameOffset + 2, 15)
 		}
 
-		name = sanitizePathSegment(name.slice(0, nameLength).replace(/\0+$/g, ""))
-		if (name.length > 0) {
+		const rawName = name.slice(0, nameLength).replace(/\0+$/g, "")
+		if (rawName.length > 0 && rawName !== "." && rawName !== "..") {
 			entries.push({
-				name,
+				name: sanitizePathSegment(rawName),
 				firstCluster,
 				size: dataLength,
 				noFatChain: (generalFlags & EXFAT_NO_FAT_CHAIN) !== 0,
@@ -359,10 +366,21 @@ async function planDirectory(
 	size: number | undefined,
 	noFatChain: boolean,
 	path: string[],
+	visited: Set<number>,
+	depth: number,
 	plan: ExtractionPlan,
 	options: ExfatExtractionOptions
 ) {
 	throwIfAborted(options.signal)
+	if (depth >= MAX_DIR_DEPTH) {
+		throw new Error(`exFAT directory depth exceeds maximum (${MAX_DIR_DEPTH})`)
+	}
+	if (firstCluster >= EXFAT_CLUSTER_FIRST) {
+		if (visited.has(firstCluster)) {
+			return
+		}
+		visited.add(firstCluster)
+	}
 	const entries = await readDirectoryEntries(ctx, firstCluster, size, noFatChain)
 
 	for (const entry of entries) {
@@ -370,7 +388,17 @@ async function planDirectory(
 		const childPath = [...path, entry.name]
 		if (entry.isDirectory) {
 			plan.directories.push(childPath)
-			await planDirectory(ctx, entry.firstCluster, entry.size, entry.noFatChain, childPath, plan, options)
+			await planDirectory(
+				ctx,
+				entry.firstCluster,
+				entry.size,
+				entry.noFatChain,
+				childPath,
+				visited,
+				depth + 1,
+				plan,
+				options
+			)
 			continue
 		}
 
@@ -436,7 +464,7 @@ export async function extractExfatContents(
 	throwIfAborted(options.signal)
 	options.onLog?.("Building exFAT extraction plan")
 	const plan: ExtractionPlan = { directories: [], files: [], bytes: 0 }
-	await planDirectory(ctx, ctx.rootDirectoryCluster, undefined, false, [], plan, options)
+	await planDirectory(ctx, ctx.rootDirectoryCluster, undefined, false, [], new Set<number>(), 0, plan, options)
 	options.onLog?.(
 		`Planned ${plan.files.length.toLocaleString()} file(s), ${plan.directories.length.toLocaleString()} folder(s), ${plan.bytes.toLocaleString()} bytes`
 	)

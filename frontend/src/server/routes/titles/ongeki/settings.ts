@@ -35,8 +35,8 @@ const OngekiSettingsRoutes = new Hono()
 			const [results] = await db.execute<(VersionResult & Row)[]>(
 				`SELECT value
        FROM cozynet_user_option
-       WHERE "user" = ? AND "key" = 'ongeki_version'`,
-				[userId]
+       WHERE "user" = ? AND "key" = ?`,
+				[userId, DaphnisUserOptionKey.OngekiVersion]
 			)
 
 			return c.json({
@@ -50,7 +50,7 @@ const OngekiSettingsRoutes = new Hono()
 		"update",
 		validateJson(
 			z.object({
-				version: z.number().min(1)
+				version: z.number().int().min(1).max(99)
 			})
 		),
 		async c => {
@@ -60,17 +60,22 @@ const OngekiSettingsRoutes = new Hono()
 
 				const { userId, aimeCardId } = c.payload
 				const { version } = c.req.valid("json")
-				if (!aimeCardId) {
-					throw new HTTPException(400, { message: "Missing Aime card id" })
+
+				const [profileRows] = await conn.execute<Row[]>(
+					`SELECT 1 FROM ongeki_profile_data WHERE "user" = ? AND version = ? LIMIT 1`,
+					[userId, version]
+				)
+				if (profileRows.length === 0) {
+					throw new HTTPException(400, { message: "Invalid or unavailable Ongeki version" })
 				}
 
 				const [result] = await conn.execute<ResultHeader>(
 					`
         UPDATE cozynet_user_option
         SET value = ?
-        WHERE "user" = ? AND "key" = '${DaphnisUserOptionKey.OngekiVersion}'
+        WHERE "user" = ? AND "key" = ?
         `,
-					[version, userId]
+					[version, userId, DaphnisUserOptionKey.OngekiVersion]
 				)
 				if (result.affectedRows === 0) {
 					throw new HTTPException(404)
@@ -81,14 +86,26 @@ const OngekiSettingsRoutes = new Hono()
 					userId
 				])
 				const user = users[0]
-				const [cards] = await conn.execute<(DB.AimeCard & Row)[]>(
-					"SELECT * FROM aime_card WHERE access_code = ?",
-					[aimeCardId]
-				)
-				const card = cards[0]
-				if (!user || !card) {
+				if (!user) {
 					throw new HTTPException(404)
 				}
+
+				let card: (DB.AimeCard & Row) | undefined
+				if (aimeCardId) {
+					const [cards] = await conn.execute<(DB.AimeCard & Row)[]>(
+						`SELECT * FROM aime_card WHERE access_code = ? AND "user" = ?`,
+						[aimeCardId, userId]
+					)
+					card = cards[0]
+				}
+				if (!card) {
+					const [fallbackCards] = await conn.execute<(DB.AimeCard & Row)[]>(
+						`SELECT * FROM aime_card WHERE "user" = ? ORDER BY id ASC LIMIT 1`,
+						[userId]
+					)
+					card = fallbackCards[0]
+				}
+
 				const versions = await getUserGameVersions(userId, conn)
 				const cookieResult = await signAndSetCookie(c, user, card, versions)
 

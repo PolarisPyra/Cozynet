@@ -197,11 +197,15 @@ func run(argv []string) int {
 	}
 
 	if *assetsTo != "" {
+		if strings.HasPrefix(*assetsTo, "-") {
+			log.Errorf("--assets-to %q: destination must not start with '-'", *assetsTo)
+			return 1
+		}
 		if _, err := os.Stat("titles"); err != nil {
 			log.Warnf("--assets-to: no titles/ folder in the working directory, nothing to copy")
 		} else {
 			log.Infof("Copying titles/ to %s", *assetsTo)
-			cmd := exec.Command("rsync", "-a", "titles", strings.TrimSuffix(*assetsTo, "/")+"/")
+			cmd := exec.Command("rsync", "-a", "--", "titles", strings.TrimSuffix(*assetsTo, "/")+"/")
 			cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 			if err := cmd.Run(); err != nil {
 				log.Errorf("rsync to %s failed: %v", *assetsTo, err)

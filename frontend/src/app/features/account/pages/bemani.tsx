@@ -1,14 +1,15 @@
 import Header from "@/app/shared/components/common/header"
+import { Body, Container } from "@/app/shared/pages/layout/layout"
 
 import { CardManagement } from "../components/account/card-management"
 
 const BemaniPage = () => (
-	<div className="relative min-h-0 flex-1 overflow-auto">
+	<Container>
 		<Header title="BEMANI" />
-		<div className="mb-4 space-y-8 p-4 sm:px-6 sm:py-0">
+		<Body size="narrow">
 			<CardManagement />
-		</div>
-	</div>
+		</Body>
+	</Container>
 )
 
 export default BemaniPage

@@ -2,40 +2,51 @@ import * as React from "react"
 
 import { cn } from "@/app/shared/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+interface TableProps extends React.ComponentProps<"table"> {
+	containerClassName?: string
+}
+
+function Table({ className, containerClassName, ...props }: TableProps) {
 	return (
-		<div data-slot="table-container" className="relative w-full overflow-x-auto [scrollbar-gutter:stable]">
-			<table data-slot="table" className={cn("w-full table-fixed caption-bottom border-collapse text-sm", className)} {...props} />
+		<div
+			data-slot="table-container"
+			className={cn(
+				"bg-surface-container-low relative w-full overflow-x-auto rounded-[28px] px-3 pt-1.5 pb-2.5 [scrollbar-gutter:stable] lg:max-h-full",
+				containerClassName
+			)}
+		>
+			<table
+				data-slot="table"
+				className={cn(
+					"w-full caption-bottom border-separate border-spacing-x-0 border-spacing-y-[3px] text-sm lg:[&_tbody_tr]:h-[var(--table-row-height,auto)]",
+					className
+				)}
+				{...props}
+			/>
 		</div>
 	)
 }
 
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
-	return <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />
+	return <thead data-slot="table-header" className={cn(className)} {...props} />
 }
 
 function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
-	return <tbody data-slot="table-body" className={cn("[&_tr:last-child]:border-0", className)} {...props} />
+	return <tbody data-slot="table-body" className={cn(className)} {...props} />
 }
 
 function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
 	return (
 		<tfoot
 			data-slot="table-footer"
-			className={cn("bg-muted/50 border-t font-medium [&>tr]:last:border-b-0", className)}
+			className={cn("text-on-surface font-medium", className)}
 			{...props}
 		/>
 	)
 }
 
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
-	return (
-		<tr
-			data-slot="table-row"
-			className={cn("data-[state=selected]:bg-muted border-b hover:bg-muted/40", className)}
-			{...props}
-		/>
-	)
+	return <tr data-slot="table-row" className={cn("group/row", className)} {...props} />
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
@@ -43,7 +54,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 		<th
 			data-slot="table-head"
 			className={cn(
-				"text-foreground h-11 px-3 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+				"font-display text-on-surface-variant h-9 px-3.5 text-left align-middle text-[11px] font-bold tracking-[0.06em] uppercase whitespace-nowrap first:pl-4 last:pr-4 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
 				className
 			)}
 			{...props}
@@ -56,7 +67,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
 		<td
 			data-slot="table-cell"
 			className={cn(
-				"p-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+				"bg-surface-container/75 group-hover/row:bg-surface-container-high group-data-[state=selected]/row:bg-secondary-container/60 m3-effects-fast px-3.5 py-2.5 align-middle whitespace-nowrap first:rounded-l-[8px] first:pl-4 last:rounded-r-[8px] last:pr-4 group-first/row:first:rounded-tl-[20px] group-first/row:last:rounded-tr-[20px] group-last/row:first:rounded-bl-[20px] group-last/row:last:rounded-br-[20px] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
 				className
 			)}
 			{...props}
@@ -66,7 +77,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
 
 function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
 	return (
-		<caption data-slot="table-caption" className={cn("text-muted-foreground mt-4 text-sm", className)} {...props} />
+		<caption data-slot="table-caption" className={cn("text-on-surface-variant mt-3 text-xs", className)} {...props} />
 	)
 }
 

@@ -8,6 +8,7 @@ type UserboxPageShellProps = {
 	aside?: ReactNode
 	asideTitle?: string
 	asideDescription?: string
+	asideBadge?: ReactNode
 	toolbar?: ReactNode
 	className?: string
 	contentClassName?: string
@@ -18,6 +19,7 @@ export function UserboxPageShell({
 	aside,
 	asideTitle,
 	asideDescription,
+	asideBadge,
 	toolbar,
 	className,
 	contentClassName
@@ -25,32 +27,41 @@ export function UserboxPageShell({
 	const hasAside = Boolean(aside)
 
 	return (
-		<Body className={cn("px-3 pb-8 sm:px-4 lg:px-6", className)}>
-			<div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
-				{toolbar && <div className={cn(!hasAside && "mx-auto w-full max-w-xl")}>{toolbar}</div>}
+		<Body className={cn("flex min-h-0 flex-1 flex-col py-4 lg:overflow-hidden", className)}>
+			<div className="flex w-full min-h-0 flex-1 flex-col gap-4">
+				{toolbar && <div className="w-full shrink-0">{toolbar}</div>}
 				<div
 					className={cn(
-						"grid gap-5",
+						"grid w-full min-h-0 flex-1 gap-4 xl:gap-5",
 						hasAside
-							? "lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]"
-							: "mx-auto w-full max-w-xl"
+							? "grid-cols-1 lg:grid-cols-[clamp(18.5rem,21vw,29rem)_minmax(0,1fr)]"
+							: "grid-cols-1"
 					)}
 				>
 					{hasAside && (
-						<aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-							<div className="border-border/70 bg-card/70 overflow-hidden rounded-md border shadow-sm">
-								{(asideTitle || asideDescription) && (
-									<div className="border-border/70 bg-muted/30 border-b px-4 py-3">
-										{asideTitle && <h2 className="text-foreground text-sm font-semibold">{asideTitle}</h2>}
-										{asideDescription && <p className="text-muted-foreground mt-0.5 text-xs">{asideDescription}</p>}
+						<aside className="flex min-h-0 min-w-0 flex-col">
+							<div className="bg-surface-container-low flex min-h-0 flex-1 flex-col rounded-[28px] p-4 lg:overflow-hidden xl:p-5">
+								{(asideTitle || asideDescription || asideBadge) && (
+									<div className="mb-3 flex h-7 shrink-0 items-center justify-between gap-3">
+										<div className="min-w-0">
+											{asideTitle && (
+												<h2 className="font-display text-on-surface text-base font-bold tracking-tight">
+													{asideTitle}
+												</h2>
+											)}
+											{asideDescription && (
+												<p className="text-on-surface-variant mt-0.5 text-xs">{asideDescription}</p>
+											)}
+										</div>
+										{asideBadge}
 									</div>
 								)}
-								<div className="p-4">{aside}</div>
+								<div className="flex min-h-0 flex-1 flex-col">{aside}</div>
 							</div>
 						</aside>
 					)}
 
-					<section className={cn("min-w-0", contentClassName)}>{children}</section>
+					<section className={cn("flex min-h-0 min-w-0 flex-col", contentClassName)}>{children}</section>
 				</div>
 			</div>
 		</Body>
@@ -59,10 +70,10 @@ export function UserboxPageShell({
 
 export function UserboxSetupRequired({ children }: { children: ReactNode }) {
 	return (
-		<Body className="flex min-h-[calc(100vh-9rem)] items-center justify-center px-4">
-			<div className="border-border/70 bg-card/70 w-full max-w-md rounded-md border p-6 text-center shadow-sm">
-				<div className="text-foreground text-sm font-semibold">Setup required</div>
-				<p className="text-muted-foreground mt-2 text-sm">{children}</p>
+		<Body className="flex min-h-[calc(100vh-10rem)] items-center justify-center">
+			<div className="bg-surface-container-low w-full max-w-md rounded-[32px] p-8 text-center">
+				<div className="font-display text-on-surface text-lg font-bold tracking-tight">Setup required</div>
+				<p className="text-on-surface-variant mt-2 text-sm leading-relaxed">{children}</p>
 			</div>
 		</Body>
 	)

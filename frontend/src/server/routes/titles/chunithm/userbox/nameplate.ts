@@ -4,48 +4,90 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson, validateParams } from "@/server/middleware/validator"
+import {
+	STATIC_TTL_MS,
+	cached,
+	cachedUserJsonResponse,
+	hasWebPermission,
+	invalidateUserResponsePrefix
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
-interface NameplateItem {
+interface StaticNameplate {
 	nameplateId: number
 	imagePath: string
 	label: string
-	locked: boolean
-	equipped?: boolean
 }
 
-async function getCurrentNameplate(userId: number, version: number): Promise<NameplateItem[]> {
-	const [result] = await db.execute<(NameplateItem & Row)[]>(
-		`
-        SELECT
-            dsn."nameplateId",
-            dsn."imagePath",
-            dsn.name AS label,
-            CASE
-                WHEN cii."user" IS NULL THEN 1
-                ELSE 0
-            END AS locked,
-            1 as equipped
-        FROM chuni_profile_data cpd
-        JOIN cozynet_static_chuni_nameplate dsn
-            ON dsn."nameplateId" = cpd."nameplateId"
-            AND dsn.version <= ?
-        LEFT JOIN chuni_item_item cii
-            ON cii."itemId" = dsn."nameplateId"
-            AND cii."user" = ?
-            AND cii."itemKind" = 1
-        LEFT JOIN chuni_static_opts cso
-            ON dsn.opt = cso.id
-        LEFT JOIN cozynet_web_permissions dwp
-            ON dwp."user" = ?
-        WHERE cpd."user" = ?
-            AND cpd.version = ?
-            AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)
-        `,
-		[version, userId, userId, userId, version]
+interface StaticNameplateCatalog {
+	items: StaticNameplate[]
+	byId: Map<number, StaticNameplate>
+}
+
+const INT32_MAX = 2_147_483_647
+const boundedIdParam = z
+	.string()
+	.regex(/^\d{1,10}$/)
+	.transform(Number)
+	.refine(n => Number.isSafeInteger(n) && n >= 0 && n <= INT32_MAX, {
+		message: "Invalid nameplate ID"
+	})
+
+const USERBOX_TTL_MS = 60 * 1000
+
+const getStaticNameplateCatalog = (version: number, allowed: boolean): Promise<StaticNameplateCatalog> =>
+	cached(`static_chuni_nameplate:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(StaticNameplate & Row)[]>(
+			`WITH latest AS (
+				SELECT DISTINCT ON ("nameplateId")
+					"nameplateId",
+					"imagePath",
+					name AS label,
+					opt
+				FROM cozynet_static_chuni_nameplate
+				WHERE version <= ?
+				ORDER BY "nameplateId" DESC, version DESC
+			)
+			SELECT
+				l."nameplateId",
+				l."imagePath",
+				l.label
+			FROM latest l
+			LEFT JOIN chuni_static_opts cso ON l.opt = cso.id
+			WHERE (?::boolean OR cso."isEnable" = true OR cso.name IS NULL)
+			ORDER BY l."nameplateId" DESC`,
+			[version, allowed]
+		)
+		const byId = new Map<number, StaticNameplate>()
+		for (const row of rows) byId.set(row.nameplateId, row)
+		return { items: rows, byId }
+	})
+
+async function getCurrentNameplate(userId: number, version: number, allowed: boolean) {
+	const [[profileRows], catalog] = await Promise.all([
+		db.execute<({ nameplateId: number | null } & Row)[]>(
+			`SELECT "nameplateId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+			[userId, version]
+		),
+		getStaticNameplateCatalog(version, allowed)
+	])
+	const nameplateId = profileRows[0]?.nameplateId
+	if (nameplateId == null) return null
+	const item = catalog.byId.get(nameplateId)
+	if (!item) return null
+
+	const [owned] = await db.execute<Row[]>(
+		`SELECT 1 FROM chuni_item_item WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 1`,
+		[userId, nameplateId]
 	)
-	return result
+	return {
+		nameplateId: item.nameplateId,
+		imagePath: item.imagePath,
+		label: item.label,
+		locked: owned.length === 0,
+		equipped: true
+	}
 }
 
 const routes = new Hono()
@@ -53,14 +95,14 @@ const routes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
+			const allowed = await hasWebPermission(userId)
 
-			const result = await getCurrentNameplate(userId, version)
-			// If no current nameplate, return null to indicate "no selection" instead of 404
-			if (result.length === 0) {
-				return c.json(null)
-			}
-
-			return c.json(result[0])
+			return await cachedUserJsonResponse(
+				c,
+				`userbox:chuni_nameplate:${userId}:${version}:${allowed}:current`,
+				USERBOX_TTL_MS,
+				() => getCurrentNameplate(userId, version, allowed)
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get current nameplate", error)
 		}
@@ -69,7 +111,7 @@ const routes = new Hono()
 		"",
 		validateJson(
 			z.object({
-				nameplateId: z.number().int().positive()
+				nameplateId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -78,10 +120,9 @@ const routes = new Hono()
 				const version = versions.chunithm_version
 				const { nameplateId } = c.req.valid("json")
 
-				// Verify user owns the nameplate
 				const [ownership] = await db.execute<Row[]>(
 					`SELECT 1 FROM chuni_item_item
-                    WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 1`,
+					WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 1`,
 					[userId, nameplateId]
 				)
 
@@ -91,17 +132,17 @@ const routes = new Hono()
 					})
 				}
 
-				// Update profile
 				await db.execute<ResultHeader>(
 					`UPDATE chuni_profile_data
-                    SET "nameplateId" = ?
-                    WHERE "user" = ? AND version = ?`,
+					SET "nameplateId" = ?
+					WHERE "user" = ? AND version = ?`,
 					[nameplateId, userId, version]
 				)
 
-				// Get updated nameplate data
-				const result = await getCurrentNameplate(userId, version)
-				return c.json(result[0])
+				invalidateUserResponsePrefix(`userbox:chuni_nameplate:${userId}:`)
+				const allowed = await hasWebPermission(userId)
+				const result = await getCurrentNameplate(userId, version, allowed)
+				return c.json(result)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to update nameplate", error)
 			}
@@ -120,64 +161,54 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
+				const allowed = await hasWebPermission(userId)
 				const { filter } = c.req.valid("json")
 				const { locked } = filter
 
-				let whereClause = "WHERE dsn.version <= ?"
-				const params = [version]
+				return await cachedUserJsonResponse(
+					c,
+					`userbox:chuni_nameplate:${userId}:${version}:${allowed}:search:${locked}`,
+					USERBOX_TTL_MS,
+					async () => {
+						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
+							getStaticNameplateCatalog(version, allowed),
+							db.execute<({ itemId: number } & Row)[]>(
+								`SELECT "itemId" FROM chuni_item_item WHERE "user" = ? AND "itemKind" = 1`,
+								[userId]
+							),
+							db.execute<({ nameplateId: number | null } & Row)[]>(
+								`SELECT "nameplateId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+								[userId, version]
+							)
+						])
 
-				if (locked === true) {
-					whereClause += " AND cii.user IS NULL"
-				} else if (locked === false) {
-					whereClause += " AND cii.user IS NOT NULL"
-				}
+						const owned = new Set<number>()
+						for (const r of ownedRows) owned.add(r.itemId)
+						const equippedId = profileRows[0]?.nameplateId ?? null
 
-				const query = `
-                SELECT
-                    dsn."nameplateId",
-                    dsn."imagePath",
-                    dsn.name AS label,
-                    CASE
-                        WHEN cii."user" IS NULL THEN 1
-                        ELSE 0
-                    END AS locked,
-                    CASE
-                        WHEN cpd."nameplateId" = dsn."nameplateId"
-                        AND cpd."user" = ?
-                        AND cpd.version = ? THEN 1
-                        ELSE 0
-                    END AS equipped,
-                    COUNT(*) OVER() AS total_count
-                FROM cozynet_static_chuni_nameplate dsn
-                LEFT JOIN chuni_item_item cii
-                    ON cii."itemId" = dsn."nameplateId"
-                    AND cii."user" = ?
-                    AND cii."itemKind" = 1
-                LEFT JOIN chuni_profile_data cpd
-                    ON cpd."nameplateId" = dsn."nameplateId"
-                    AND cpd."user" = ?
-                    AND cpd.version = ?
-                LEFT JOIN chuni_static_opts cso
-                    ON dsn.opt = cso.id
-                LEFT JOIN cozynet_web_permissions dwp
-                    ON dwp."user" = ?
-                ${whereClause}
-                    AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)
-                ORDER BY
-                    locked DESC,
-                    dsn."nameplateId" DESC
-                `
+						const lockedItems = []
+						const unlockedItems = []
 
-				params.unshift(userId, version, userId, userId, version, userId)
-				const [items] = await db.execute<(NameplateItem & { total_count: number } & Row)[]>(query, params)
-				const totalCount = items.length > 0 ? items[0].total_count : 0
+						for (const item of catalog.items) {
+							const isLocked = !owned.has(item.nameplateId)
+							if (locked === true && !isLocked) continue
+							if (locked === false && isLocked) continue
 
-				const result = {
-					items: items.map(({ total_count, ...item }) => item),
-					total: totalCount
-				}
+							const entry = {
+								nameplateId: item.nameplateId,
+								imagePath: item.imagePath,
+								label: item.label,
+								locked: isLocked,
+								equipped: equippedId === item.nameplateId
+							}
+							if (isLocked) lockedItems.push(entry)
+							else unlockedItems.push(entry)
+						}
 
-				return c.json(result)
+						const items = lockedItems.concat(unlockedItems)
+						return { items, total: items.length }
+					}
+				)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to search nameplates", error)
 			}
@@ -185,20 +216,29 @@ const routes = new Hono()
 	)
 	.patch(
 		"unlock/:nameplateId",
-		validateParams(z.object({ nameplateId: z.string().regex(/^\d+$/).transform(Number) })),
+		validateParams(z.object({ nameplateId: boundedIdParam })),
 		async c => {
 			try {
-				const { userId } = c.payload
-				const { nameplateId } = c.req.param()
+				const { userId, versions } = c.payload
+				const version = versions.chunithm_version
+				const { nameplateId } = c.req.valid("param")
 
-				// Add nameplate to user's inventory
+				const allowed = await hasWebPermission(userId)
+				const catalog = await getStaticNameplateCatalog(version, allowed)
+				if (!catalog.byId.has(nameplateId)) {
+					throw new HTTPException(404, {
+						message: "Nameplate not found"
+					})
+				}
+
 				await db.execute<ResultHeader>(
 					`INSERT INTO chuni_item_item
-                    ("user", "itemId", "itemKind", stock, "isValid")
-                    VALUES (?, ?, 1, 1, true) ON CONFLICT DO NOTHING`,
+					("user", "itemId", "itemKind", stock, "isValid")
+					VALUES (?, ?, 1, 1, true) ON CONFLICT DO NOTHING`,
 					[userId, nameplateId]
 				)
 
+				invalidateUserResponsePrefix(`userbox:chuni_nameplate:${userId}:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock nameplate", error)

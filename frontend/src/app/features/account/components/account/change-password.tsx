@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Lock } from "lucide-react"
+import { LockSimpleIcon } from "@phosphor-icons/react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -56,13 +56,13 @@ export function ChangePassword() {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+			<form onSubmit={form.handleSubmit(onSubmit)} className="bg-surface-container space-y-3 rounded-[16px] p-4">
 				<FormField
 					control={form.control}
 					name="currentPassword"
 					render={({ field }) => (
 						<FormItem>
-							<FormLabel className="text-muted-foreground text-xs font-medium">Current Password</FormLabel>
+							<FormLabel className="text-on-surface-variant text-xs font-semibold">Current password</FormLabel>
 							<FormControl>
 								<Input
 									{...field}
@@ -70,7 +70,7 @@ export function ChangePassword() {
 									placeholder="Enter your current password"
 									disabled={isPending}
 									autoComplete="current-password"
-									className="h-9"
+									className="h-9 rounded-[12px] text-xs"
 								/>
 							</FormControl>
 							<FormMessage />
@@ -83,12 +83,12 @@ export function ChangePassword() {
 					name="newPassword"
 					render={({ field }) => (
 						<FormItem>
-							<FormLabel className="text-muted-foreground text-xs font-medium">New Password</FormLabel>
+							<FormLabel className="text-on-surface-variant text-xs font-semibold">New password</FormLabel>
 							<FormControl>
 								<Input
 									{...field}
 									type="password"
-									placeholder="Enter your new password (min. 8 characters)"
+									placeholder="Minimum 8 characters"
 									disabled={isPending}
 									autoComplete="off"
 									readOnly
@@ -96,7 +96,7 @@ export function ChangePassword() {
 									data-1p-ignore
 									data-lpignore="true"
 									data-form-type="other"
-									className="h-9"
+									className="h-9 rounded-[12px] text-xs"
 								/>
 							</FormControl>
 							<FormMessage />
@@ -109,7 +109,7 @@ export function ChangePassword() {
 					name="confirmPassword"
 					render={({ field }) => (
 						<FormItem>
-							<FormLabel className="text-muted-foreground text-xs font-medium">Confirm New Password</FormLabel>
+							<FormLabel className="text-on-surface-variant text-xs font-semibold">Confirm new password</FormLabel>
 							<FormControl>
 								<Input
 									{...field}
@@ -122,19 +122,21 @@ export function ChangePassword() {
 									data-1p-ignore
 									data-lpignore="true"
 									data-form-type="other"
-									className="h-9"
+									className="h-9 rounded-[12px] text-xs"
 								/>
 							</FormControl>
 							<FormMessage />
-							{passwordsMatch && <p className="text-muted-foreground text-sm">Passwords match</p>}
+							{passwordsMatch && <p className="text-success text-xs font-semibold">Passwords match</p>}
 						</FormItem>
 					)}
 				/>
 
-				<Button variant="outline" size="sm" type="submit" disabled={!form.formState.isValid || isPending}>
-					{isPending ? <Spinner className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
-					Change Password
-				</Button>
+				<div className="flex justify-end pt-1">
+					<Button type="submit" size="sm" disabled={!form.formState.isValid || isPending} className="h-9 px-4">
+						{isPending ? <Spinner size={14} color="currentColor" /> : <LockSimpleIcon className="size-4" />}
+						Change Password
+					</Button>
+				</div>
 			</form>
 		</Form>
 	)

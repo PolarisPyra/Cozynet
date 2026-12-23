@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useState } from "react"
 
 type Theme = "dark" | "light" | "system"
+type ResolvedTheme = "dark" | "light"
 
 type ThemeProviderProps = {
 	children: React.ReactNode
@@ -10,15 +11,22 @@ type ThemeProviderProps = {
 
 type ThemeProviderState = {
 	theme: Theme
+	resolvedTheme: ResolvedTheme
 	setTheme: (theme: Theme) => void
 }
 
 const initialState: ThemeProviderState = {
 	theme: "system",
+	resolvedTheme: "dark",
 	setTheme: () => null
 }
 
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
+
+const getSystemTheme = (): ResolvedTheme => {
+	if (typeof window === "undefined") return "dark"
+	return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+}
 
 export function ThemeProvider({
 	children,
@@ -26,30 +34,39 @@ export function ThemeProvider({
 	storageKey = "vite-ui-theme",
 	...props
 }: ThemeProviderProps) {
-	const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem(storageKey) as Theme) || defaultTheme)
+	const [theme, setThemeState] = useState<Theme>(() => {
+		if (typeof window === "undefined") return defaultTheme
+		return (localStorage.getItem(storageKey) as Theme) || defaultTheme
+	})
+	const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme)
+
+	useEffect(() => {
+		const media = window.matchMedia("(prefers-color-scheme: dark)")
+		const handleChange = () => setSystemTheme(media.matches ? "dark" : "light")
+		handleChange()
+		media.addEventListener("change", handleChange)
+		return () => media.removeEventListener("change", handleChange)
+	}, [])
+
+	const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme
 
 	useEffect(() => {
 		const root = window.document.documentElement
-
 		root.classList.remove("light", "dark")
+		root.classList.add(resolvedTheme)
+	}, [resolvedTheme])
 
-		if (theme === "system") {
-			const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-
-			root.classList.add(systemTheme)
-			return
-		}
-
-		root.classList.add(theme)
-	}, [theme])
-
-	const value = {
-		theme,
-		setTheme: (theme: Theme) => {
-			localStorage.setItem(storageKey, theme)
-			setTheme(theme)
-		}
-	}
+	const value = useMemo(
+		() => ({
+			theme,
+			resolvedTheme,
+			setTheme: (next: Theme) => {
+				localStorage.setItem(storageKey, next)
+				setThemeState(next)
+			}
+		}),
+		[theme, resolvedTheme, storageKey]
+	)
 
 	return (
 		<ThemeProviderContext.Provider {...props} value={value}>

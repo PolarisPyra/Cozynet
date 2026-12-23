@@ -2,11 +2,13 @@ package eamuse
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PolarisPyra/diana/backend/internal/config"
@@ -366,6 +368,73 @@ func (b *Base) cardByKonamiID(ctx context.Context, cardID string) db.Row {
 
 func cardmngStatus(code string) (*eaapi.Node, error) { return void("cardmng", "status", code) }
 
+const (
+	pinMaxFailures = 5
+	pinWindow      = 5 * time.Minute
+)
+
+type pinFailEntry struct {
+	count int
+	until time.Time
+}
+
+var (
+	pinFailMu sync.Mutex
+	pinFails  = map[int64]pinFailEntry{}
+)
+
+func pinRateLimited(cardID int64, now time.Time) bool {
+	pinFailMu.Lock()
+	defer pinFailMu.Unlock()
+	e, ok := pinFails[cardID]
+	if !ok {
+		return false
+	}
+	if now.After(e.until) {
+		delete(pinFails, cardID)
+		return false
+	}
+	return e.count >= pinMaxFailures
+}
+
+func recordPinFailure(cardID int64, now time.Time) {
+	pinFailMu.Lock()
+	defer pinFailMu.Unlock()
+	if len(pinFails) > 1024 {
+		for k, v := range pinFails {
+			if now.After(v.until) {
+				delete(pinFails, k)
+			}
+		}
+	}
+	e := pinFails[cardID]
+	if now.After(e.until) {
+		e = pinFailEntry{count: 0, until: now.Add(pinWindow)}
+	}
+	e.count++
+	e.until = now.Add(pinWindow)
+	pinFails[cardID] = e
+}
+
+func clearPinFailures(cardID int64) {
+	pinFailMu.Lock()
+	delete(pinFails, cardID)
+	pinFailMu.Unlock()
+}
+
+func verifyCardPin(cardID int64, storedPin, providedPin string) (matched bool, limited bool) {
+	now := time.Now()
+	if pinRateLimited(cardID, now) {
+		return false, true
+	}
+	if subtle.ConstantTimeCompare([]byte(storedPin), []byte(providedPin)) == 1 {
+		clearPinFailures(cardID)
+		return true, false
+	}
+	recordPinFailure(cardID, now)
+	return false, false
+}
+
 // HandleCardmngInquire is handle_cardmng_inquire.
 func (b *Base) HandleCardmngInquire(ctx context.Context, req *eaapi.Node) (*eaapi.Node, error) {
 	cm := req.Child("cardmng")
@@ -432,8 +501,13 @@ func (b *Base) HandleCardmngAuthpass(ctx context.Context, req *eaapi.Node) (*eaa
 		b.Log.Warnf("No card pin set for %s from %s", refid, b.Proto.PCBID)
 		return cardmngStatus("112")
 	}
-	if card.Str("pin") != passwd {
-		b.Log.Warnf("Password fail for refid %s from %s", refid, b.Proto.PCBID)
+	ok, limited := verifyCardPin(card.Int("id"), card.Str("pin"), passwd)
+	if !ok {
+		if limited {
+			b.Log.Warnf("PIN rate limit exceeded for refid %s from %s", refid, b.Proto.PCBID)
+		} else {
+			b.Log.Warnf("Password fail for refid %s from %s", refid, b.Proto.PCBID)
+		}
 		return cardmngStatus("116")
 	}
 	b.Log.Infof("Refid %s successfull pin from %s", refid, b.Proto.PCBID)
@@ -459,7 +533,7 @@ func (b *Base) HandleCardmngGetrefid(ctx context.Context, req *eaapi.Node) (*eaa
 		return nil, errors.New("cardmng.getrefid without passwd")
 	}
 	if len([]rune(passwd)) != 4 || !isDigits(passwd) {
-		b.Log.Errorf("handle_cardmng_getrefid: Invalid password %s for card %s (type %s)", passwd, cardID, cardType)
+		b.Log.Errorf("handle_cardmng_getrefid: Invalid password format for card %s (type %s)", cardID, cardType)
 		return cardmngStatus("116")
 	}
 	var userID int64
@@ -501,9 +575,11 @@ func (b *Base) HandleCardmngGetrefid(ctx context.Context, req *eaapi.Node) (*eaa
 		}
 	} else {
 		userID = card.Int("user")
-		if !card.IsNil("pin") && card.Str("pin") != passwd {
-			b.Log.Errorf("handle_cardmng_getrefid: PIN mismatch for bound card %s", cardID)
-			return cardmngStatus("116")
+		if !card.IsNil("pin") {
+			if ok, _ := verifyCardPin(card.Int("id"), card.Str("pin"), passwd); !ok {
+				b.Log.Errorf("handle_cardmng_getrefid: PIN mismatch for bound card %s", cardID)
+				return cardmngStatus("116")
+			}
 		}
 		if card.IsNil("pin") {
 			b.Data.User.SetEamuseCardPin(ctx, card.Int("id"), passwd)
@@ -645,8 +721,12 @@ func (b *Base) HandleEacoinCheckin(ctx context.Context, req *eaapi.Node) (*eaapi
 		b.Log.Warnf("No card pin set for card %s from %s", accessCode, b.Proto.PCBID)
 		return eacoinStatus("109")
 	}
-	if card.Str("pin") != passwd {
-		b.Log.Warnf("Password fail for access code %s from %s", accessCode, b.Proto.PCBID)
+	if ok, limited := verifyCardPin(card.Int("id"), card.Str("pin"), passwd); !ok {
+		if limited {
+			b.Log.Warnf("PIN rate limit exceeded for access code %s from %s", accessCode, b.Proto.PCBID)
+		} else {
+			b.Log.Warnf("Password fail for access code %s from %s", accessCode, b.Proto.PCBID)
+		}
 		return eacoinStatus("116")
 	}
 	if machine == nil {
@@ -682,6 +762,18 @@ func (b *Base) HandleEacoinCheckin(ctx context.Context, req *eaapi.Node) (*eaapi
 	return eacoin, nil
 }
 
+// sessionMatchesMachine verifies that the requesting cabinet owns session.
+func (b *Base) sessionMatchesMachine(ctx context.Context, machine db.Row) bool {
+	if machine == nil {
+		return false
+	}
+	if pcbid := rowStr(machine, "pcbid"); pcbid != "" {
+		return pcbid == b.Proto.PCBID
+	}
+	reqMachine := b.Data.Arcade.GetBemaniMachine(ctx, b.Proto.PCBID)
+	return reqMachine != nil && reqMachine.Int("id") == machine.Int("id")
+}
+
 // HandleEacoinConsume is handle_eacoin_consume: charges a PASELI session.
 func (b *Base) HandleEacoinConsume(ctx context.Context, req *eaapi.Node) (*eaapi.Node, error) {
 	sesh, err := childText(req, "eacoin/sessid")
@@ -707,6 +799,10 @@ func (b *Base) HandleEacoinConsume(ctx context.Context, req *eaapi.Node) (*eaapi
 		eacoin.Add("balance", eaapi.S32, 0)
 		return eacoin, nil
 	}
+	if amount <= 0 {
+		b.Log.Errorf("%s attempted non-positive paseli payment %d on session %s!", b.Proto.PCBID, amount, sesh)
+		return fail()
+	}
 	session := b.Data.User.GetPaseliSessionById(ctx, sesh)
 	if session == nil {
 		b.Log.Errorf("Paseli session %s sent by %s does not exist!", sesh, b.Proto.PCBID)
@@ -721,11 +817,15 @@ func (b *Base) HandleEacoinConsume(ctx context.Context, req *eaapi.Node) (*eaapi
 		b.Data.User.ClosePaseliSession(ctx, sesh)
 		return fail()
 	}
+	machine := b.Data.Arcade.GetMachine(ctx, "", session.Int("machine"))
+	if !b.sessionMatchesMachine(ctx, machine) {
+		b.Log.Errorf("%s attempted to charge Paseli session %s belonging to machine %d!", b.Proto.PCBID, sesh, session.Int("machine"))
+		return fail()
+	}
 	readable := b.self().DecodePaseliItem(detail)
 	b.Log.Infof("Paseli session %s (user %d machine %d) paid %dp for %s at machine %s (tx #%d)",
 		sesh, session.Int("user"), session.Int("machine"), amount, readable, b.Proto.PCBID, seq)
 
-	machine := b.Data.Arcade.GetMachine(ctx, "", session.Int("machine"))
 	balance := InfinitePaseliBalance - amount
 	acstatus := 0
 	charged := true
@@ -736,12 +836,15 @@ func (b *Base) HandleEacoinConsume(ctx context.Context, req *eaapi.Node) (*eaapi
 			switch {
 			case wallet.Bool("is_infinite"):
 				balance, acstatus, charged = InfinitePaseliBalance-amount, 0, true
-			case wallet.Int("balance") < amount:
-				b.Log.Errorf("%s attempted to charge %d paseli from %d but balance was insufficient!", b.Proto.PCBID, amount, session.Int("user"))
-				balance = wallet.Int("balance")
 			default:
-				b.Data.User.SpendPaseliBalanceById(ctx, wallet.Int("id"), amount)
-				balance, acstatus, charged = wallet.Int("balance")-amount, 0, true
+				if newBal, ok := b.Data.User.SpendPaseliBalanceById(ctx, wallet.Int("id"), amount); ok {
+					balance, acstatus, charged = newBal, 0, true
+				} else {
+					b.Log.Errorf("%s attempted to charge %d paseli from %d but balance was insufficient!", b.Proto.PCBID, amount, session.Int("user"))
+					if cur := b.Data.User.GetPaseliBalanceByUserArcade(ctx, session.Int("user"), b.balanceArcade(machine)); cur != nil {
+						balance = cur.Int("balance")
+					}
+				}
 			}
 		}
 	}
@@ -778,6 +881,15 @@ func (b *Base) HandleEacoinCheckout(ctx context.Context, req *eaapi.Node) (*eaap
 	sesh, err := childText(req, "eacoin/sessid")
 	if err != nil {
 		return nil, err
+	}
+	session := b.Data.User.GetPaseliSessionById(ctx, sesh)
+	if session == nil {
+		return void("eacoin")
+	}
+	machine := b.Data.Arcade.GetMachine(ctx, "", session.Int("machine"))
+	if !b.sessionMatchesMachine(ctx, machine) {
+		b.Log.Errorf("%s attempted to close Paseli session %s belonging to machine %d!", b.Proto.PCBID, sesh, session.Int("machine"))
+		return eacoinStatus("110")
 	}
 	b.Data.User.ClosePaseliSession(ctx, sesh)
 	return void("eacoin")

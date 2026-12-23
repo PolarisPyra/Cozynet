@@ -122,6 +122,9 @@ func decodeText(packet []byte) (*Node, Encoding, error) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			if len(stack) >= maxXMLDepth {
+				return nil, 0, decErr("xml nesting exceeds maximum depth %d", maxXMLDepth)
+			}
 			f := &frame{node: &Node{Name: t.Name.Local, Type: Void}}
 			typeName := "void"
 			for _, a := range t.Attr {
@@ -286,7 +289,10 @@ func (n *Node) valueString() string {
 	return strings.Join(parts, " ")
 }
 
-func (n *Node) writeXML(sb *strings.Builder, pretty bool, indent int) {
+func (n *Node) writeXML(sb *strings.Builder, pretty bool, indent, depth int) {
+	if depth > maxXMLDepth {
+		return
+	}
 	pad := ""
 	if pretty {
 		pad = strings.Repeat(" ", indent)
@@ -319,7 +325,7 @@ func (n *Node) writeXML(sb *strings.Builder, pretty bool, indent int) {
 		if pretty {
 			sb.WriteString("\n")
 		}
-		c.writeXML(sb, pretty, indent+4)
+		c.writeXML(sb, pretty, indent+4, depth+1)
 	}
 	if len(n.Children) > 0 && pretty {
 		sb.WriteString("\n" + pad)
@@ -337,7 +343,7 @@ func (n *Node) XML(enc Encoding, pretty bool) string {
 	if pretty {
 		sb.WriteString("\n")
 	}
-	n.writeXML(&sb, pretty, 0)
+	n.writeXML(&sb, pretty, 0, 1)
 	return sb.String()
 }
 

@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom"
 
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
+import Spinner from "@/app/shared/components/common/spinner"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 
 /**
@@ -13,8 +13,8 @@ export const ProtectedRoute = () => {
 	// Show loading state while checking authentication
 	if (isLoading) {
 		return (
-			<div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-purple-100">
-				<Skeleton className="h-10 w-10 rounded-full" />
+			<div className="bg-surface flex min-h-screen items-center justify-center">
+				<Spinner size={48} />
 			</div>
 		)
 	}

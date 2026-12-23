@@ -128,10 +128,16 @@ function appVhdName(appName: string) {
 }
 
 function sanitizePathSegment(name: string) {
-	return Array.from(name, character => {
+	const sanitized = Array.from(name, character => {
 		const code = character.charCodeAt(0)
 		return code < 32 || '<>:"/\\|?*'.includes(character) ? "_" : character
-	}).join("")
+	})
+		.join("")
+		.replace(/[. ]+$/, "")
+	if (!sanitized || sanitized === "." || sanitized === "..") {
+		return "_"
+	}
+	return sanitized
 }
 
 function throwIfAborted(signal: AbortSignal | undefined) {
@@ -393,6 +399,10 @@ function parseIndexRootEntries(value: Uint8Array) {
 async function parseIndexAllocationEntries(ctx: NtfsContext, data: DataAttribute, indexBlockSize: number) {
 	if (data.resident) {
 		return []
+	}
+
+	if (!Number.isInteger(indexBlockSize) || indexBlockSize < 512) {
+		throw new Error(`${ctx.source.name} has invalid NTFS index block size (${indexBlockSize})`)
 	}
 
 	const entries: IndexEntry[] = []

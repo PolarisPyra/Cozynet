@@ -53,7 +53,7 @@ func run() int {
 
 	logDir := cfg.Server.LogDir()
 	if _, err := os.Stat(logDir); os.IsNotExist(err) {
-		if err := os.Mkdir(logDir, 0o777); err != nil {
+		if err := os.Mkdir(logDir, 0o750); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -123,7 +123,7 @@ func run() int {
 	}
 	var mainTLS *tls.Config
 	if useSSL {
-		if mainTLS, err = server.TLSConfig(cfg.Server.SSLCert(), cfg.Server.SSLKey()); err != nil {
+		if mainTLS, err = server.MainTLSConfig(cfg.Server.SSLCert(), cfg.Server.SSLKey()); err != nil {
 			coreLog.Errorf("Failed to load SSL certificate: %v", err)
 			return 1
 		}
@@ -132,7 +132,7 @@ func run() int {
 
 	if startErr == nil && cfg.Billing.Standalone() {
 		app, _ := server.NewBillingApp(env, coreLog)
-		bTLS, err := server.TLSConfig(cfg.Billing.SSLCert(), cfg.Billing.SSLKey())
+		bTLS, err := server.BillingTLSConfig(cfg.Billing.SSLCert(), cfg.Billing.SSLKey())
 		if err != nil {
 			coreLog.Errorf("Failed to load billing SSL certificate: %v", err)
 			startErr = err

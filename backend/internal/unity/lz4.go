@@ -6,6 +6,9 @@ var errLZ4 = errors.New("lz4: corrupt block")
 
 // lz4Block decompresses one raw LZ4 block into exactly size bytes.
 func lz4Block(src []byte, size int) ([]byte, error) {
+	if size < 0 || size > maxUnityAlloc {
+		return nil, errLZ4
+	}
 	dst := make([]byte, 0, size)
 	i := 0
 	for i < len(src) {

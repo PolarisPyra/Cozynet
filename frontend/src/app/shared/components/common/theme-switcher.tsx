@@ -1,162 +1,113 @@
-// animated theme switcher idea from https://x.com/saltyAom
-import { useCallback, useEffect, type MouseEvent } from "react"
+import { CheckIcon, MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "@phosphor-icons/react"
 
-import { Moon, Sun } from "lucide-react"
-import { flushSync } from "react-dom"
-
-import { useAccentColor } from "@/app/shared/components/accent-color-provider"
+import { M3_SCHEMES, useAccentColorContext } from "@/app/shared/components/accent-color-provider"
 import { useTheme } from "@/app/shared/components/theme-provider"
 import { Button } from "@/app/shared/components/ui/button"
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger
 } from "@/app/shared/components/ui/dropdown-menu"
+import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
+import { cn } from "@/app/shared/utils"
 
-type ViewTransition = {
-	ready: Promise<void>
-}
-
-type ViewTransitionDocument = Document & {
-	startViewTransition?: (callback: () => void) => ViewTransition
-}
-
-type ThemeableElement = HTMLElement & {
-	style: CSSStyleDeclaration & {
-		viewTransitionName?: string
-	}
-}
+const THEME_OPTIONS = [
+	{ value: "light", label: "Light", icon: SunIcon },
+	{ value: "dark", label: "Dark", icon: MoonIcon },
+	{ value: "system", label: "System", icon: MonitorIcon }
+] as const
 
 export function ModeToggle() {
 	const { theme, setTheme } = useTheme()
-	const accentColor = useAccentColor()
-
-	useEffect(() => {
-		const root = document.documentElement as ThemeableElement
-		try {
-			if (root && root.style) root.style.viewTransitionName = "root"
-		} catch {
-			// View transitions are optional; ignore unsupported browsers.
-		}
-	}, [])
-
-	const handleSetTheme = useCallback(
-		(_e: MouseEvent<HTMLElement>, next: "light" | "dark" | "system") => {
-			const root = document.documentElement
-			const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-			const currentIsDark = root.classList.contains("dark")
-			const nextIsDark = next === "dark" ? true : next === "light" ? false : systemPrefersDark
-
-			// No-op if selecting currently active theme
-			if (
-				(next === "dark" && currentIsDark) ||
-				(next === "light" && !currentIsDark) ||
-				(next === "system" && theme === "system")
-			) {
-				return
-			}
-
-			const applyTheme = () => flushSync(() => setTheme(next))
-			const freeze = (ms = 700) => {
-				root.classList.add("no-theme-transition")
-				setTimeout(() => root.classList.remove("no-theme-transition"), ms)
-			}
-			const showMascot = (size = 320, duration = 3000) => {
-				const img = document.createElement("img")
-				img.src = "/assets/shiguri.gif"
-				img.alt = ""
-				Object.assign(img.style, {
-					position: "fixed",
-					left: "50%",
-					top: "50%",
-					width: `${size}px`,
-					height: `${size}px`,
-					pointerEvents: "none",
-					zIndex: "2147483647",
-					transform: "translate(-50%, -50%) scale(0.85) translateZ(0)",
-					opacity: "0",
-					backfaceVisibility: "hidden",
-					willChange: "transform, opacity"
-				} as CSSStyleDeclaration)
-				if (!currentIsDark && nextIsDark) img.style.filter = "invert(1) brightness(1.15) saturate(0.2)"
-				document.body.appendChild(img)
-				img
-					.animate(
-						[
-							{ transform: "translate(-50%, -50%) scale(0.85)", opacity: 0 },
-							{ transform: "translate(-50%, -50%) scale(1)", opacity: 1, offset: 0.15 },
-							{ transform: "translate(-50%, -50%) scale(1)", opacity: 1, offset: 0.85 },
-							{ transform: "translate(-50%, -50%) scale(0.95)", opacity: 0 }
-						],
-						{ duration, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
-					)
-					.finished.finally(() => img.remove())
-			}
-
-			freeze()
-			const start = (document as ViewTransitionDocument).startViewTransition
-			const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-			const run = () => applyTheme()
-			if (typeof start === "function" && !reduced) {
-				try {
-					const vt = start(run)
-					vt.ready.then(() => {
-						const cx = innerWidth / 2
-						const cy = innerHeight / 2
-						const r = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy))
-						const from = `circle(0px at ${cx}px ${cy}px)`
-						const to = `circle(${r}px at ${cx}px ${cy}px)`
-						const animationOptions: KeyframeAnimationOptions & { pseudoElement: string } = {
-							duration: 600,
-							easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-							pseudoElement: "::view-transition-new(root)"
-						}
-						document.documentElement.animate([{ clipPath: from }, { clipPath: to }], animationOptions)
-						document.documentElement.animate([{ clipPath: to }, { clipPath: from }], {
-							duration: 600,
-							easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-							pseudoElement: "::view-transition-old(root)"
-						})
-						showMascot()
-					})
-				} catch {
-					run()
-					showMascot()
-				}
-			} else {
-				run()
-				showMascot()
-			}
-		},
-		[theme, setTheme]
-	)
+	const { scheme, setScheme } = useAccentColorContext()
+	const activeSchemeLabel = M3_SCHEMES.find(item => item.id === scheme)?.label ?? "Violet"
 
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="ghost" size="icon" className="hover:cursor-pointer">
-					<Sun
-						className="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90"
-						style={{ color: accentColor }}
-					/>
-					<Moon
-						className="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"
-						style={{ color: accentColor }}
-					/>
-					<span className="sr-only">Toggle theme</span>
+				<Button
+					variant="tonal"
+					size="icon"
+					className="size-10 shrink-0"
+					aria-label="Appearance and dynamic color"
+				>
+					<SunIcon className="size-5 scale-100 rotate-0 transition-transform duration-300 dark:scale-0 dark:-rotate-90" />
+					<MoonIcon className="absolute size-5 scale-0 rotate-90 transition-transform duration-300 dark:scale-100 dark:rotate-0" />
+					<span className="sr-only">Toggle theme and dynamic color</span>
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end">
-				<DropdownMenuItem className="hover:cursor-pointer" onClick={e => handleSetTheme(e, "light")}>
-					Light
-				</DropdownMenuItem>
-				<DropdownMenuItem className="hover:cursor-pointer" onClick={e => handleSetTheme(e, "dark")}>
-					Dark
-				</DropdownMenuItem>
-				<DropdownMenuItem className="hover:cursor-pointer" onClick={e => handleSetTheme(e, "system")}>
-					System
-				</DropdownMenuItem>
+			<DropdownMenuContent align="end" className="w-60 p-2">
+				<DropdownMenuLabel className="text-on-surface-variant flex items-center justify-between gap-2 px-2.5 py-1 text-xs font-semibold">
+					<span className="flex items-center gap-1.5">
+						<PaletteIcon className="size-4" />
+						Theme
+					</span>
+					<span className="text-on-surface/80 font-medium">{activeSchemeLabel}</span>
+				</DropdownMenuLabel>
+				<div className="grid grid-cols-4 justify-items-center gap-2 px-2 py-1.5">
+					{M3_SCHEMES.map(item => {
+						const active = scheme === item.id
+						return (
+							<button
+								key={item.id}
+								type="button"
+								title={item.label}
+								aria-label={`${item.label} color theme`}
+								aria-pressed={active}
+								onClick={() => setScheme(item.id)}
+								className={cn(
+									"m3-spring-fast relative flex size-8 cursor-pointer items-center justify-center rounded-full active:scale-90",
+									active ? "scale-110 shadow-md" : "opacity-85 hover:scale-105 hover:opacity-100"
+								)}
+								style={{
+									background: `linear-gradient(135deg, ${item.swatch} 50%, ${item.container} 50%)`
+								}}
+							>
+								{active && (
+									<CheckIcon
+										weight="bold"
+										className="size-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]"
+									/>
+								)}
+							</button>
+						)
+					})}
+				</div>
+				<DropdownMenuSeparator className="my-1" />
+				<DropdownMenuLabel className="text-on-surface-variant px-2.5 py-1 text-xs font-semibold">
+					Brightness
+				</DropdownMenuLabel>
+				<div className="flex flex-col gap-1">
+					{THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+						const isSelected = theme === value
+						return (
+							<DropdownMenuItem
+								key={value}
+								onClick={() => setTheme(value)}
+								className={cn(
+									"group/menu-item flex items-center justify-between gap-2 rounded-full px-3 py-2",
+									isSelected && "bg-secondary-container text-on-secondary-container font-semibold"
+								)}
+							>
+								<span className="flex items-center gap-2.5">
+									<Icon className="size-[18px]" />
+									{label}
+								</span>
+								<MenuRadioIndicator
+									selected={isSelected}
+									className={
+										isSelected
+											? "bg-on-secondary-container/15 ring-on-secondary-container [&>span]:bg-on-secondary-container"
+											: undefined
+									}
+								/>
+							</DropdownMenuItem>
+						)
+					})}
+				</div>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	)

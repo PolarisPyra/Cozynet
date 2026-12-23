@@ -8,14 +8,19 @@ import (
 	"github.com/PolarisPyra/diana/backend/internal/jsonx"
 )
 
-// GetMachine is ArcadeData.get_machine: by serial (11 chars: prefix match,
-// 15 chars: exact; dashes removed) or by id when serial is "".
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// escapeLike escapes \, % and _ for use in a LIKE ... ESCAPE '\' pattern.
+func escapeLike(s string) string { return likeEscaper.Replace(s) }
+
+// GetMachine is ArcadeData.get_machine: by serial (11 chars: exact 11-char
+// prefix match, 15 chars: exact; dashes removed) or by id when serial is "".
 func (a *ArcadeData) GetMachine(ctx context.Context, serial string, id int64) db.Row {
 	if serial != "" {
 		serial = strings.ReplaceAll(serial, "-", "")
 		switch len(serial) {
 		case 11:
-			return a.DB.One(ctx, `SELECT * FROM machine WHERE serial LIKE $1 LIMIT 1`, serial+"%")
+			return a.DB.One(ctx, `SELECT * FROM machine WHERE left(serial, 11) = $1 LIMIT 1`, serial)
 		case 15:
 			return a.DB.One(ctx, `SELECT * FROM machine WHERE serial = $1 LIMIT 1`, serial)
 		}

@@ -43,6 +43,12 @@ func (l *lockedBuffer) String() string {
 // (host:port as seen from the ssh server) and waits until the local port
 // accepts connections.
 func openTunnel(host, remote string, timeout time.Duration) (*sshTunnel, error) {
+	if host == "" || strings.HasPrefix(host, "-") {
+		return nil, fmt.Errorf("--ssh %q: invalid host", host)
+	}
+	if strings.HasPrefix(remote, "-") {
+		return nil, fmt.Errorf("--ssh-db %q: invalid remote address", remote)
+	}
 	if _, _, err := net.SplitHostPort(remote); err != nil {
 		return nil, fmt.Errorf("--ssh-db %q: %v", remote, err)
 	}
@@ -56,7 +62,7 @@ func openTunnel(host, remote string, timeout time.Duration) (*sshTunnel, error) 
 		"-o", "BatchMode=yes",
 		"-o", "ServerAliveInterval=30",
 		"-L", "127.0.0.1:"+strconv.Itoa(port)+":"+remote,
-		host)
+		"--", host)
 	t.cmd.Stdin = nil
 	t.cmd.Stdout = nil
 	t.cmd.Stderr = t.stderr

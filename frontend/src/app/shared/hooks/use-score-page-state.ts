@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { STANDARD_PAGE_SIZE } from "@/app/shared/constants/pagination"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
@@ -13,6 +13,8 @@ interface UseScorePageStateOptions<T> {
 	storageKey: string
 	searchKey?: string
 	defaultDensity?: Density
+	listPageSize?: number
+	gridPageSize?: number
 }
 
 /**
@@ -23,7 +25,9 @@ export function useScorePageState<T extends Record<string, unknown>>({
 	data,
 	filters,
 	storageKey,
-	defaultDensity = "list"
+	defaultDensity = "list",
+	listPageSize = STANDARD_PAGE_SIZE,
+	gridPageSize = STANDARD_PAGE_SIZE
 }: UseScorePageStateOptions<T>) {
 	const [searchQuery, setSearchQuery] = useState("")
 	const [filterValues, setFilterValues] = useState<FilterValues>(getDefaults(filters))
@@ -46,13 +50,14 @@ export function useScorePageState<T extends Record<string, unknown>>({
 		}
 	}, [density, storageKey])
 
-	const defaults = getDefaults(filters)
-	const filtered = useFiltering(data || [], filters, searchQuery, filterValues)
-	const { page, setPage, totalPages, paged } = usePagination(filtered, STANDARD_PAGE_SIZE, [searchQuery, filterValues])
+	const defaults = useMemo(() => getDefaults(filters), [filters])
+	const filtered = useFiltering(data, filters, searchQuery, filterValues)
+	const pageSize = density === "list" ? listPageSize : gridPageSize
+	const { page, setPage, totalPages, paged } = usePagination(filtered, pageSize, [searchQuery, filterValues])
 
 	const hasActiveFilters =
-		Boolean(searchQuery) || Object.values(filterValues).some((value, index) => value !== defaults[index])
-	const showEmptyState = (data || []).length > 0 && filtered.length === 0
+		Boolean(searchQuery) || Object.entries(filterValues).some(([key, value]) => value !== defaults[key])
+	const showEmptyState = Boolean(data && data.length > 0 && filtered.length === 0)
 
 	const resetFilters = () => {
 		setFilterValues(defaults)

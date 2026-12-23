@@ -1,4 +1,3 @@
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { CDN } from "@/app/shared/utils/constants"
 import { getOngekiGrade } from "@/app/shared/utils/ongeki"
 
@@ -16,45 +15,36 @@ export const OngekiAchievementBadges = function ({
 	techScore
 }: OngekiAchievementBadgesProps) {
 	const grade = getOngekiGrade(techScore)
-	const gradeImage = grade
 
 	return (
-		<div className="flex items-center gap-1">
-			<div className="flex h-8 w-8 items-center justify-start md:h-10 md:w-10">
-				{isAllBreak === 1 ? (
-					<img
-						src={`${CDN}/ongeki/badges/filled/${techScore >= 1010000 ? "allbreakplus" : "allbreak"}.webp`}
-						alt={techScore >= 1010000 ? "AB+ Badge" : "AB Badge"}
-						className="h-8 w-8 object-contain md:h-10 md:w-10"
-					/>
-				) : isFullCombo === 1 ? (
-					<img
-						src={`${CDN}/ongeki/badges/filled/fullcombo.webp`}
-						alt="FC Badge"
-						className="h-8 w-8 object-contain md:h-10 md:w-10"
-					/>
-				) : (
-					<Skeleton className="h-8 w-8 rounded-full md:h-10 md:w-10" />
-				)}
-			</div>
-			<div className="flex h-8 w-8 items-center justify-start md:h-10 md:w-10">
-				{isFullBell === 1 ? (
-					<img
-						src={`${CDN}/ongeki/badges/filled/fullbell.webp`}
-						alt="FB Badge"
-						className="h-8 w-8 object-contain md:h-10 md:w-10"
-					/>
-				) : (
-					<Skeleton className="h-8 w-8 rounded-full md:h-10 md:w-10" />
-				)}
-			</div>
-			<div className="flex h-8 w-8 items-center justify-start md:h-10 md:w-10">
+		<div className="flex flex-nowrap items-center gap-1.5">
+			{isAllBreak === 1 ? (
 				<img
-					src={`${CDN}/ongeki/badges/filled/${gradeImage}.webp`}
-					alt={`${grade} Badge`}
-					className="h-8 w-8 object-contain md:h-10 md:w-10"
+					src={`${CDN}/ongeki/badges/filled/${techScore >= 1010000 ? "allbreakplus" : "allbreak"}.webp`}
+					alt={techScore >= 1010000 ? "AB+ Badge" : "AB Badge"}
+					className="size-5.5 object-contain"
 				/>
-			</div>
+			) : isFullCombo === 1 ? (
+				<img
+					src={`${CDN}/ongeki/badges/filled/fullcombo.webp`}
+					alt="FC Badge"
+					className="size-5.5 object-contain"
+				/>
+			) : null}
+
+			{isFullBell === 1 && (
+				<img
+					src={`${CDN}/ongeki/badges/filled/fullbell.webp`}
+					alt="FB Badge"
+					className="size-5.5 object-contain"
+				/>
+			)}
+
+			<img
+				src={`${CDN}/ongeki/badges/filled/${grade}.webp`}
+				alt={`${grade} Badge`}
+				className="size-5.5 object-contain"
+			/>
 		</div>
 	)
 }

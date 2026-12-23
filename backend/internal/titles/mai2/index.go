@@ -224,7 +224,7 @@ func (s *Servlet) Setup() error {
 		if _, err := os.Stat(dir); err == nil {
 			return
 		}
-		if err := os.Mkdir(dir, 0o777); err != nil {
+		if err := os.Mkdir(dir, 0o750); err != nil {
 			s.Logger.Errorf("Failed to make %s upload directory at %s", what, dir)
 		}
 	}

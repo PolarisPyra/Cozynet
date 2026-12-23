@@ -1,9 +1,14 @@
 package mai2
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"time"
@@ -840,12 +845,17 @@ func (b *Base) HandleUploadUserPortraitApiRequest(ctx context.Context, data *jso
 	return jsonx.O("returnCode", 0, "apiName", "UploadUserPortraitApi")
 }
 
+func hasValidPhotoMagic(b []byte) bool {
+	if len(b) >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF {
+		return true
+	}
+	if len(b) >= 8 && bytes.Equal(b[:8], []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}) {
+		return true
+	}
+	return false
+}
+
 // HandleUploadUserPhotoApiRequest is handle_upload_user_photo_api_request.
-//
-// The Python used stat, remove and PIL's ImageFile without importing them.
-// That is kept: a chunk after the first for an existing file raises
-// NameError (an error response), and the last chunk logs the failed image
-// validation and the failed delete, leaving the .bin file in place.
 func (b *Base) HandleUploadUserPhotoApiRequest(ctx context.Context, data *jsonx.Obj) any {
 	fail := jsonx.O("returnCode", 0, "apiName", "UploadUserPhotoApi")
 	if !b.Cfg.UploadsPhotos() || b.Cfg.UploadsPhotosDir() == "" {
@@ -886,27 +896,40 @@ func (b *Base) HandleUploadUserPhotoApiRequest(ctx context.Context, data *jsonx.
 		b.Log.Warnf("Photo too large (%d * 10240 = %d bytes)", divLen, divLen*10240)
 		return fail
 	}
+	if len(b.Data.Profile.GetAllProfileVersions(ctx, userID)) == 0 {
+		b.Log.Warnf("Rejected photo upload for unknown user %d", userID)
+		return fail
+	}
 	retCode := orderID + 1
 	chunk := b64decode(divData)
 	if len(chunk) > 10240 || (len(chunk) < 10240 && divNum+1 != divLen) {
 		b.Log.Warnf("Incorrect data size after decoding (Expected 10240, got %d)", len(chunk))
 		return fail
 	}
-	outName := fmt.Sprintf("%s/%d_%d_%d", b.Cfg.UploadsPhotosDir(), userID, playlogID, trackNum)
-	exists := func() bool { _, err := os.Stat(outName + ".bin"); return err == nil }
+	if divNum == 0 && !hasValidPhotoMagic(chunk) {
+		b.Log.Warnf("Rejected photo upload with invalid image header for user %d", userID)
+		return fail
+	}
+	outName := filepath.Join(b.Cfg.UploadsPhotosDir(), fmt.Sprintf("%d_%d_%d", userID, playlogID, trackNum))
+	binPath := outName + ".bin"
+	st, statErr := os.Stat(binPath)
+	fileExists := statErr == nil
 
-	if !exists() && divNum != 0 {
+	if !fileExists && divNum != 0 {
 		b.Log.Warnf("Out of order photo upload (div_num %d)", divNum)
 		return fail
 	}
-	if exists() && divNum == 0 {
+	if fileExists && divNum == 0 {
 		b.Log.Warnf("Duplicate file upload")
 		return fail
-	} else if exists() {
-		raise("NameError", "name 'stat' is not defined")
+	}
+	if fileExists && st.Size() != divNum*10240 {
+		b.Log.Warnf("Unexpected partial photo size %d for chunk %d", st.Size(), divNum)
+		_ = os.Remove(binPath)
+		return fail
 	}
 
-	f, err := os.OpenFile(outName+".bin", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(binPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o640)
 	if err == nil {
 		_, err = f.Write(chunk)
 		if cerr := f.Close(); err == nil {
@@ -914,12 +937,23 @@ func (b *Base) HandleUploadUserPhotoApiRequest(ctx context.Context, data *jsonx.
 		}
 	}
 	if err != nil {
-		b.Log.Errorf("Failed writing to %s.bin", outName)
+		_ = os.Remove(binPath)
+		b.Log.Errorf("Failed writing to %s", binPath)
 		return fail
 	}
-	if divNum+1 == divLen && exists() {
-		b.Log.Errorf("File %s.bin failed image validation", outName)
-		b.Log.Errorf("Failed to delete %s.bin, please remove it manually", outName)
+	if divNum+1 == divLen {
+		rf, err := os.Open(binPath)
+		valid := false
+		if err == nil {
+			_, _, decErr := image.DecodeConfig(rf)
+			_ = rf.Close()
+			valid = decErr == nil
+		}
+		if !valid {
+			b.Log.Errorf("File %s failed image validation, removing", binPath)
+			_ = os.Remove(binPath)
+			return fail
+		}
 	}
 	return jsonx.O("returnCode", retCode, "apiName", "UploadUserPhotoApi")
 }

@@ -64,6 +64,7 @@ func dummy(w http.ResponseWriter, r *http.Request) { httpx.Text(w, http.StatusOK
 // set).
 func NewMain(env *title.Env, titles *title.Registry, log *logging.Logger) (*Main, error) {
 	cfg := env.Core
+	httpx.SetTrustProxy(cfg.Server.IsUsingProxy())
 	m := &Main{Router: router.New(log)}
 	m.Router.Debug = cfg.Server.IsDevelop()
 	m.Mucha = mucha.New(cfg, env.Data, titles)
@@ -116,6 +117,7 @@ type App struct {
 
 // NewBillingApp is app_billing of core/allnet.py.
 func NewBillingApp(env *title.Env, log *logging.Logger) (*App, *allnet.BillingServlet) {
+	httpx.SetTrustProxy(env.Core.Server.IsUsingProxy())
 	b := allnet.NewBilling(env.Core, env.CfgDir, env.Data)
 	rt := router.New(log)
 	rt.Debug = env.Core.Server.IsDevelop()
@@ -125,6 +127,7 @@ func NewBillingApp(env *title.Env, log *logging.Logger) (*App, *allnet.BillingSe
 
 // NewAllnetApp is app_allnet of core/allnet.py.
 func NewAllnetApp(env *title.Env, titles *title.Registry, log *logging.Logger) (*App, *allnet.Servlet) {
+	httpx.SetTrustProxy(env.Core.Server.IsUsingProxy())
 	a := allnet.New(env.Core, env.CfgDir, env.Data, titles)
 	rt := router.New(log)
 	rt.Debug = env.Core.Server.IsDevelop()
@@ -132,12 +135,22 @@ func NewAllnetApp(env *title.Env, titles *title.Registry, log *logging.Logger) (
 	return &App{Router: rt, Startup: a.Startup}, a
 }
 
-// TLSConfig is the TLS setup uvicorn got from index.py: ssl_version=3 is
-// ssl.PROTOCOL_TLSv1, so only TLS 1.0 is offered, and the billing cipher
-// string "DEFAULT:!aNULL:!eNULL:!MD5:!3DES:!DES:!RC4:!IDEA:!SEED:!aDSS:!SRP:!PSK"
-// leaves the AES CBC suites, RSA key exchange included (Go no longer enables
-// those by default, so they are listed explicitly).
-func TLSConfig(certFile, keyFile string) (*tls.Config, error) {
+// MainTLSConfig configures TLS 1.2+ with modern default ciphers for the main
+// HTTP server (--ssl).
+func MainTLSConfig(certFile, keyFile string) (*tls.Config, error) {
+	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		Certificates: []tls.Certificate{cert},
+		MinVersion:   tls.VersionTLS12,
+	}, nil
+}
+
+// BillingTLSConfig is the legacy TLS 1.0 setup required by ALL.Net billing
+// cabinets, matching uvicorn's ssl.PROTOCOL_TLSv1 and AES-CBC cipher list.
+func BillingTLSConfig(certFile, keyFile string) (*tls.Config, error) {
 	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
 		return nil, err
@@ -155,4 +168,9 @@ func TLSConfig(certFile, keyFile string) (*tls.Config, error) {
 			tls.TLS_RSA_WITH_AES_128_CBC_SHA,
 		},
 	}, nil
+}
+
+// TLSConfig is kept as an alias for BillingTLSConfig for compatibility.
+func TLSConfig(certFile, keyFile string) (*tls.Config, error) {
+	return BillingTLSConfig(certFile, keyFile)
 }

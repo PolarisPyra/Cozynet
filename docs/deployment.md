@@ -234,14 +234,15 @@ sudo install -d -o diana -g diana /opt/diana/logs
 sudo install -d /opt/diana/releases
 ```
 
-Each build goes into its own `/opt/diana/releases/<stamp>/` folder. `/opt/diana/bin`,
-`/opt/diana/data` and `/opt/diana/deploy` are symlinks to the current release, so an update or
-a rollback is just a symlink change.
+Each build goes into its own `/opt/diana/releases/<stamp>/` folder. `/opt/diana/bin`
+and `/opt/diana/data` are symlinks to the current release, so an update or a rollback
+is just a symlink change.
 
 ### 3.3 Upload a release **(PC)**
 
 ```sh
-tar czf - bin/diana bin/diana-db bin/diana-read data deploy | ssh vps 'cat > /tmp/diana.tgz'
+tar czf - bin/diana bin/diana-db bin/diana-read data | ssh vps 'cat > /tmp/diana.tgz'
+scp -r deploy vps:~/diana-deploy
 ```
 
 On the server:
@@ -250,7 +251,7 @@ On the server:
 R=/opt/diana/releases/$(date +%Y%m%d-%H%M)
 sudo install -d "$R" && sudo tar xzf /tmp/diana.tgz -C "$R" && rm /tmp/diana.tgz
 sudo chown -R root:root "$R" && sudo chmod 755 "$R"/bin/*
-for d in bin data deploy; do sudo ln -sfn "$R/$d" /opt/diana/$d; done
+for d in bin data; do sudo ln -sfn "$R/$d" /opt/diana/$d; done
 ```
 
 ### 3.4 Config and certificates
@@ -297,12 +298,19 @@ sudo -u diana /opt/diana/bin/diana-db -c /opt/diana/config version
 ```
 
 **Moving from ARTEMiS?** Stop ARTEMiS first so no plays are lost, then copy its MariaDB data
-in. Don't put the password on the command line; read it into a variable:
+in. Avoid passing a long-lived password directly in command-line arguments (which are visible
+in `ps`/`/proc/<pid>/cmdline` to local users); instead create a temporary read-only MySQL
+migration user and revoke it right after the import, and keep the DSN in a root/diana-only
+`0600` file rather than shell history:
 
 ```sh
-read -rs PW
-sudo -u diana /opt/diana/bin/diana-db -c /opt/diana/config import-mysql "user:$PW@tcp(OLD_HOST:3306)/aime"
-unset PW
+# Create a temporary mode-0600 DSN file containing:
+#   migrator:TEMP_PASSWORD@tcp(OLD_HOST:3306)/aime
+sudo install -o diana -g diana -m 600 /dev/null /tmp/artemis.dsn
+sudoedit /tmp/artemis.dsn
+sudo -u diana sh -c 'exec /opt/diana/bin/diana-db -c /opt/diana/config import-mysql "$(cat /tmp/artemis.dsn)"'
+sudo rm -f /tmp/artemis.dsn
+# Then DROP USER 'migrator'@'...' on the old MySQL server.
 ```
 
 It copies everything in one transaction and refuses to write into tables that already have
@@ -312,11 +320,12 @@ example `SELECT count(*) FROM chuni_score_playlog`.
 ### 3.6 Service, logs, backups and firewall
 
 ```sh
-sudo cp /opt/diana/deploy/systemd/diana.service /etc/systemd/system/
-sudo cp /opt/diana/deploy/logrotate/diana /etc/logrotate.d/diana
+sudo cp ~/diana-deploy/systemd/diana.service /etc/systemd/system/
+sudo cp ~/diana-deploy/logrotate/diana /etc/logrotate.d/diana
 
 sudo install -d -o postgres -g postgres -m 700 /var/backups/diana
-sudo cp /opt/diana/deploy/backup/diana-backup.{service,timer} /etc/systemd/system/
+sudo install -o root -g root -m 755 ~/diana-deploy/backup/diana-backup.sh /usr/local/sbin/diana-backup
+sudo cp ~/diana-deploy/backup/diana-backup.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now diana diana-backup.timer
 sudo systemctl start diana-backup.service && sudo ls -l /var/backups/diana   # one dump now
@@ -325,6 +334,10 @@ sudo ufw allow 80/tcp comment diana
 sudo ufw allow 8443/tcp comment diana-billing
 sudo ufw allow 22345/tcp comment diana-aimedb
 ```
+
+`scripts/setup-server.sh` (`make setup-server`) also installs and updates
+`/usr/local/sbin/diana-backup` alongside `/usr/local/sbin/diana-release` and
+`/usr/local/sbin/cozynet-release`, so backup scripts are never loaded from CI release tarballs.
 
 Backups are kept for 14 days on the same disk. To also copy them off the server, put
 `BACKUP_REMOTE=user@host:/path` in `/etc/diana/backup.env` (see
@@ -368,8 +381,8 @@ To deploy, roll back or check by hand: Actions → CI → Run workflow, or from 
 
 A deploy does the following, through `/usr/local/sbin/diana-release` (`backend/deploy/diana-release.sh`):
 - unpacks the Linux binaries built by CI into `/opt/diana/releases/<utc-time>-<sha>`
-- runs `diana-backup.service`, and stops if the backup fails
-- switches the `bin`, `data` and `deploy` symlinks and runs `diana-db migrate` as `diana`
+- runs `diana-backup.service` (`/usr/local/sbin/diana-backup`), and stops if the backup fails
+- switches the `bin` and `data` symlinks and runs `diana-db migrate` as `diana`
 - restarts Diana and waits for a 200 on `http://127.0.0.1/`
 - if migrate or the health check fails, puts the previous release back
 - keeps the last 5 releases
@@ -399,10 +412,14 @@ sudo npm install -g pnpm@10.18.0
 sudo rm -f /etc/nginx/sites-enabled/default    # its port 80 belongs to Diana
 
 sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin cozynet
-sudo install -d -o root -g cozynet -m 750 /opt/cozynet /opt/cozynet/releases
-sudo install -d -o root -g cozynet -m 750 /etc/cozynet
-sudo usermod -aG cozynet www-data   # nginx must be able to read /opt/cozynet, or every file is a 403
+sudo install -d -o root -g cozynet -m 755 /opt/cozynet /opt/cozynet/releases
+sudo install -d -o root -g root -m 700 /etc/cozynet
 ```
+
+Do **not** add `www-data` to the `cozynet` group. `cozynet-release` keeps each release
+directory traversable (`755`) and `dist/` world-readable (`a+rX`) for nginx, while keeping
+`build/` and `node_modules/` restricted to `root:cozynet` (`750`/`640`). systemd reads
+`/etc/cozynet/cozynet.env` as `root` before dropping privileges to `User=cozynet`.
 
 Releases are installed by `/usr/local/sbin/cozynet-release` (`frontend/deploy/cozynet-release.sh`),
 which `make setup` installs in 4.6.
@@ -436,7 +453,7 @@ Cozynet can't change the schema. Its tables (`cozynet_*`) come from Diana's migr
 ### 4.3 Secrets and service
 
 ```sh
-sudo install -o root -g cozynet -m 640 /dev/null /etc/cozynet/cozynet.env
+sudo install -o root -g root -m 600 /dev/null /etc/cozynet/cozynet.env
 sudoedit /etc/cozynet/cozynet.env     # fill in from ~/cozynet-deploy/cozynet.env.example
 sudo cp ~/cozynet-deploy/systemd/cozynet.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable cozynet
@@ -467,10 +484,12 @@ In the Cloudflare dashboard for `example.com`:
 
 ### 4.5 nginx
 
-`frontend/deploy/nginx/cozynet.conf` is written for `cozynet.app`. For another domain, change the
-two `server_name` lines, the redirect and the certificate paths:
+`frontend/deploy/nginx/cozynet.conf` is written for `cozynet.app` and includes the shared
+security headers snippet from `/etc/nginx/snippets/cozynet-security-headers.conf`. For another
+domain, change the two `server_name` lines, the redirect and the certificate paths:
 
 ```sh
+sudo install -o root -g root -m 644 ~/cozynet-deploy/nginx/cozynet-security-headers.conf /etc/nginx/snippets/cozynet-security-headers.conf
 sed 's/cozynet\.app/example.com/g' ~/cozynet-deploy/nginx/cozynet.conf | sudo tee /etc/nginx/sites-available/cozynet.conf >/dev/null
 sudo ln -sf /etc/nginx/sites-available/cozynet.conf /etc/nginx/sites-enabled/
 sudo systemctl enable --now nginx
@@ -565,7 +584,7 @@ And:
 
 | Symptom | Cause |
 |---|---|
-| Every page and asset on the site is 403 | nginx can't read `/opt/cozynet`: `sudo usermod -aG cozynet www-data && sudo systemctl restart nginx` |
+| Every page and asset on the site is 403 | nginx (`www-data`) can't traverse `/opt/cozynet` or read `dist/`: ensure `/opt/cozynet`, `/opt/cozynet/releases`, and the current release dir are mode `755` and `dist/` is `a+rX` (never add `www-data` to the `cozynet` group) |
 | Site loads with no styling | Same as above (the CSS is a 403), or `dist/` is missing from the release |
 | `/api/` returns 401 | Normal when not logged in |
 | `update-cloudflare-ips.sh` exits early, no 443 rules | nginx wasn't running: `sudo systemctl enable --now nginx`, run it again |

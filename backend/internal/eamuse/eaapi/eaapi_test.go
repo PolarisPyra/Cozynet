@@ -2,10 +2,15 @@ package eaapi
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
+	"strings"
 	"testing"
+
+	"github.com/PolarisPyra/diana/backend/internal/httpx"
 )
 
 // testdata/vectors.json was made by ARTEMiS's Python eaapi (core/eaapi) from
@@ -229,5 +234,61 @@ func TestDecodeRejectsGarbage(t *testing.T) {
 		if _, _, err := Decode(b); err == nil {
 			t.Errorf("accepted %x", b)
 		}
+	}
+}
+
+func TestDecodeDeepNestingRejected(t *testing.T) {
+	// Build a binary XML packet with 80 nested void nodes (> maxXMLDepth).
+	const depth = maxXMLDepth + 16
+	var schema bytes.Buffer
+	for i := 0; i < depth; i++ {
+		schema.WriteByte(Void.ID)
+		schema.WriteByte(0x40) // uncompressed name length 1 ("a")
+		schema.WriteByte('a')
+	}
+	for i := 0; i < depth; i++ {
+		schema.WriteByte(endNode)
+	}
+	schema.WriteByte(endDoc)
+	for schema.Len()%4 != 0 {
+		schema.WriteByte(0)
+	}
+	var pkt bytes.Buffer
+	pkt.Write([]byte{0xA0, contentASCIIFull, 0xA0, ^byte(0xA0)})
+	_ = binary.Write(&pkt, binary.BigEndian, uint32(schema.Len()))
+	pkt.Write(schema.Bytes())
+	_ = binary.Write(&pkt, binary.BigEndian, uint32(0))
+
+	if _, _, err := Decode(pkt.Bytes()); !errors.Is(err, ErrDecode) {
+		t.Fatalf("deep binary XML: got err %v, want ErrDecode", err)
+	}
+
+	// Same check for deeply nested text XML.
+	textXML := `<?xml version="1.0" encoding="UTF-8"?>` + strings.Repeat("<a>", depth) + strings.Repeat("</a>", depth)
+	if _, _, err := Decode([]byte(textXML)); !errors.Is(err, ErrDecode) {
+		t.Fatalf("deep text XML: got err %v, want ErrDecode", err)
+	}
+}
+
+func TestDecompressLZ77Cap(t *testing.T) {
+	// LZ77 bomb: emit 1 literal byte ('A'), then repeat 18-byte backreferences
+	// at offset 1 until exceeding httpx.MaxInflated.
+	var bomb bytes.Buffer
+	// First group: bit 0 = literal 'A', bits 1..7 = 7 matches of len 18 (126 bytes).
+	bomb.WriteByte(0x01)
+	bomb.WriteByte('A')
+	for i := 0; i < 7; i++ {
+		bomb.Write([]byte{0x00, 0x1F}) // offset=1 (1<<4 = 0x10), len=0xF+3=18 -> w=0x001F
+	}
+	// Each subsequent 17-byte block expands to 8 * 18 = 144 bytes.
+	reps := int(httpx.MaxInflated/144) + 10
+	for i := 0; i < reps; i++ {
+		bomb.WriteByte(0x00)
+		for j := 0; j < 8; j++ {
+			bomb.Write([]byte{0x00, 0x1F})
+		}
+	}
+	if _, err := Decompress(bomb.Bytes()); !errors.Is(err, httpx.ErrTooLarge) {
+		t.Fatalf("lz77 bomb: got err %v, want httpx.ErrTooLarge", err)
 	}
 }

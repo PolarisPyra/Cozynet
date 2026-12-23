@@ -1,7 +1,8 @@
 import Header from "@/app/shared/components/common/header"
-import { Card, CardContent, CardHeader, CardTitle } from "@/app/shared/components/ui/card"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
+import { Container } from "@/app/shared/pages/layout/layout"
 
+import { AimeCardVisibility } from "../components/account/aime-card-visibility"
 import { ChangePassword } from "../components/account/change-password"
 import { ChangeUsername } from "../components/account/change-username"
 
@@ -10,29 +11,33 @@ const GeneralPage = () => {
 	if (!user) return null
 
 	return (
-		<div className="relative min-h-0 flex-1 overflow-auto">
-			<Header title="General" />
-			<div className="mb-4 space-y-8 p-4 sm:px-6 sm:py-0">
-				<Card className="gap-0 rounded-md py-0 shadow-none">
-					<CardHeader className="border-border flex items-center gap-2 border-b px-4 py-3 sm:px-6">
-						<div>
-							<CardTitle className="text-lg">Account Settings</CardTitle>
-							<p className="text-muted-foreground mt-1 text-sm">Manage your username and password.</p>
+		<Container className="flex flex-col lg:overflow-hidden">
+			<Header title="Account Settings" />
+			<div className="flex min-h-0 w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:overflow-hidden lg:px-8">
+				<section className="bg-surface-container-low flex flex-col gap-4 rounded-[24px] p-5">
+					<div className="space-y-2">
+						<div className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
+							Username
 						</div>
-					</CardHeader>
-					<CardContent className="space-y-4 p-4 sm:p-6">
-						<div className="space-y-2">
-							<label className="text-muted-foreground text-sm font-medium">Username</label>
-							<ChangeUsername username={user.username} />
+						<ChangeUsername username={user.username} />
+					</div>
+
+					<div className="space-y-2">
+						<div className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
+							Password
 						</div>
-						<div className="space-y-2">
-							<label className="text-muted-foreground text-sm font-medium">Password</label>
-							<ChangePassword />
-						</div>
-					</CardContent>
-				</Card>
+						<ChangePassword />
+					</div>
+				</section>
+
+				<section className="bg-surface-container-low flex flex-col gap-2.5 rounded-[24px] p-5">
+					<div className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
+						Privacy
+					</div>
+					<AimeCardVisibility hideAimeCard={user.hideAimeCard ?? true} />
+				</section>
 			</div>
-		</div>
+		</Container>
 	)
 }
 

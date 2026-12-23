@@ -17,17 +17,9 @@ const OngekiUserbox = () => {
 	}
 
 	return (
-		<Container>
+		<Container className="flex flex-col lg:overflow-hidden">
 			<Header title="Userbox" />
-			<UserboxPageShell
-				toolbar={
-					<div className="border-border/70 bg-card/70 rounded-md border p-2 shadow-sm">
-						<div className="bg-primary text-primary-foreground flex h-10 items-center justify-center rounded-sm px-3 text-sm font-semibold">
-							Nameplate
-						</div>
-					</div>
-				}
-			>
+			<UserboxPageShell>
 				<Nameplate />
 			</UserboxPageShell>
 		</Container>

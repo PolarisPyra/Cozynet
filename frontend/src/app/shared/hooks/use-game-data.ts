@@ -73,6 +73,7 @@ export function useGameScores<T = ChunithmPlaylog[] | OngekiPlaylog[] | Mai2Play
 export function useGameSongs(game: Game) {
 	return useQuery({
 		queryKey: [game, "songs"],
+		staleTime: 10 * 60_000,
 		queryFn: async () => {
 			if (game === "chunithm") {
 				const res = await api.chunithm.static.chuni_static_music.$get()

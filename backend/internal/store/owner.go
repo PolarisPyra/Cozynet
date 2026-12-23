@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"fmt"
 	"math/big"
+	"os"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -37,5 +39,6 @@ func (d *Data) CreateOwner(ctx context.Context, email *string, code string) {
 		d.Log.Errorf("Failed to create card for owner with id %d", userID)
 		return
 	}
-	d.Log.Warnf("Successfully created owner with email %s, access code %s, and password %s Make sure to change this password and assign a real card ASAP!", pyOptS(email), code, string(pw))
+	d.Log.Warnf("Successfully created owner with email %s and access code %s. Make sure to change the initial password and assign a real card ASAP!", pyOptS(email), code)
+	fmt.Fprintf(os.Stderr, "Initial sysowner password (shown once, not persisted to log): %s\n", string(pw))
 }

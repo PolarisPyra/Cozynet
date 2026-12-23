@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
 import type { DB } from "@/app/shared/types"
@@ -6,6 +7,8 @@ import { db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { Row } from "@/server/db"
+
+const INT32_MAX = 2_147_483_647
 
 const OngekiDecksRoutes = new Hono()
 	.get("/", async c => {
@@ -26,16 +29,34 @@ const OngekiDecksRoutes = new Hono()
 		"/update",
 		validateJson(
 			z.object({
-				deckId: z.number().int().nonnegative(),
-				cardId1: z.number().int().nonnegative(),
-				cardId2: z.number().int().nonnegative(),
-				cardId3: z.number().int().nonnegative()
+				deckId: z.number().int().min(1).max(10),
+				cardId1: z.number().int().min(0).max(INT32_MAX),
+				cardId2: z.number().int().min(0).max(INT32_MAX),
+				cardId3: z.number().int().min(0).max(INT32_MAX)
 			})
 		),
 		async c => {
 			try {
 				const { userId } = c.payload
 				const { deckId, cardId1, cardId2, cardId3 } = c.req.valid("json")
+
+				const nonZeroCards = [...new Set([cardId1, cardId2, cardId3].filter(id => id !== 0))]
+				if (nonZeroCards.length > 0) {
+					const [ownedRows] = await db.execute<({ cardId: number } & Row)[]>(
+						`SELECT "cardId"
+						FROM ongeki_user_card
+						WHERE "user" = ?
+							AND "cardId" = ANY(?::int[])
+							AND ("isAcquired" = true OR "digitalStock" > 0 OR "analogStock" > 0)`,
+						[userId, nonZeroCards]
+					)
+					const ownedSet = new Set(ownedRows.map(r => r.cardId))
+					for (const cardId of nonZeroCards) {
+						if (!ownedSet.has(cardId)) {
+							throw new HTTPException(403, { message: "You don't own one or more selected cards" })
+						}
+					}
+				}
 
 				// Check if deck exists
 				const [existing] = await db.execute<Row[]>(

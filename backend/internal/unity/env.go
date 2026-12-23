@@ -111,7 +111,7 @@ func (e *Env) load(path string) (err error) {
 	if checkFileType(b) == typeZip {
 		return fmt.Errorf("%s: zip archives are not supported", path)
 	}
-	f := parseFile(e, nil, path, b)
+	f := parseFile(e, nil, path, b, 0)
 	switch f.(type) {
 	case *SerializedFile, []byte:
 		e.registerCab(path, f)

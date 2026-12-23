@@ -1,44 +1,22 @@
 import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
 import { CardImage } from "@/app/shared/components/common/card-image"
+import { ScoreCardLeaderboardPreview } from "@/app/shared/components/common/score-card-leaderboard-preview"
 import { Leaderboard } from "@/app/shared/components/leaderboard"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Separator } from "@/app/shared/components/ui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { OngekiPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { CDN } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
-import {
-	calculateOngekiGekForceRating,
-	calculateOngekiRating,
-	ongekiBadgeColors
-} from "@/app/shared/utils/ongeki"
+import { calculateOngekiGekForceRating, calculateOngekiRating, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 
 import { useOngekiScoreCard } from "../hooks/use-ongeki-score-card"
 import { OngekiRatingColors } from "./rating-colors"
-import { ScoreCardLeaderboardPreview } from "@/app/shared/components/common/score-card-leaderboard-preview"
 
-interface VersionLogoBadgeProps {
-	logoUrl: string | null
-	tooltip: string
-	alt: string
-}
-
-const VersionLogoBadge = ({ logoUrl, tooltip, alt }: VersionLogoBadgeProps) => {
-	if (!logoUrl) return null
-
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Badge variant="secondary" className="h-5 rounded-sm p-0.5">
-					<img src={logoUrl} alt={alt} className="max-h-4 w-auto object-contain" />
-				</Badge>
-			</TooltipTrigger>
-			<TooltipContent>
-				<p>{tooltip}</p>
-			</TooltipContent>
-		</Tooltip>
-	)
+const ONGEKI_SHORT_DIFF: Record<number, string> = {
+	0: "BAS",
+	1: "ADV",
+	2: "EXP",
+	3: "MAS",
+	10: "LUN"
 }
 
 const PlatinumStars = ({ count }: { count: number }) => {
@@ -46,7 +24,7 @@ const PlatinumStars = ({ count }: { count: number }) => {
 	const starUrl = (filled: boolean) => `${CDN}/ongeki/badges/${filled ? "filled" : "base"}/pstar.webp`
 
 	return (
-		<div className="flex items-center gap-0.5 md:gap-1">
+		<div className="flex shrink-0 items-center gap-0.5">
 			{Array.from({ length: 5 }, (_, i) => {
 				const filled = i < safeCount
 
@@ -54,7 +32,7 @@ const PlatinumStars = ({ count }: { count: number }) => {
 					<img
 						key={i}
 						aria-hidden
-						className="inline-block h-3 w-3 object-contain md:h-4 md:w-4"
+						className="inline-block size-3.5 object-contain"
 						src={starUrl(filled)}
 						alt={filled ? "Filled Star" : "Empty Star"}
 					/>
@@ -87,98 +65,98 @@ export function OngekiScoreInfoCard({
 		isLoadingLeaderboard,
 		isLoadingPreviewLeaderboard,
 		topFourEntries,
-		songVersionLogo,
+		playTimestamp,
 		metaBadges
 	} = useOngekiScoreCard({ score, ongekiVersion })
+
+	const diffCode = score.chartId != null ? ONGEKI_SHORT_DIFF[score.chartId] : undefined
 
 	return (
 		<div
 			className={cn(
-				"bg-card border-border flex h-full w-full flex-col rounded-lg border p-3 shadow-sm transition-all hover:shadow-md",
+				"bg-surface-container-low flex h-full w-full flex-col gap-3.5 rounded-[20px] p-4",
 				className
 			)}
 		>
-			<div className="mb-2 flex items-start gap-3">
-				<div className="flex-shrink-0">
-					<CardImage
-						src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
-						alt={score.title ?? ""}
-						width={72}
-						height={72}
-						className="h-16 w-16 rounded-md object-cover"
-					/>
-				</div>
+			{/* Band 1: Header */}
+			<div className="flex h-14 items-center gap-3">
+				<CardImage
+					src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
+					alt={score.title ?? ""}
+					width={56}
+					height={56}
+					className="size-14 shrink-0 rounded-[12px] object-cover"
+				/>
 
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-					<h3 className="text-foreground line-clamp-2 break-words text-base font-semibold leading-snug">
+					<h3
+						title={score.title ?? undefined}
+						className="font-display text-on-surface truncate text-[15px] leading-5 font-semibold tracking-[-0.01em]"
+					>
 						{score.title ?? ""}
 					</h3>
 
-					<div className="flex items-center gap-2">
+					<div className="flex min-w-0 items-center gap-2">
 						<span
 							className={cn(
-								"inline-flex h-6 items-center rounded-md border-2 px-2.5 py-0.5 text-xs font-bold",
-								levelColorBadge ? levelColorBadge(score.chartId ?? undefined) : "text-primary-foreground bg-primary"
+								"inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] leading-none font-bold tabular-nums",
+								levelColorBadge ? levelColorBadge(score.chartId ?? undefined) : ongekiBadgeColors(score.chartId ?? 0)
 							)}
 						>
+							{diffCode && <span className="opacity-80">{diffCode}</span>}
 							{formatLevel(score.level)}
 						</span>
 					</div>
 				</div>
+			</div>
 
-				<div className="flex flex-shrink-0 flex-col items-end gap-2.5 text-right">
-					{score.isImported === 1 ? (
-						<Badge variant="secondary" className="h-5 rounded-md px-2 text-xs font-medium">
-							Imported
-						</Badge>
-					) : (
-						<VersionLogoBadge
-							logoUrl={songVersionLogo}
-							tooltip="Version the song originated in"
-							alt={`Song version ${score.earliest_version ?? "unknown"}`}
-						/>
-					)}
-
-					<div>
-						<div className="text-muted-foreground mb-0.5 text-[9px] font-medium tracking-[0.08em] uppercase">
-							Tech Score
-						</div>
-
+			{/* Band 2: Tech Score & Rating */}
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+				<div className="min-w-0">
+					<div className="mb-1.5 flex items-center gap-2">
+						<span className="text-on-surface-variant text-[11px] leading-none font-medium">Tech Score</span>
+						{metaBadges.map(badge => (
+							<span key={badge.key} className="text-primary text-[11px] leading-none font-semibold">
+								{badge.label}
+							</span>
+						))}
+					</div>
+					<div className="flex items-baseline gap-2">
 						{score.techScore != null ? (
 							score.techScore >= 1010000 ? (
-								<div className="flex flex-col items-end gap-0.5">
-									<span className="text-foreground text-lg font-bold tabular-nums">1,010,000</span>
-									<span className="text-muted-foreground text-xs font-medium tabular-nums">
-										(AB+: +{(score.techScore - 1010000).toLocaleString()})
+								<>
+									<span className="font-display text-on-surface text-[22px] leading-none font-bold tracking-tight tabular-nums">
+										1,010,000
 									</span>
-								</div>
+									<span className="text-on-surface-variant text-xs leading-none font-semibold tabular-nums">
+										+{(score.techScore - 1010000).toLocaleString()}
+									</span>
+								</>
 							) : (
-								<span className="text-foreground text-lg font-bold tabular-nums">
+								<span className="font-display text-on-surface text-[22px] leading-none font-bold tracking-tight tabular-nums">
 									{score.techScore.toLocaleString()}
 								</span>
 							)
 						) : (
-							<span className="text-foreground text-sm font-semibold tabular-nums">-</span>
+							<span className="font-display text-on-surface-variant text-[22px] leading-none font-bold">-</span>
 						)}
 					</div>
+				</div>
 
-					<div>
-						<div className="text-muted-foreground mb-0.5 text-[9px] font-medium tracking-[0.08em] uppercase">
-							Player Rating
-						</div>
-
-						<div>
-							{calculatedRating !== null ? (
-								<OngekiRatingColors rating={calculatedRating} version={ongekiVersion} decimals={isRefresh ? 3 : 2} />
-							) : (
-								<span className="text-muted-foreground text-xs font-medium">-</span>
-							)}
-						</div>
+				<div className="text-right">
+					<div className="text-on-surface-variant mb-1.5 text-[11px] leading-none font-medium">Rating</div>
+					<div className="font-display text-[22px] leading-none font-bold tracking-tight tabular-nums">
+						{calculatedRating !== null ? (
+							<OngekiRatingColors rating={calculatedRating} version={ongekiVersion} decimals={isRefresh ? 3 : 2} />
+						) : (
+							<span className="text-on-surface-variant">-</span>
+						)}
 					</div>
 				</div>
 			</div>
 
-			<div className="mb-2 flex items-end justify-between gap-2">
+			{/* Band 3: Status row */}
+			<div className="flex h-6 items-center justify-between gap-3">
 				<OngekiAchievementBadges
 					isFullCombo={score.isFullCombo ?? 0}
 					isAllBreak={score.isAllBreak ?? 0}
@@ -189,37 +167,18 @@ export function OngekiScoreInfoCard({
 				<PlatinumStars count={score.platinumScoreStar ?? 0} />
 			</div>
 
-			{metaBadges.length > 0 && (
-				<>
-					<Separator className="my-1.5" />
+			{/* Band 4: Footer */}
+			<div className="mt-auto flex h-7 items-center justify-between gap-2 pt-0.5">
+				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-none tabular-nums">
+					{playTimestamp ?? ""}
+				</span>
 
-					<div className="min-w-0 overflow-hidden">
-						<div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5">
-							{metaBadges.map(badge => (
-								<Badge
-									key={badge.key}
-									variant="secondary"
-									className={cn(
-										"h-5 shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs",
-										(badge.key === "new-score-record" || badge.key === "new-battle-record") &&
-										"px-2 font-semibold uppercase"
-									)}
-								>
-									{badge.label}
-								</Badge>
-							))}
-						</div>
-					</div>
-				</>
-			)}
-
-			<Separator className="my-2" />
-
-			<ScoreCardLeaderboardPreview
-				topFourEntries={topFourEntries}
-				isLoading={isLoadingPreviewLeaderboard}
-				onViewAll={() => setIsDialogOpen(true)}
-			/>
+				<ScoreCardLeaderboardPreview
+					topFourEntries={topFourEntries}
+					isLoading={isLoadingPreviewLeaderboard}
+					onViewAll={() => setIsDialogOpen(true)}
+				/>
+			</div>
 
 			<Leaderboard
 				open={isDialogOpen}
@@ -236,18 +195,18 @@ export function OngekiScoreInfoCard({
 					const level = leaderboardData?.chart?.level ?? 0
 					if (level === 0) return null
 
-					const isRefresh = ongekiVersion >= 8
-					const entryRating = isRefresh
+					const isRefreshEntry = ongekiVersion >= 8
+					const entryRating = isRefreshEntry
 						? calculateOngekiGekForceRating(
-							level,
-							entry.score,
-							entry.isFullCombo ?? 0,
-							entry.isAllBreak ?? 0,
-							entry.isFullBell ?? 0
-						) / 1000
+								level,
+								entry.score,
+								entry.isFullCombo ?? 0,
+								entry.isAllBreak ?? 0,
+								entry.isFullBell ?? 0
+							) / 1000
 						: calculateOngekiRating(level, entry.score) / 100
 
-					return <OngekiRatingColors rating={entryRating} version={ongekiVersion} decimals={isRefresh ? 3 : 2} />
+					return <OngekiRatingColors rating={entryRating} version={ongekiVersion} decimals={isRefreshEntry ? 3 : 2} />
 				}}
 			/>
 		</div>

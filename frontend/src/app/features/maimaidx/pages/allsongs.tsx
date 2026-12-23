@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 
+import { MusicNotesSimpleIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
 import { useSearchParams } from "react-router-dom"
 
 import { MaimaiDxSongInfoCard } from "@/app/features/maimaidx/components/song-info-card"
@@ -8,11 +9,12 @@ import Header from "@/app/shared/components/common/header"
 import { MultiFilter } from "@/app/shared/components/common/multi-filter"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
-import { STANDARD_PAGE_SIZE } from "@/app/shared/constants/pagination"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
-import { Body, CardGrid, Container, FilterArea } from "@/app/shared/pages/layout/layout"
+import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, Container, EmptyState, FilterArea } from "@/app/shared/pages/layout/layout"
 import type { DB, FilterValues, Mai2StaticMusic } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
 import { maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
 
 export function MaimaiDxAllSongs() {
@@ -24,6 +26,17 @@ export function MaimaiDxAllSongs() {
 	const { data: songs, isLoading } = useMaimaiDxSongs()
 	const filtered = useFiltering(songs || [], songFilters, searchQuery, filterValues)
 
+	const { containerRef, pageSize, gridStyle } = useViewportGrid({
+		minWidth: 320,
+		minHeight: 200,
+		gap: 14,
+		minCols: 2,
+		maxCols: 4,
+		minRows: 2,
+		maxRows: 5,
+		fallback: 12
+	})
+
 	const grouped = useMemo(() => {
 		const map = new Map<number, Mai2StaticMusic>()
 		filtered.forEach((s: DB.Mai2StaticMusic) => {
@@ -34,14 +47,19 @@ export function MaimaiDxAllSongs() {
 		return Array.from(map.values())
 	}, [filtered])
 
-	const { page, setPage, totalPages, paged, hasMore } = usePagination(grouped, STANDARD_PAGE_SIZE, [searchQuery, filterValues])
+	const { page, setPage, totalPages, paged } = usePagination(grouped, pageSize, [searchQuery, filterValues])
 
 	if (!version) {
 		return (
 			<Container>
 				<Header title="All Songs" />
 				<Body>
-					<div className="text-muted-foreground py-20 text-center">Set your version in settings first</div>
+					<EmptyState
+						icon={<SlidersHorizontalIcon className="h-5 w-5" />}
+						title="Set your game version first"
+						description="Choose a maimai DX version in settings to browse the song list."
+						className="flex-1"
+					/>
 				</Body>
 			</Container>
 		)
@@ -52,8 +70,8 @@ export function MaimaiDxAllSongs() {
 			<Container>
 				<Header title="All Songs" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={28} />
 					</div>
 				</Body>
 			</Container>
@@ -67,13 +85,13 @@ export function MaimaiDxAllSongs() {
 				searchProps={{
 					items: grouped.filter(s => s.songId).map(s => ({ id: s.songId as number, title: s.title || "" })),
 					onSelect: val => setSearchParams({ search: val }),
-					placeholder: "Search...",
-					emptyMessage: "No songs.",
+					placeholder: "Search songs...",
+					emptyMessage: "No songs found.",
 					groupLabel: "Songs"
 				}}
 			/>
-			<Body>
-				<FilterArea>
+			<Body className="gap-3.5">
+				<FilterArea className="mb-0">
 					<MultiFilter
 						filters={songFilters}
 						filterValues={filterValues}
@@ -82,14 +100,32 @@ export function MaimaiDxAllSongs() {
 					/>
 				</FilterArea>
 
-				<CardGrid>
-					{paged.map((song, idx) => (
-						<MaimaiDxSongInfoCard key={idx} score={song} levelColorBadge={maimaiDxBadgeColors} />
-					))}
-				</CardGrid>
+				<div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
+					{grouped.length === 0 ? (
+						<EmptyState
+							icon={<MusicNotesSimpleIcon className="h-5 w-5" />}
+							title="No songs found"
+							description="Try adjusting your search or filter selections."
+							className="flex-1"
+						/>
+					) : (
+						<div
+							style={gridStyle}
+							className={cn(
+								"grid min-h-0 flex-1 gap-3.5",
+								!gridStyle && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+							)}
+						>
+							{paged.map((song, idx) => (
+								<MaimaiDxSongInfoCard key={idx} score={song} levelColorBadge={maimaiDxBadgeColors} />
+							))}
+						</div>
+					)}
+				</div>
 
-				{grouped.length === 0 && <div className="text-muted-foreground py-20 text-center">No songs found</div>}
-				{hasMore && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

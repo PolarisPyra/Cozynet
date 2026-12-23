@@ -1,14 +1,14 @@
 import { useState } from "react"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Edit2, Save, X } from "lucide-react"
+import { CheckIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
-import { Form, FormControl, FormField, FormItem } from "@/app/shared/components/ui/form"
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/app/shared/components/ui/form"
 import { Input } from "@/app/shared/components/ui/input"
 import { useUpdateUsername } from "@/app/shared/hooks/users"
 
@@ -49,10 +49,11 @@ export function ChangeUsername({ username }: { username: string }) {
 
 	if (!editing) {
 		return (
-			<div className="flex items-center gap-2">
-				<span className="text-lg font-semibold">{username}</span>
-				<Button size="icon" variant="ghost" onClick={() => setEditing(true)} className="text-muted-foreground h-8 w-8">
-					<Edit2 className="h-4 w-4" />
+			<div className="bg-surface-container flex items-center justify-between gap-3 rounded-[16px] px-4 py-3">
+				<span className="font-display text-on-surface text-sm font-semibold">{username}</span>
+				<Button size="sm" variant="tonal" onClick={() => setEditing(true)} className="h-8 px-3 text-xs">
+					<PencilSimpleIcon className="size-4" />
+					Edit
 				</Button>
 			</div>
 		)
@@ -60,12 +61,12 @@ export function ChangeUsername({ username }: { username: string }) {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="flex items-center gap-2">
+			<form onSubmit={form.handleSubmit(onSubmit)} className="bg-surface-container flex flex-wrap items-center gap-2.5 rounded-[16px] px-4 py-2.5">
 				<FormField
 					control={form.control}
 					name="username"
 					render={({ field }) => (
-						<FormItem className="flex-1">
+						<FormItem className="min-w-0 flex-1">
 							<FormControl>
 								<Input
 									{...field}
@@ -73,20 +74,24 @@ export function ChangeUsername({ username }: { username: string }) {
 									disabled={isPending}
 									maxLength={50}
 									autoFocus
-									className="h-9 max-w-xs"
+									className="h-9 rounded-[12px] text-xs"
 								/>
 							</FormControl>
+							<FormMessage />
 						</FormItem>
 					)}
 				/>
-				<Button size="icon" variant="ghost" type="submit" disabled={isPending}>
-					{isPending ? <Spinner className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-				</Button>
-				<Button size="icon" variant="ghost" type="button" onClick={cancel} disabled={isPending}>
-					<X className="h-4 w-4" />
-				</Button>
+				<div className="flex items-center gap-2">
+					<Button size="sm" type="submit" disabled={isPending} aria-label="Save username" className="h-8 px-3 text-xs">
+						{isPending ? <Spinner size={14} color="currentColor" /> : <CheckIcon weight="bold" className="size-4" />}
+						Save
+					</Button>
+					<Button size="sm" variant="tonal" type="button" onClick={cancel} disabled={isPending} aria-label="Cancel" className="h-8 px-3 text-xs">
+						<XIcon className="size-4" />
+						Cancel
+					</Button>
+				</div>
 			</form>
 		</Form>
 	)
 }
-

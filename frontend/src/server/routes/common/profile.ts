@@ -6,11 +6,37 @@ import { z } from "zod"
 import { DB } from "@/app/shared/types"
 import { passwordSchema, usernameSchema } from "@/app/shared/types/validation/auth"
 import { db, type ExecutableConnection } from "@/server/db"
+import { invalidateUserAuthCache } from "@/server/middleware/jwtPayload"
 import { validateJson } from "@/server/middleware/validator"
+import { invalidateCacheKey } from "@/server/utils/cache"
 import { signAndSetCookie } from "@/server/utils/cookie"
 import { rethrowWithMessage } from "@/server/utils/error"
+import { setUserHideAimeCard } from "@/server/utils/user-options"
 import { getUserGameVersions } from "@/server/utils/versions"
 import type { ResultHeader, Row } from "@/server/db"
+
+const isUniqueViolation = (error: unknown): boolean =>
+	typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505"
+
+const getUserAimeCard = async (
+	conn: ExecutableConnection,
+	userId: number,
+	aimeCardId?: string
+): Promise<DB.AimeCard | undefined> => {
+	if (aimeCardId) {
+		const [cards] = await conn.execute<(DB.AimeCard & Row)[]>(
+			`SELECT * FROM aime_card WHERE access_code = ? AND "user" = ? LIMIT 1`,
+			[aimeCardId, userId]
+		)
+		if (cards[0]) return cards[0]
+	}
+
+	const [fallbackCards] = await conn.execute<(DB.AimeCard & Row)[]>(
+		`SELECT * FROM aime_card WHERE "user" = ? ORDER BY id ASC LIMIT 1`,
+		[userId]
+	)
+	return fallbackCards[0]
+}
 
 const ProfileRoutes = new Hono()
 	.get("/versions", async c => {
@@ -18,10 +44,9 @@ const ProfileRoutes = new Hono()
 			const { userId } = c.payload
 			if (!userId) throw new HTTPException(403)
 
-			// Get all Chunithm profile versions
-			const [chunithmProfiles] = await db.execute<(DB.ChuniProfileData & Row)[]>(
-				`
-					SELECT 
+			const [[chunithmProfiles], [ongekiProfiles], [maimaiProfiles]] = await Promise.all([
+				db.execute<(DB.ChuniProfileData & Row)[]>(
+					`SELECT
 						version,
 						"userName",
 						level,
@@ -31,15 +56,11 @@ const ProfileRoutes = new Hono()
 						"lastPlayDate"
 					FROM chuni_profile_data
 					WHERE "user" = ?
-					ORDER BY version DESC
-				`,
-				[userId]
-			)
-
-			// Get all Ongeki profile versions
-			const [ongekiProfiles] = await db.execute<(DB.OngekiProfileData & Row)[]>(
-				`
-					SELECT 
+					ORDER BY version DESC`,
+					[userId]
+				),
+				db.execute<(DB.OngekiProfileData & Row)[]>(
+					`SELECT
 						version,
 						"userName",
 						level,
@@ -50,15 +71,11 @@ const ProfileRoutes = new Hono()
 						"lastPlayDate"
 					FROM ongeki_profile_data
 					WHERE "user" = ?
-					ORDER BY version DESC
-				`,
-				[userId]
-			)
-
-			// Get all Maimai DX profile versions
-			const [maimaiProfiles] = await db.execute<(DB.Mai2ProfileDetail & Row)[]>(
-				`
-					SELECT 
+					ORDER BY version DESC`,
+					[userId]
+				),
+				db.execute<(DB.Mai2ProfileDetail & Row)[]>(
+					`SELECT
 						version,
 						"userName",
 						"playerRating",
@@ -66,10 +83,10 @@ const ProfileRoutes = new Hono()
 						"lastPlayDate"
 					FROM mai2_profile_detail
 					WHERE "user" = ?
-					ORDER BY version DESC
-				`,
-				[userId]
-			)
+					ORDER BY version DESC`,
+					[userId]
+				)
+			])
 
 			return c.json({
 				chunithm: chunithmProfiles,
@@ -87,20 +104,20 @@ const ProfileRoutes = new Hono()
 			z.object({
 				username: usernameSchema
 			})
-			),
-			async c => {
-				const conn = (await db.getConnection()) as ExecutableConnection
+		),
+		async c => {
+			const conn = (await db.getConnection()) as ExecutableConnection
 			try {
 				await conn.beginTransaction()
 
 				const { userId, aimeCardId } = c.payload
 				const { username } = c.req.valid("json")
 
-				if (!userId || !aimeCardId) throw new HTTPException(403)
+				if (!userId) throw new HTTPException(403)
 
-				// Check if username is already taken by another user
-				const [existingUsers] = await conn.execute<(DB.AimeUser & Row)[]>(
-					"SELECT * FROM aime_user WHERE LOWER(username) = LOWER(?) AND id != ?",
+				// Check if username is already taken by another user (case-insensitive)
+				const [existingUsers] = await conn.execute<({ id: number } & Row)[]>(
+					"SELECT id FROM aime_user WHERE LOWER(username) = LOWER(?) AND id != ? LIMIT 1",
 					[username, userId]
 				)
 
@@ -123,24 +140,22 @@ const ProfileRoutes = new Hono()
 					userId
 				])
 				const user = users[0]
-
-				const [cards] = await conn.execute<(DB.AimeCard & Row)[]>(
-					"SELECT * FROM aime_card WHERE access_code = ?",
-					[aimeCardId]
-				)
-				const card = cards[0]
-
-				if (!user || !card) {
-					throw new HTTPException(404)
+				if (!user) {
+					throw new HTTPException(404, { message: "User not found" })
 				}
 
+				const card = await getUserAimeCard(conn, userId, aimeCardId)
 				const versions = await getUserGameVersions(userId, conn)
 				const cookieResult = await signAndSetCookie(c, user, card, versions)
 
 				await conn.commit()
+				invalidateCacheKey("resp:admin:users")
 				return c.json(cookieResult)
 			} catch (error) {
 				await conn.rollback()
+				if (isUniqueViolation(error)) {
+					throw new HTTPException(409, { message: "Username already exists" })
+				}
 				if (error instanceof HTTPException) throw error
 				throw rethrowWithMessage("Failed to update username", error)
 			} finally {
@@ -155,16 +170,16 @@ const ProfileRoutes = new Hono()
 				currentPassword: z.string().min(1, "Current password is required"),
 				newPassword: passwordSchema
 			})
-			),
-			async c => {
-				const conn = (await db.getConnection()) as ExecutableConnection
+		),
+		async c => {
+			const conn = (await db.getConnection()) as ExecutableConnection
 			try {
 				await conn.beginTransaction()
 
 				const { userId, aimeCardId } = c.payload
 				const { currentPassword, newPassword } = c.req.valid("json")
 
-				if (!userId || !aimeCardId) throw new HTTPException(403)
+				if (!userId) throw new HTTPException(403)
 
 				// Get user and verify current password
 				const [users] = await conn.execute<(DB.AimeUser & Row)[]>("SELECT * FROM aime_user WHERE id = ?", [
@@ -172,7 +187,7 @@ const ProfileRoutes = new Hono()
 				])
 				const user = users[0]
 
-				if (!user) {
+				if (!user || !user.password) {
 					throw new HTTPException(404, { message: "User not found" })
 				}
 
@@ -195,32 +210,67 @@ const ProfileRoutes = new Hono()
 					throw new HTTPException(404, { message: "User not found" })
 				}
 
-				// Get updated user and card
+				// Get updated user and optional card
 				const [updatedUsers] = await conn.execute<(DB.AimeUser & Row)[]>(
 					"SELECT * FROM aime_user WHERE id = ?",
 					[userId]
 				)
 				const updatedUser = updatedUsers[0]
-
-				const [cards] = await conn.execute<(DB.AimeCard & Row)[]>(
-					"SELECT * FROM aime_card WHERE access_code = ?",
-					[aimeCardId]
-				)
-				const card = cards[0]
-
-				if (!updatedUser || !card) {
-					throw new HTTPException(404)
+				if (!updatedUser) {
+					throw new HTTPException(404, { message: "User not found" })
 				}
 
+				const card = await getUserAimeCard(conn, userId, aimeCardId)
 				const versions = await getUserGameVersions(userId, conn)
 				const cookieResult = await signAndSetCookie(c, updatedUser, card, versions)
+
+				await conn.commit()
+				invalidateUserAuthCache(userId)
+				return c.json(cookieResult)
+			} catch (error) {
+				await conn.rollback()
+				if (error instanceof HTTPException) throw error
+				throw rethrowWithMessage("Failed to update password", error)
+			} finally {
+				conn.release()
+			}
+		}
+	)
+	.post(
+		"/aime-card-visibility",
+		validateJson(
+			z.object({
+				hideAimeCard: z.boolean()
+			})
+		),
+		async c => {
+			const conn = (await db.getConnection()) as ExecutableConnection
+			try {
+				await conn.beginTransaction()
+
+				const { userId, aimeCardId } = c.payload
+				const { hideAimeCard } = c.req.valid("json")
+
+				if (!userId) throw new HTTPException(403)
+
+				await setUserHideAimeCard(userId, hideAimeCard, conn)
+
+				const [users] = await conn.execute<(DB.AimeUser & Row)[]>("SELECT * FROM aime_user WHERE id = ?", [userId])
+				const user = users[0]
+				if (!user) {
+					throw new HTTPException(404, { message: "User not found" })
+				}
+
+				const card = await getUserAimeCard(conn, userId, aimeCardId)
+				const versions = await getUserGameVersions(userId, conn)
+				const cookieResult = await signAndSetCookie(c, user, card, versions, hideAimeCard)
 
 				await conn.commit()
 				return c.json(cookieResult)
 			} catch (error) {
 				await conn.rollback()
 				if (error instanceof HTTPException) throw error
-				throw rethrowWithMessage("Failed to update password", error)
+				throw rethrowWithMessage("Failed to update Aime card visibility", error)
 			} finally {
 				conn.release()
 			}

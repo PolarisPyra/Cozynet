@@ -25,6 +25,8 @@ build
 *.sw?
 
 .env
+.env.*
+!.env.example
 
 # Ignore all asset folders
 /public/assets/*

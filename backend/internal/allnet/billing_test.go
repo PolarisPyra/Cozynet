@@ -102,6 +102,63 @@ func TestBillingNoDB(t *testing.T) {
 	}
 }
 
+func TestBillingSecurityBoundsAndKeychip(t *testing.T) {
+	b, _, _ := billingSetup(t, false)
+	// Negative playcnt rejected cleanly with result=5.
+	w := billingPost(b, []byte(billingBody("A69E01A8888", "-5")), "")
+	if w.Code != 200 || !strings.HasPrefix(w.Body.String(), "result=5&") {
+		t.Fatalf("negative playcnt: %d %q", w.Code, w.Body.String())
+	}
+	// Huge playcnt (> uint32) rejected cleanly with result=5.
+	w = billingPost(b, []byte(billingBody("A69E01A8888", "9223372036854775807")), "")
+	if w.Code != 200 || !strings.HasPrefix(w.Body.String(), "result=5&") {
+		t.Fatalf("huge playcnt: %d %q", w.Code, w.Body.String())
+	}
+	// Wildcard/malformed serial rejected before DB lookup when allow_unregistered_serials is false.
+	w = billingPost(b, []byte(billingBody("%%%%%%%%%%%", "10")), "")
+	if w.Code != 200 || w.Body.String() != "result=1&requestno=7&message=Keychip Serial bad\r\n" {
+		t.Fatalf("malformed serial: %d %q", w.Code, w.Body.String())
+	}
+}
+
+func TestDlorderIniPathValidation(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "SDBT-130-app.ini"), []byte("[app]\nver=130\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "secret.txt"), []byte("nope"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.NewCore(config.FromMap("core", map[string]any{
+		"server": map[string]any{"log_dir": dir},
+		"allnet": map[string]any{"allow_online_updates": true, "update_cfg_folder": dir},
+	}))
+	s := New(cfg, dir, store.New(&db.DB{Log: logging.Nop()}, cfg), nil)
+
+	for _, bad := range []string{"../etc/passwd", "..%2Fsecret.ini", "secret.txt", "a/b.ini", ""} {
+		r := httptest.NewRequest("GET", "/dl/ini/x", nil)
+		r.SetPathValue("file", bad)
+		w := httptest.NewRecorder()
+		s.HandleDlorderIni(w, r)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("file %q: got status %d, want 404", bad, w.Code)
+		}
+	}
+
+	// Empty UpdateCfgFolder must return 404 even for valid-looking .ini name.
+	sEmpty := New(config.NewCore(config.FromMap("core", map[string]any{
+		"server": map[string]any{"log_dir": dir},
+		"allnet": map[string]any{"allow_online_updates": true},
+	})), dir, store.New(&db.DB{Log: logging.Nop()}, cfg), nil)
+	r := httptest.NewRequest("GET", "/dl/ini/SDBT-130-app.ini", nil)
+	r.SetPathValue("file", "SDBT-130-app.ini")
+	w := httptest.NewRecorder()
+	sEmpty.HandleDlorderIni(w, r)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("empty folder: got %d, want 404", w.Code)
+	}
+}
+
 func checkSig(t *testing.T, pub *rsa.PublicKey, n uint32, serial, sigHex string) {
 	t.Helper()
 	sig, err := hex.DecodeString(sigHex)

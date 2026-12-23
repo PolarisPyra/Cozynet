@@ -1,195 +1,264 @@
 import { useMemo, useState } from "react"
 
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
+import { TrophyBanner } from "@/app/features/chunithm/components/userbox/trophy-banner"
 import { useUserboxPending } from "@/app/features/chunithm/components/userbox/userbox-pending-context"
-import { useCurrentTrophies, useEquipTrophy, useSearchTrophies, useUnlockTrophy, type TrophyItem } from "@/app/features/chunithm/hooks/userbox/trophy"
-import { Button } from "@/app/shared/components/ui/button"
-
-import { Tabs, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
-import { ItemSelectionDialog } from "@/app/shared/components/userbox/item-selection-dialog"
-import { CDN } from "@/app/shared/utils/constants"
+import {
+	useCurrentTrophies,
+	useSearchTrophies,
+	useUnlockTrophy,
+	type TrophyItem
+} from "@/app/features/chunithm/hooks/userbox/trophy"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import { UserboxCatalog, type UserboxCatalogItem } from "@/app/shared/components/userbox/userbox-catalog"
+import { cn } from "@/app/shared/utils"
+import { TrophyRareType } from "@/app/shared/utils/enums"
 
 type TrophySlot = "main" | "sub1" | "sub2"
 
-const SLOT_MAP: Record<number, TrophySlot> = {
-	1: "main",
-	2: "sub1",
-	3: "sub2"
+interface TrophyCatalogItem extends UserboxCatalogItem {
+	imagePath: string | null
+	trophyRareType: TrophyRareType
 }
 
-const REVERSE_SLOT_MAP: Record<TrophySlot, number> = {
-	"main": 1,
-	"sub1": 2,
-	"sub2": 3
-}
+const TROPHY_SLOTS: Array<{ key: TrophySlot; label: string }> = [
+	{ key: "main", label: "Main Trophy" },
+	{ key: "sub1", label: "Sub Trophy 1" },
+	{ key: "sub2", label: "Sub Trophy 2" }
+]
 
-const SLOT_LABELS: Record<number, string> = {
-	1: "Main Trophy",
-	2: "Sub Trophy 1",
-	3: "Sub Trophy 2"
-}
+const RARITY_OPTIONS: Array<{ value: string; label: string }> = [
+	{ value: "all", label: "All Rarities" },
+	{ value: String(TrophyRareType.Normal), label: "Normal" },
+	{ value: String(TrophyRareType.Bronze), label: "Bronze" },
+	{ value: String(TrophyRareType.Silver), label: "Silver" },
+	{ value: String(TrophyRareType.Gold), label: "Gold" },
+	{ value: String(TrophyRareType.Platinum), label: "Platinum" },
+	{ value: String(TrophyRareType.Rainbow), label: "Rainbow" },
+	{ value: String(TrophyRareType.Ultima), label: "Ultima" },
+	{ value: String(TrophyRareType.Staff), label: "Staff" },
+	{ value: String(TrophyRareType.Ongeki), label: "O.N.G.E.K.I." },
+	{ value: String(TrophyRareType.Maimai), label: "maimai" },
+	{ value: String(TrophyRareType.Pheonix_g), label: "Phoenix Gold" },
+	{ value: String(TrophyRareType.Pheonix_p), label: "Phoenix Platinum" },
+	{ value: String(TrophyRareType.Pheonix_r), label: "Phoenix Rainbow" }
+]
 
 export function Trophy() {
-	const [isDialogOpen, setIsDialogOpen] = useState(false)
-	const [selectedSlotNum, setSelectedSlotNum] = useState<number | null>(null)
+	const [activeSlot, setActiveSlot] = useState<TrophySlot>("main")
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
+	const [rareTypeFilter, setRareTypeFilter] = useState<number | null>(null)
 
 	const { trophy: pendingTrophy, setTrophy } = useUserboxPending()
 	const { data: currentTrophies = [] } = useCurrentTrophies()
-	const { data: searchResults } = useSearchTrophies({ locked: lockedFilter })
+	const { data: searchResults, isLoading } = useSearchTrophies({
+		locked: lockedFilter,
+		rareType: rareTypeFilter
+	})
 	const { data: allItemsData } = useSearchTrophies({ locked: null })
-	const { mutate: equipTrophy } = useEquipTrophy()
-	const { mutate: unlockTrophy } = useUnlockTrophy()
+	const { mutate: unlockTrophy, isPending: isUnlocking } = useUnlockTrophy()
 
 	const items = useMemo(() => searchResults?.items ?? [], [searchResults])
 	const allItems = useMemo(() => allItemsData?.items ?? [], [allItemsData])
-	const hasPendingChanges = Object.keys(pendingTrophy).length > 0
 
-	const displayTrophies = useMemo(() => {
-		const result: Record<string, TrophyItem | undefined> = {
-			trophyId1: currentTrophies.find(t => t.slot === "main"),
-			trophyId2: currentTrophies.find(t => t.slot === "sub1"),
-			trophyId3: currentTrophies.find(t => t.slot === "sub2")
-		}
+	const currentBySlot = useMemo<Record<TrophySlot, TrophyItem | undefined>>(
+		() => ({
+			main: currentTrophies.find(t => t.slot === "main"),
+			sub1: currentTrophies.find(t => t.slot === "sub1"),
+			sub2: currentTrophies.find(t => t.slot === "sub2")
+		}),
+		[currentTrophies]
+	)
 
-		Object.entries(pendingTrophy).forEach(([slot, id]) => {
-			const item = items.find(item => item.trophyId === id) || allItems.find(item => item.trophyId === id)
-			if (item) {
-				result[`trophyId${REVERSE_SLOT_MAP[slot as TrophySlot]}`] = item
+	const displayBySlot = useMemo<Record<TrophySlot, TrophyItem | undefined>>(() => {
+		const resolveSlot = (slot: TrophySlot) => {
+			const pendingId = pendingTrophy[slot]
+			if (pendingId !== undefined) {
+				return allItems.find(i => i.trophyId === pendingId) ?? items.find(i => i.trophyId === pendingId)
 			}
-		})
-		return result
-	}, [currentTrophies, pendingTrophy, items, allItems])
+			return currentBySlot[slot]
+		}
+		return {
+			main: resolveSlot("main"),
+			sub1: resolveSlot("sub1"),
+			sub2: resolveSlot("sub2")
+		}
+	}, [pendingTrophy, allItems, items, currentBySlot])
 
-	const handleOpenDialog = (slotNum: number) => {
-		setSelectedSlotNum(slotNum)
-		setIsDialogOpen(true)
-	}
+	const catalogItems = useMemo<TrophyCatalogItem[]>(
+		() =>
+			items.map(item => ({
+				id: item.trophyId,
+				name: item.label,
+				locked: Boolean(item.locked),
+				imagePath: item.imagePath,
+				trophyRareType: item.trophyRareType
+			})),
+		[items]
+	)
 
 	const handleSelect = (id: number) => {
-		if (selectedSlotNum !== null) {
-			const slotKey = SLOT_MAP[selectedSlotNum]
-			setTrophy(prev => ({
-				...prev,
-				[slotKey]: id
-			}))
-			setIsDialogOpen(false)
-		}
+		const currentlyEquippedId = currentBySlot[activeSlot]?.trophyId
+		setTrophy(prev => {
+			const next = { ...prev }
+			if (currentlyEquippedId === id) {
+				delete next[activeSlot]
+			} else {
+				next[activeSlot] = id
+			}
+			return next
+		})
 	}
 
-	const handleSave = () => {
-		if (!hasPendingChanges) {
-			toast.error("No changes to save")
-			return
-		}
-
-		const savePromises = Object.entries(pendingTrophy).map(([slot, id]) => {
-			return new Promise<void>((resolve, reject) => {
-				equipTrophy(
-					{ trophyId: id as number, slot: slot as TrophySlot },
-					{
-						onSuccess: () => resolve(),
-						onError: () => reject()
-					}
-				)
-			})
+	const handleRevertSlot = (slot: TrophySlot) => {
+		setTrophy(prev => {
+			const next = { ...prev }
+			delete next[slot]
+			return next
 		})
-
-		Promise.all(savePromises)
-			.then(() => {
-				toast.success("Trophies equipped successfully!")
-				setTrophy({})
-			})
-			.catch(() => toast.error("Failed to equip some trophies"))
 	}
 
 	const handleUnlock = (id: number) => {
 		unlockTrophy(id, {
-			onSuccess: () => toast.success("Trophy unlocked successfully!"),
+			onSuccess: () => toast.success("Trophy unlocked"),
 			onError: () => toast.error("Failed to unlock trophy")
 		})
 	}
 
+	const activeSlotLabel = TROPHY_SLOTS.find(s => s.key === activeSlot)?.label ?? "Main Trophy"
+
 	return (
-		<div className="flex flex-col gap-8">
-			<div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-				{[1, 2, 3].map(slotNum => {
-					const trophy = displayTrophies[`trophyId${slotNum}`]
-					const label = SLOT_LABELS[slotNum]
-					const imageUrl = trophy?.imagePath ? `${CDN}/chunithm/honorBackgrounds/${trophy.imagePath}` : null
+		<div className="flex min-h-0 flex-1 flex-col gap-3.5">
+			{/* Interactive 3-Slot Trophy Selector */}
+			<div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-3">
+				{TROPHY_SLOTS.map(({ key, label }) => {
+					const trophy = displayBySlot[key]
+					const isActive = activeSlot === key
+					const isModified = pendingTrophy[key] !== undefined
 
 					return (
 						<div
-							key={slotNum}
-							className="group border-border relative flex cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-xl border p-4 transition-all hover:border-primary/50"
-							onClick={() => handleOpenDialog(slotNum)}
+							key={key}
+							role="button"
+							tabIndex={0}
+							aria-pressed={isActive}
+							onClick={() => setActiveSlot(key)}
+							onKeyDown={e => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault()
+									setActiveSlot(key)
+								}
+							}}
+							className={cn(
+								"m3-spring-fast flex min-w-0 cursor-pointer flex-col gap-2 rounded-[20px] p-3 text-left outline-none",
+								isActive
+									? "bg-secondary-container text-on-secondary-container"
+									: isModified
+										? "bg-surface-container-high text-on-surface"
+										: "bg-surface-container-low hover:bg-surface-container text-on-surface"
+							)}
 						>
-							<div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary opacity-0 transition-opacity group-hover:opacity-100">
-								+
+							<div className="flex h-6 items-center justify-between gap-2">
+								<span
+									className={cn(
+										"text-[11px] font-bold tracking-wider uppercase",
+										isActive
+											? "text-on-secondary-container"
+											: isModified
+												? "text-on-surface"
+												: "text-on-surface-variant"
+									)}
+								>
+									{label}
+								</span>
+
+								<div className="flex items-center gap-1.5">
+									{isModified && (
+										<>
+											<span className="bg-primary text-on-primary rounded-full px-2 py-0.5 text-[10px] font-bold">
+												Edited
+											</span>
+											<button
+												type="button"
+												title={`Revert ${label}`}
+												aria-label={`Revert ${label}`}
+												onClick={e => {
+													e.stopPropagation()
+													handleRevertSlot(key)
+												}}
+												className="bg-surface-container-highest text-on-surface hover:bg-primary hover:text-on-primary flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors"
+											>
+												<ArrowCounterClockwiseIcon className="size-3.5" />
+											</button>
+										</>
+									)}
+								</div>
 							</div>
-							<div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-								{label}
-							</div>
-							<div className="relative aspect-[4/1] w-full overflow-hidden rounded-lg">
-								{imageUrl ? (
-									<img
-										src={imageUrl}
-										alt={label}
-										className="h-full w-full object-contain"
-									/>
-								) : (
-									<div className="flex h-full w-full items-center justify-center border-2 border-dashed border-muted bg-muted/5 opacity-50">
-										<span className="text-xs">Empty</span>
-									</div>
+
+							<div
+								className={cn(
+									"relative flex h-12 w-full shrink-0 items-center justify-center overflow-hidden rounded-[14px] px-2 py-1.5",
+									isActive
+										? "bg-surface-container-lowest dark:bg-surface-container-high"
+										: "bg-surface-container-lowest dark:bg-surface-container-high/75"
 								)}
+							>
+								<TrophyBanner
+									label={trophy?.label}
+									imagePath={trophy?.imagePath}
+									rareType={trophy?.trophyRareType}
+								/>
 							</div>
-							<div className="mt-8 w-full truncate pb-2 text-center text-xs font-semibold">
+
+							<p className="truncate text-xs font-semibold" title={trophy?.label || "None"}>
 								{trophy?.label || "None"}
-							</div>
+							</p>
 						</div>
 					)
 				})}
 			</div>
 
-			<div className="flex justify-end gap-3 border-t pt-6">
-				<Button
-					size="lg"
-					variant="default"
-					onClick={handleSave}
-					disabled={!hasPendingChanges}
-					className="px-8"
-				>
-					Save Trophy Layout
-				</Button>
-			</div>
-
-			<ItemSelectionDialog
-				title={`Select Trophy for Slot ${selectedSlotNum}`}
-				isOpen={isDialogOpen}
-				onClose={() => setIsDialogOpen(false)}
-				items={items.map(item => ({
-					id: item.trophyId,
-					name: item.label,
-					imageUrl: `${CDN}/chunithm/honorBackgrounds/${item.imagePath}`,
-					locked: item.locked
-				}))}
-				currentItemId={selectedSlotNum ? displayTrophies[`trophyId${selectedSlotNum}`]?.trophyId : undefined}
+			{/* Inline Trophy Catalog */}
+			<UserboxCatalog
+				items={catalogItems}
+				equippedId={currentBySlot[activeSlot]?.trophyId ?? null}
+				previewId={pendingTrophy[activeSlot] ?? null}
+				lockedFilter={lockedFilter}
+				onLockedFilterChange={setLockedFilter}
 				onSelect={handleSelect}
 				onUnlock={handleUnlock}
-				imageClassName="w-full h-12 object-contain"
-				headerControls={
-					<Tabs
-						value={lockedFilter === null ? "all" : lockedFilter ? "locked" : "unlocked"}
-						onValueChange={v => setLockedFilter(v === "all" ? null : v === "locked" ? true : false)}
+				isUnlocking={isUnlocking}
+				isLoading={isLoading}
+				mediaVariant="wide"
+				searchPlaceholder={`Search trophies for ${activeSlotLabel}...`}
+				extraControls={
+					<Select
+						value={rareTypeFilter === null ? "all" : String(rareTypeFilter)}
+						onValueChange={value => setRareTypeFilter(value === "all" ? null : Number(value))}
 					>
-						<TabsList>
-							<TabsTrigger value="all">All</TabsTrigger>
-							<TabsTrigger value="unlocked">Unlocked</TabsTrigger>
-							<TabsTrigger value="locked">Locked</TabsTrigger>
-						</TabsList>
-					</Tabs>
+						<SelectTrigger className="bg-surface-container-high h-9 w-[150px] rounded-full border-none px-3.5 text-xs font-semibold">
+							<SelectValue placeholder="All Rarities" />
+						</SelectTrigger>
+						<SelectContent>
+							{RARITY_OPTIONS.map(option => (
+								<SelectItem key={option.value} value={option.value}>
+									{option.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				}
+				renderMedia={(item, { isLocked }) => (
+					<TrophyBanner
+						label={item.name}
+						imagePath={item.imagePath}
+						rareType={item.trophyRareType}
+						dimmed={isLocked}
+					/>
+				)}
+				resetKey={`${activeSlot}-${rareTypeFilter ?? "all"}`}
 			/>
 		</div>
 	)

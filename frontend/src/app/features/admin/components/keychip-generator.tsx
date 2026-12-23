@@ -1,20 +1,14 @@
 import { useState, useTransition } from "react"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, Loader2, Shuffle } from "lucide-react"
+import { ShuffleIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
+import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
-import {
-	Command,
-	CommandEmpty,
-	CommandGroup,
-	CommandInput,
-	CommandItem,
-	CommandList
-} from "@/app/shared/components/ui/command"
 import { Input } from "@/app/shared/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
+import { Label } from "@/app/shared/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { api } from "@/app/shared/utils"
 
 const gameOptions = [
@@ -27,7 +21,6 @@ type GameType = (typeof gameOptions)[number]["value"]
 export const KeychipGenerator = function () {
 	const queryClient = useQueryClient()
 	const [isPending, startTransition] = useTransition()
-	const [openDropdown, setOpenDropdown] = useState(false)
 	const [formData, setFormData] = useState({
 		arcade_nickname: "",
 		name: "",
@@ -68,16 +61,26 @@ export const KeychipGenerator = function () {
 			namcopcbid: "",
 			aimecard: ""
 		}))
-		setOpenDropdown(false)
+	}
+
+	const randomInt = (max: number) => {
+		const limit = Math.floor(0x100000000 / max) * max
+		const buf = new Uint32Array(1)
+		let value: number
+		do {
+			crypto.getRandomValues(buf)
+			value = buf[0]
+		} while (value >= limit)
+		return value % max
 	}
 
 	const generateRandomSerial = function () {
 		const uniqueSet = new Set<string>()
 		while (uniqueSet.size < 4) {
-			uniqueSet.add(Math.floor(Math.random() * 10).toString())
+			uniqueSet.add(randomInt(10).toString())
 		}
 		const uniqueNumbers = Array.from(uniqueSet).join("")
-		const randomNumbers = Math.floor(1000 + Math.random() * 9000)
+		const randomNumbers = 1000 + randomInt(9000)
 		const randomSerial = `A69E-01A${uniqueNumbers}${randomNumbers}`
 
 		setFormData(data => ({
@@ -109,7 +112,7 @@ export const KeychipGenerator = function () {
 					return
 				}
 
-				toast.success("Keychip generated successfully!")
+				toast.success("Keychip generated successfully")
 				queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 				setFormData(data => ({
 					...data,
@@ -124,124 +127,87 @@ export const KeychipGenerator = function () {
 	}
 
 	return (
-		<div className="space-y-4">
-			<form onSubmit={handleSubmit} className="space-y-4">
-				<div>
-					<label htmlFor="arcade_nickname" className="text-primary mb-1 block text-sm font-medium">
-						Arcade Nickname
-					</label>
-					<Input
-						id="arcade_nickname"
-						type="text"
-						name="arcade_nickname"
-						placeholder="Enter arcade nickname"
-						value={formData.arcade_nickname}
-						onChange={updateKeychipForm}
-						className="bg-background text-foreground border-input w-full rounded border p-2"
-						required
-					/>
-				</div>
+		<form onSubmit={handleSubmit} className="space-y-4">
+			<div className="space-y-1.5">
+				<Label htmlFor="arcade_nickname" className="text-on-surface-variant text-xs font-medium">
+					Arcade nickname
+				</Label>
+				<Input
+					id="arcade_nickname"
+					type="text"
+					name="arcade_nickname"
+					placeholder="Enter arcade nickname"
+					value={formData.arcade_nickname}
+					onChange={updateKeychipForm}
+					required
+				/>
+			</div>
 
-				<div>
-					<label htmlFor="name" className="text-primary mb-1 block text-sm font-medium">
-						Arcade Name
-					</label>
-					<Input
-						id="name"
-						type="text"
-						name="name"
-						placeholder="Enter arcade name"
-						value={formData.name}
-						onChange={updateKeychipForm}
-						className="bg-background text-foreground border-input w-full rounded border p-2"
-						required
-					/>
-				</div>
+			<div className="space-y-1.5">
+				<Label htmlFor="name" className="text-on-surface-variant text-xs font-medium">
+					Arcade name
+				</Label>
+				<Input
+					id="name"
+					type="text"
+					name="name"
+					placeholder="Enter arcade name"
+					value={formData.name}
+					onChange={updateKeychipForm}
+					required
+				/>
+			</div>
 
-				<div>
-					<label htmlFor="game-type-trigger" className="text-primary mb-1 block text-sm font-medium">
-						Game Type
-					</label>
-					<Popover open={openDropdown} onOpenChange={setOpenDropdown} modal={true}>
-						<PopoverTrigger asChild>
-							<Button id="game-type-trigger" variant="dropdown" type="button">
-								<span className="text-primary truncate">
-									{gameOptions.find(opt => opt.value === formData.game)?.label || "Select Game Type"}
-								</span>
-								<ChevronDown className="opacity-50" />
-							</Button>
-						</PopoverTrigger>
+			<div className="space-y-1.5">
+				<Label htmlFor="game-type-trigger" className="text-on-surface-variant text-xs font-medium">
+					Game type
+				</Label>
+				<Select value={formData.game} onValueChange={v => handleGameChange(v as GameType)}>
+					<SelectTrigger id="game-type-trigger" className="w-full">
+						<SelectValue placeholder="Select game type" />
+					</SelectTrigger>
+					<SelectContent>
+						{gameOptions.map(option => (
+							<SelectItem key={option.value} value={option.value}>
+								{option.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			</div>
 
-						<PopoverContent align="start" className="w-full p-0">
-							<Command>
-								<CommandInput placeholder="Search game types..." />
-								<CommandList>
-									<CommandEmpty>No game type found.</CommandEmpty>
-									<CommandGroup>
-										{gameOptions.map(option => (
-											<CommandItem
-												key={option.value}
-												value={option.value}
-												className="w-full cursor-pointer justify-between"
-												onSelect={() => handleGameChange(option.value)}
-											>
-												<span className="text-primary">{option.label}</span>
-											</CommandItem>
-										))}
-									</CommandGroup>
-								</CommandList>
-							</Command>
-						</PopoverContent>
-					</Popover>
-				</div>
-
-				<div>
-					<label htmlFor="keychip-id" className="text-primary mb-1 block text-sm font-medium">
-						{showNamcoPcbId ? "Namco PCBID" : "Keychip ID"}
-					</label>
+			<div className="space-y-1.5">
+				<Label htmlFor="keychip-id" className="text-on-surface-variant text-xs font-medium">
+					{showNamcoPcbId ? "Namco PCBID" : "Keychip ID"}
+				</Label>
+				<div className="flex gap-2">
 					<Input
 						id="keychip-id"
 						type="text"
-						placeholder={showNamcoPcbId ? "Enter Namco PCBID" : "Enter keychip ID"}
+						placeholder={showNamcoPcbId ? "Enter Namco PCBID" : "A69E-01A..."}
 						name={showNamcoPcbId ? "namcopcbid" : "aimecard"}
 						value={showNamcoPcbId ? formData.namcopcbid : formData.aimecard}
 						onChange={updateKeychipForm}
-						className="bg-background text-foreground border-input w-full rounded border p-2 font-mono"
+						className="font-mono"
 						required
 					/>
+					<Button
+						variant="tonal"
+						type="button"
+						onClick={generateRandomSerial}
+						disabled={isPending}
+						className="shrink-0"
+					>
+						<ShuffleIcon className="size-4" />
+						Random
+					</Button>
 				</div>
+			</div>
 
-				<Button
-					variant="outline"
-					size="sm"
-					type="button"
-					onClick={generateRandomSerial}
-					disabled={isPending}
-					className="mt-4 w-full"
-					aria-busy={isPending}
-				>
-					<Shuffle className="size-4" />
-					<span>Generate random serial</span>
-				</Button>
-
-				<Button
-					variant="outline"
-					size="sm"
-					type="submit"
-					disabled={isPending || !hasSerialId}
-					className="mt-4 w-full"
-					aria-busy={isPending}
-				>
-					{isPending ? (
-						<>
-							<Loader2 className="size-4 animate-spin" />
-							<span>Generating...</span>
-						</>
-					) : (
-						<span>Add new keychip</span>
-					)}
-				</Button>
-			</form>
-		</div>
+			<Button type="submit" disabled={isPending || !hasSerialId} className="w-full" aria-busy={isPending}>
+				{isPending && <Spinner size={16} />}
+				{isPending ? "Generating..." : "Add Keychip"}
+			</Button>
+		</form>
 	)
 }

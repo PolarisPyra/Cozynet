@@ -1,7 +1,7 @@
 import React, { useEffect } from "react"
 
 // lightweight CSS-based toast animation to avoid framer-motion
-import { CheckCircle, XCircle } from "lucide-react"
+import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react"
 
 interface ToastProps {
 	message: string
@@ -27,16 +27,16 @@ export const Toast = ({ message, type, onClose, duration = 3000 }: ToastProps) =
 	return (
 		<div className="animate-toast-fade fixed right-4 bottom-4 z-50">
 			<div
-				className={`flex items-center space-x-3 rounded-sm p-4 shadow-lg ${
+				className={`flex items-center space-x-3 rounded-[16px] p-4 shadow-lg ${
 					type === "success"
-						? "border border-green-500 bg-green-600/90 backdrop-blur-sm"
-						: "border border-red-500 bg-red-600/90 backdrop-blur-sm"
+						? "bg-green-600/90 backdrop-blur-sm"
+						: "bg-red-600/90 backdrop-blur-sm"
 				}`}
 			>
 				{type === "success" ? (
-					<CheckCircle className="h-6 w-6 text-green-100" />
+					<CheckCircleIcon className="h-6 w-6 text-green-100" />
 				) : (
-					<XCircle className="h-6 w-6 text-red-100" />
+					<XCircleIcon className="h-6 w-6 text-red-100" />
 				)}
 				<span className="text-sm font-medium text-gray-100">{message}</span>
 			</div>

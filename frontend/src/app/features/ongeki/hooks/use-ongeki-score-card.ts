@@ -43,20 +43,15 @@ export function useOngekiScoreCard({ score, ongekiVersion }: UseOngekiScoreCardP
 
 	const topFourEntries = previewLeaderboardData?.leaderboard ?? []
 	const playDateParts = formatOngekiScorePlaylogDate(score.userPlayDate)
+	const playTimestamp = score.userPlayDate ? `${playDateParts.date} · ${playDateParts.time}` : null
 
 	const songVersionLogo = useMemo(() => {
 		return getOngekiLogo.getLogo(score.earliest_version)
 	}, [score.earliest_version])
 
 	const metaBadges = [
-		...(score.userPlayDate
-			? [
-				{ key: "date", label: playDateParts.date },
-				{ key: "time", label: playDateParts.time }
-			]
-			: []),
-		...(score.isTechNewRecord === 1 ? [{ key: "new-score-record", label: "New Score Record" }] : []),
-		...(score.isBattleNewRecord === 1 ? [{ key: "new-battle-record", label: "New Battle Record" }] : [])
+		...(score.isTechNewRecord === 1 ? [{ key: "new-score-record", label: "New Score" }] : []),
+		...(score.isBattleNewRecord === 1 ? [{ key: "new-battle-record", label: "New Battle" }] : [])
 	]
 
 	return {
@@ -70,6 +65,7 @@ export function useOngekiScoreCard({ score, ongekiVersion }: UseOngekiScoreCardP
 		isLoadingPreviewLeaderboard,
 		topFourEntries,
 		songVersionLogo,
+		playTimestamp,
 		metaBadges
 	}
 }

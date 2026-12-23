@@ -46,14 +46,9 @@ export function useChunithmScoreCard({ score }: UseChunithmScoreCardProps) {
 
 	const topFourEntries = previewLeaderboardData?.leaderboard ?? []
 	const playDateParts = formatSqlDateToLocalParts(score.userPlayDate)
+	const playTimestamp = score.userPlayDate ? `${playDateParts.date} · ${playDateParts.time}` : null
 
 	const metaBadges = [
-		...(score.userPlayDate
-			? [
-				{ key: "date", label: playDateParts.date },
-				{ key: "time", label: playDateParts.time }
-			]
-			: []),
 		...(score.isNewRecord === 1 ? [{ key: "new-record", label: "New Record" }] : []),
 		...(score.skillName ? [{ key: "skill", label: score.skillName }] : [])
 	]
@@ -71,6 +66,7 @@ export function useChunithmScoreCard({ score }: UseChunithmScoreCardProps) {
 		isLoadingLeaderboard,
 		isLoadingPreviewLeaderboard,
 		topFourEntries,
+		playTimestamp,
 		metaBadges
 	}
 }

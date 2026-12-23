@@ -1,4 +1,4 @@
-import { Star } from "lucide-react"
+import { CheckIcon, StarIcon, XIcon } from "@phosphor-icons/react"
 
 import { Button } from "@/app/shared/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
@@ -31,7 +31,7 @@ export function InlineFilters({
 	}, 0)
 
 	return (
-		<div className={cn("flex flex-wrap items-center gap-3 sm:gap-4", isVertical && "flex-col items-stretch")}>
+		<div className={cn("flex flex-wrap items-center gap-2", isVertical && "flex-col items-stretch")}>
 			{filters.map(filter => {
 				const selectedValue = filterValues[filter.identifier] || "all"
 				const selectedOption = filter.options.find(option => option.value === selectedValue)
@@ -40,14 +40,19 @@ export function InlineFilters({
 				const isDefaultSelection = selectedValue === defaultValue
 
 				return (
-					<div key={filter.identifier} className={cn("flex items-center gap-2.5", isVertical && "flex-col items-start")}>
-						{isVertical && <span className="text-muted-foreground text-[10px] font-medium uppercase tracking-wider">{filter.label}</span>}
+					<div key={filter.identifier} className={cn("flex items-center gap-1.5", isVertical && "flex-col items-start")}>
+						{isVertical && (
+							<span className="text-on-surface-variant text-xs font-semibold">{filter.label}</span>
+						)}
 						<Select value={selectedValue} onValueChange={value => onFilterChange(filter.identifier, value)}>
 							<SelectTrigger
+								size="sm"
 								className={cn(
-									"h-9 w-auto min-w-[110px] rounded-xl border border-border/50 bg-muted/20 px-4 text-xs font-bold transition-all hover:bg-muted/40 hover:border-border focus:ring-2 focus:ring-primary/10",
-									isVertical && "w-full rounded-lg",
-									!isDefaultSelection && "bg-accent text-accent-foreground border-accent shadow-md scale-[1.02]"
+									"m3-spring-fast h-9 w-auto min-w-[108px] px-3.5 text-xs font-semibold",
+									isVertical && "w-full",
+									!isDefaultSelection
+										? "bg-secondary-container text-on-secondary-container hover:bg-secondary-container/85 rounded-full"
+										: "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-full"
 								)}
 							>
 								<SelectValue placeholder={displayLabel}>
@@ -55,30 +60,39 @@ export function InlineFilters({
 										displayLabel
 									) : selectedOption?.value.startsWith("star") ? (
 										<div className="flex items-center gap-1">
-											{Array.from({ length: parseInt(selectedOption.value.replace("star", ""), 10) }, (_, i) => (
-												<Star key={i} className="size-3.5 fill-current" />
-											))}
+											<CheckIcon weight="bold" className="size-3.5 shrink-0" />
+											<div className="flex items-center gap-0.5">
+												{Array.from({ length: parseInt(selectedOption.value.replace("star", ""), 10) }, (_, i) => (
+													<StarIcon weight="fill" key={i} className="size-3.5" />
+												))}
+											</div>
 										</div>
 									) : (
-										selectedOption?.label || displayLabel
+										<span className="inline-flex items-center gap-1.5">
+											<CheckIcon weight="bold" className="size-3.5 shrink-0" />
+											<span>
+												<span className="mr-1 font-normal opacity-75">{displayLabel}:</span>
+												{selectedOption?.label || displayLabel}
+											</span>
+										</span>
 									)}
 								</SelectValue>
 							</SelectTrigger>
-							<SelectContent className="rounded-xl border-border/50 shadow-xl">
+							<SelectContent>
 								{filter.options.map(option => {
 									if (option.value.startsWith("star")) {
 										return (
-											<SelectItem key={option.value} value={option.value} className="rounded-lg focus:bg-muted">
-												<div className="flex items-center gap-1.5">
+											<SelectItem key={option.value} value={option.value}>
+												<div className="flex items-center gap-1">
 													{Array.from({ length: parseInt(option.value.replace("star", ""), 10) }, (_, i) => (
-														<Star key={i} className="size-3.5 fill-current" />
+														<StarIcon weight="fill" key={i} className="size-4" />
 													))}
 												</div>
 											</SelectItem>
 										)
 									}
 									return (
-										<SelectItem key={option.value} value={option.value} className="rounded-lg focus:bg-muted">
+										<SelectItem key={option.value} value={option.value}>
 											{option.label}
 										</SelectItem>
 									)
@@ -89,16 +103,17 @@ export function InlineFilters({
 				)
 			})}
 			{onClearAll && activeFilterCount > 0 && (
-				<Button 
-					variant="ghost" 
-					size="sm" 
-					onClick={onClearAll} 
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={onClearAll}
 					className={cn(
-						"h-9 px-4 text-[10px] font-black uppercase tracking-widest text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition-colors", 
-						isVertical && "w-full mt-2"
+						"text-primary hover:bg-primary/10 h-9 gap-1.5 px-3 text-xs font-semibold",
+						isVertical && "mt-1 w-full"
 					)}
 				>
-					Clear all
+					<XIcon weight="bold" className="size-3.5" />
+					Reset ({activeFilterCount})
 				</Button>
 			)}
 		</div>

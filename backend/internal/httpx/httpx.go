@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/PolarisPyra/diana/backend/internal/jsonx"
 )
@@ -66,18 +67,38 @@ func Body(r *http.Request) ([]byte, error) {
 	return b, nil
 }
 
-// ClientIP is Utils.get_ip_addr: the first X-Forwarded-For entry, else the
-// peer address.
+var trustProxy atomic.Bool
+
+// SetTrustProxy controls whether ClientIP honors X-Forwarded-For headers from
+// loopback or private reverse-proxy peers (server.is_using_proxy).
+func SetTrustProxy(v bool) { trustProxy.Store(v) }
+
+func isTrustedProxyPeer(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
+}
+
+// ClientIP returns the verified client IP address. X-Forwarded-For is only
+// honored when proxy trust is enabled and the direct peer is loopback or
+// private, taking the rightmost valid IP added by the proxy.
 func ClientIP(r *http.Request) string {
-	ip := r.Header.Get("X-Forwarded-For")
-	if ip == "" {
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			host = r.RemoteAddr
-		}
-		ip = host
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
 	}
-	return strings.Split(ip, ", ")[0]
+	if trustProxy.Load() && isTrustedProxyPeer(host) {
+		vals := r.Header.Values("X-Forwarded-For")
+		for vi := len(vals) - 1; vi >= 0; vi-- {
+			parts := strings.Split(vals[vi], ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				cand := strings.TrimSpace(parts[i])
+				if net.ParseIP(cand) != nil {
+					return cand
+				}
+			}
+		}
+	}
+	return host
 }
 
 // PathInt returns an int path parameter (router converts {x:int}).

@@ -26,6 +26,7 @@ import (
 	"github.com/PolarisPyra/diana/backend/internal/store"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 // Header sizes and command codes.
@@ -230,6 +231,7 @@ type handlerEntry struct {
 const (
 	DefaultIdleTimeout  = 10 * time.Minute
 	DefaultWriteTimeout = 30 * time.Second
+	DefaultMaxConns     = 256
 )
 
 // Server is AimedbServlette.
@@ -246,6 +248,8 @@ type Server struct {
 	// WriteTimeout bounds sending one response. Zero disables either.
 	IdleTimeout  time.Duration
 	WriteTimeout time.Duration
+	// MaxConns caps concurrent TCP connections; zero uses DefaultMaxConns.
+	MaxConns int
 
 	mu    sync.Mutex
 	ln    net.Listener
@@ -257,7 +261,7 @@ type Server struct {
 // logged "!!!KEY NOT SET!!!" and exited).
 func New(cfg *config.Core, data *store.Data) (*Server, error) {
 	s := &Server{Cfg: cfg, Data: data, now: time.Now, conns: map[net.Conn]struct{}{},
-		IdleTimeout: DefaultIdleTimeout, WriteTimeout: DefaultWriteTimeout,
+		IdleTimeout: DefaultIdleTimeout, WriteTimeout: DefaultWriteTimeout, MaxConns: DefaultMaxConns,
 		Log: logging.New(cfg.Server.LogDir(), "aimedb", "Aimedb", cfg.Aimedb.Loglevel())}
 	if cfg.Aimedb.Key() == "" {
 		s.Log.Errorf("!!!KEY NOT SET!!!")
@@ -309,21 +313,36 @@ func (s *Server) Serve(ln net.Listener) error {
 	s.mu.Lock()
 	s.ln = ln
 	s.mu.Unlock()
+	maxConns := s.MaxConns
+	if maxConns <= 0 {
+		maxConns = DefaultMaxConns
+	}
+	sem := make(chan struct{}, maxConns)
 	for {
 		c, err := ln.Accept()
 		if err != nil {
 			return err
+		}
+		select {
+		case sem <- struct{}{}:
+		default:
+			s.Log.Warnf("Connection limit (%d) reached, rejecting %s", maxConns, peerIP(c))
+			c.Close()
+			continue
 		}
 		s.mu.Lock()
 		s.conns[c] = struct{}{}
 		s.mu.Unlock()
 		s.wg.Add(1)
 		go func() {
-			defer s.wg.Done()
+			defer func() {
+				<-sem
+				s.mu.Lock()
+				delete(s.conns, c)
+				s.mu.Unlock()
+				s.wg.Done()
+			}()
 			s.serveConn(c)
-			s.mu.Lock()
-			delete(s.conns, c)
-			s.mu.Unlock()
 		}()
 	}
 }
@@ -453,6 +472,12 @@ func (s *Server) processData(ctx context.Context, data []byte, addr string, w ne
 		// handle_default with resp_code None: building the response raised.
 		s.Log.Warnf("No handler for cmd 0x%x", head.Cmd)
 		return false, errors.New("ADBHeader.make: response_code is None")
+	}
+	if head.Cmd != 0x64 && !s.Cfg.Server.AllowUnregisteredSerials() {
+		if s.Data.Arcade.GetMachine(ctx, head.KeychipID, 0) == nil {
+			s.Log.Warnf("Rejected %s from unregistered keychip %s (%s) @ %s", entry.name, head.KeychipID, head.GameID, addr)
+			return false, nil
+		}
 	}
 	if entry.resp > 0 {
 		s.Log.Infof("%s from %s (%s) @ %s", entry.name, head.KeychipID, head.GameID, addr)
@@ -668,8 +693,10 @@ func (s *Server) handleLookup(ctx context.Context, data []byte, h *Header, respC
 	if found && userID > 0 {
 		s.Data.Card.UpdateCardLastLogin(ctx, req.accessCode)
 		if (strings.HasPrefix(req.accessCode, "010") || strings.HasPrefix(req.accessCode, "3")) && req.serialNumber != defaultSegaSN {
-			s.Data.Card.SetChipIdByAccessCode(ctx, req.accessCode, int64(req.serialNumber))
-			s.Log.Infof("Attempt to set chip id to %08X for access code %s", req.serialNumber, req.accessCode)
+			if card := s.Data.Card.GetCardByAccessCode(ctx, req.accessCode); card != nil && card.IsNil("chip_id") {
+				s.Data.Card.SetChipIdByAccessCode(ctx, req.accessCode, int64(req.serialNumber))
+				s.Log.Infof("Attempt to set chip id to %08X for access code %s", req.serialNumber, req.accessCode)
+			}
 		}
 	}
 	return lookupResponse(h, retID, cardStatus(banned, locked))
@@ -683,7 +710,7 @@ func (s *Server) authKey(userID int64, h *Header) []byte {
 	if !ok {
 		return key
 	}
-	s.Log.Debugf("Generated auth token %s", tok)
+	s.Log.Debugf("Generated auth token for user %d", userID)
 	if len(tok) > 256 {
 		return []byte(tok)
 	}
@@ -801,7 +828,7 @@ func (s *Server) handleFelicaLookup(ctx context.Context, data []byte, h *Header,
 		if err != nil {
 			return nil, closeErr("%v", err)
 		}
-		if test := s.Data.Card.GetCardByAccessCode(ctx, ac); test != nil && test.Len() > 0 {
+		if test := s.Data.Card.GetCardByAccessCode(ctx, ac); test != nil && test.Len() > 0 && (test.IsNil("idm") || test.Str("idm") == "") {
 			s.Data.Card.SetIdmByAccessCode(ctx, ac, idm)
 		}
 	} else {
@@ -811,16 +838,23 @@ func (s *Server) handleFelicaLookup(ctx context.Context, data []byte, h *Header,
 	return felicaLookupResponse(h, ac, StatusGood)
 }
 
-// register creates a user and card like the registration branches:
-// the user id, or -1 when either insert failed.
+// register creates a user and card atomically inside a transaction so a
+// failed card insert does not leave an orphaned aime_user row.
 func (s *Server) register(ctx context.Context, ac string) int64 {
-	userID, ok := s.Data.User.CreateUser(ctx, nil, nil, nil, nil, 1)
-	if !ok {
-		s.Log.Errorf("Failed to register user!")
-		return -1
-	}
-	if _, ok := s.Data.Card.CreateCard(ctx, userID, ac); !ok {
-		s.Log.Errorf("Failed to register card!")
+	var userID int64 = -1
+	err := s.Data.DB.Tx(ctx, func(tx pgx.Tx) error {
+		var uid int64
+		if err := tx.QueryRow(ctx, `INSERT INTO aime_user (username, email, password, permissions) VALUES (NULL, NULL, NULL, 1) RETURNING id`).Scan(&uid); err != nil {
+			return fmt.Errorf("create user: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO aime_card ("user", access_code) VALUES ($1, $2)`, uid, ac); err != nil {
+			return fmt.Errorf("create card: %w", err)
+		}
+		userID = uid
+		return nil
+	})
+	if err != nil {
+		s.Log.Errorf("Failed to register card %s: %v", ac, err)
 		return -1
 	}
 	return userID
@@ -880,7 +914,9 @@ func (s *Server) handleFelicaLookupEx(ctx context.Context, data []byte, h *Heade
 		card = s.Data.Card.GetCardByAccessCode(ctx, accessCode)
 		if card != nil && card.Len() > 0 {
 			userID = card.Int("user")
-			s.Data.Card.SetIdmByAccessCode(ctx, accessCode, idm)
+			if card.IsNil("idm") || card.Str("idm") == "" {
+				s.Data.Card.SetIdmByAccessCode(ctx, accessCode, idm)
+			}
 		}
 	} else {
 		userID = card.Int("user")

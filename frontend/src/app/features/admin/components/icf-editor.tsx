@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
-import { Download, FileUp, RefreshCw, ShieldAlert } from "lucide-react"
+import { ArrowsClockwiseIcon, DownloadSimpleIcon, FileArrowUpIcon, ShieldWarningIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import {
@@ -15,8 +15,9 @@ import {
 	xxdDecode,
 	xxdEncode
 } from "@/app/features/admin/utils/icf"
+import { Alert, AlertDescription } from "@/app/shared/components/ui/alert"
 import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
+import { Label } from "@/app/shared/components/ui/label"
 import { Switch } from "@/app/shared/components/ui/switch"
 import { Textarea } from "@/app/shared/components/ui/textarea"
 
@@ -56,6 +57,7 @@ function getInitialState(): EditorState {
 }
 
 export const IcfEditor = function () {
+	const fileInputRef = useRef<HTMLInputElement>(null)
 	const [state, setState] = useState<EditorState>(() => getInitialState())
 	const [dumpValue, setDumpValue] = useState("")
 	const [isBusy, setIsBusy] = useState(false)
@@ -241,74 +243,75 @@ export const IcfEditor = function () {
 	}, [])
 
 	return (
-		<div className="space-y-6">
-			<div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-				<div>
-					<h2 className="text-primary text-xl font-semibold">ICF Editor</h2>
-					<p className="text-muted-foreground text-sm">
-						Load ICF, edit entry names, inspect dump, export encrypted output.
-					</p>
-				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					<label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
-						<FileUp className="h-4 w-4" />
-						<span>Load ICF</span>
-						<Input
-							type="file"
-							accept="*/*"
-							className="hidden"
-							onChange={event => {
-								const file = event.target.files?.[0]
-								if (file) {
-									void handleFile(file)
-								}
-								event.target.value = ""
-							}}
-						/>
-					</label>
-					<Button variant="outline" onClick={() => void handleSave()} disabled={Boolean(state.error) || isBusy}>
-						<Download className="h-4 w-4" />
-						Save ICF
-					</Button>
-					<Button variant="outline" onClick={handleReset} disabled={isBusy}>
-						<RefreshCw className="h-4 w-4" />
-						Clear
-					</Button>
-				</div>
-			</div>
+		<div className="flex min-h-0 flex-1 flex-col gap-4">
+			<input
+				ref={fileInputRef}
+				type="file"
+				accept="*/*"
+				className="hidden"
+				onChange={event => {
+					const file = event.target.files?.[0]
+					if (file) {
+						void handleFile(file)
+					}
+					event.target.value = ""
+				}}
+			/>
 
-			<div className="flex items-center gap-3">
-				<Switch checked={showDecryptedDump} onCheckedChange={setShowDecryptedDump} />
-				<div>
-					<p className="text-sm font-medium">Show decrypted dump</p>
-					<p className="text-muted-foreground text-xs">Turn off when editing encrypted xxd directly.</p>
+			<div className="bg-surface-container flex shrink-0 flex-col gap-3 rounded-[20px] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+				<div className="flex items-center gap-3">
+					<Switch id="icf-decrypted-dump" checked={showDecryptedDump} onCheckedChange={setShowDecryptedDump} />
+					<Label htmlFor="icf-decrypted-dump" className="text-on-surface text-sm font-medium">
+						Show decrypted dump
+					</Label>
+				</div>
+
+				<div className="flex flex-wrap items-center gap-2">
+					<Button variant="tonal" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isBusy}>
+						<FileArrowUpIcon className="size-4" />
+						Load ICF
+					</Button>
+					<Button size="sm" onClick={() => void handleSave()} disabled={Boolean(state.error) || isBusy}>
+						<DownloadSimpleIcon className="size-4" />
+						Export ICF
+					</Button>
+					<Button variant="ghost" size="sm" onClick={handleReset} disabled={isBusy}>
+						<ArrowsClockwiseIcon className="size-4" />
+						Reset
+					</Button>
 				</div>
 			</div>
 
 			{state.error ? (
-				<div className="border-destructive/40 bg-destructive/10 text-destructive flex items-center gap-2 rounded-sm border px-3 py-2 text-sm">
-					<ShieldAlert className="h-4 w-4" />
-					<span>{state.error}</span>
-				</div>
+				<Alert variant="destructive" className="shrink-0">
+					<ShieldWarningIcon className="size-[18px]" />
+					<AlertDescription>{state.error}</AlertDescription>
+				</Alert>
 			) : null}
 
-			<div className="grid gap-6 xl:grid-cols-2">
-				<div className="space-y-2">
-					<p className="text-sm font-medium">Entries</p>
+			<div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-2">
+				<div className="flex min-h-0 flex-col gap-2">
+					<Label htmlFor="icf-entries" className="text-on-surface-variant shrink-0 text-xs font-semibold">
+						Entries
+					</Label>
 					<Textarea
+						id="icf-entries"
 						value={state.entries.join("\n")}
 						onChange={event => handleEntriesChange(event.target.value)}
-						className="min-h-[32rem] font-mono text-xs"
+						className="min-h-48 flex-1 resize-none rounded-[20px] p-4 font-mono text-xs leading-relaxed"
 						spellCheck={false}
 					/>
 				</div>
-				<div className="space-y-2">
-					<p className="text-sm font-medium">Hex Dump</p>
+				<div className="flex min-h-0 flex-col gap-2">
+					<Label htmlFor="icf-dump" className="text-on-surface-variant shrink-0 text-xs font-semibold">
+						Hex Dump
+					</Label>
 					<Textarea
+						id="icf-dump"
 						value={dumpValue}
 						onChange={event => void handleDumpChange(event.target.value)}
 						onBlur={handleDumpBlur}
-						className="min-h-[32rem] font-mono text-xs"
+						className="min-h-48 flex-1 resize-none rounded-[20px] p-4 font-mono text-xs leading-relaxed"
 						spellCheck={false}
 					/>
 				</div>

@@ -1,4 +1,4 @@
-import { DateTime } from "luxon"
+import { type DateParts, formatJstToLocalParts } from "./datetime"
 
 /**
  * DOMAIN TYPES & CONSTANTS
@@ -74,11 +74,11 @@ const DIFFICULTY_NAMES = {
 } as const
 
 const DIFFICULTY_BADGE_COLORS = {
-	[OngekiDifficulty.Basic]: "border-green-600 text-primary",
-	[OngekiDifficulty.Advanced]: "border-orange-500 text-primary",
-	[OngekiDifficulty.Expert]: "border-red-600 text-primary",
-	[OngekiDifficulty.Master]: "border-purple-600 text-primary",
-	[OngekiDifficulty.Lunatic]: "border-black border-t-pink-500 border-r-pink-700 border-b-pink-500 border-l-pink-700"
+	[OngekiDifficulty.Basic]: "bg-emerald-500/16 text-emerald-700 dark:bg-emerald-400/18 dark:text-emerald-300",
+	[OngekiDifficulty.Advanced]: "bg-amber-500/16 text-amber-700 dark:bg-amber-400/18 dark:text-amber-300",
+	[OngekiDifficulty.Expert]: "bg-rose-500/16 text-rose-700 dark:bg-rose-400/18 dark:text-rose-300",
+	[OngekiDifficulty.Master]: "bg-violet-500/16 text-violet-700 dark:bg-violet-400/18 dark:text-violet-300",
+	[OngekiDifficulty.Lunatic]: "bg-pink-500/18 text-pink-700 dark:bg-pink-400/20 dark:text-pink-300"
 } as const
 
 const DIFFICULTY_TEXT_COLORS = {
@@ -113,7 +113,7 @@ export const getDifficultyFromOngekiChart = (chartId: number): string => {
 }
 
 export const ongekiBadgeColors = (chartId?: number): string => {
-	return DIFFICULTY_BADGE_COLORS[chartId as OngekiDifficulty] ?? "border-gray-700 text-primary"
+	return DIFFICULTY_BADGE_COLORS[chartId as OngekiDifficulty] ?? "bg-surface-container-high text-on-surface-variant"
 }
 
 export const ongekiTextColors = (chartId?: number): string => {
@@ -243,56 +243,21 @@ const calculateClearBadgeBonus = (score: number, allBreake: boolean, fullCombo: 
  * Pure functions for temporal transformations
  */
 
-interface DateParts {
-	date: string
-	time: string
-}
-
-const DEFAULT_DATE_PARTS: DateParts = { date: "—", time: "—" }
-
 /**
  * Converts Ongeki profile datetime string (SQL format) to local time and returns
  * formatted date and time parts.
  * Used for: firstPlayDate, lastPlayDate from profile data
  */
-export const formatOngekiProfileDate = (sqlDate: string | null | undefined): DateParts => {
-	if (!sqlDate) return DEFAULT_DATE_PARTS
-
-	try {
-		const dt = DateTime.fromSQL(sqlDate, { zone: "Asia/Tokyo" }).toLocal()
-
-		if (!dt.isValid) return DEFAULT_DATE_PARTS
-
-		return {
-			date: dt.toFormat("MM/dd/yyyy"),
-			time: dt.toFormat("h:mm a")
-		}
-	} catch {
-		return DEFAULT_DATE_PARTS
-	}
-}
+export const formatOngekiProfileDate = (sqlDate: string | null | undefined): DateParts =>
+	formatJstToLocalParts(sqlDate)
 
 /**
  * Converts Ongeki score/playlog datetime string (ISO format) to local time and returns
  * formatted date and time parts.
  * Used for: userPlayDate from score playlog data
  */
-export const formatOngekiScorePlaylogDate = (isoDate: string | null | undefined): DateParts => {
-	if (!isoDate) return DEFAULT_DATE_PARTS
-
-	try {
-		const dt = DateTime.fromISO(isoDate.replace("Z", ""), { zone: "Asia/Tokyo" }).toLocal()
-
-		if (!dt.isValid) return DEFAULT_DATE_PARTS
-
-		return {
-			date: dt.toFormat("MM/dd/yyyy"),
-			time: dt.toFormat("h:mm a")
-		}
-	} catch {
-		return DEFAULT_DATE_PARTS
-	}
-}
+export const formatOngekiScorePlaylogDate = (isoDate: string | null | undefined): DateParts =>
+	formatJstToLocalParts(isoDate)
 
 /**
  * CHART LEVEL FORMATTING

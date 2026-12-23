@@ -1,14 +1,30 @@
 import { useState } from "react"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, LoaderCircle, Trash2 } from "lucide-react"
+import { CreditCardIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
+import { Pagination } from "@/app/shared/components/common/pagination"
+import Spinner from "@/app/shared/components/common/spinner"
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle
+} from "@/app/shared/components/ui/alert-dialog"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/shared/components/ui/card"
 import { Input } from "@/app/shared/components/ui/input"
-import { api } from "@/app/shared/utils"
+import { Label } from "@/app/shared/components/ui/label"
+import { usePagination } from "@/app/shared/hooks/use-pagination"
+import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
+import { EmptyState } from "@/app/shared/pages/layout/layout"
+import { api, cn } from "@/app/shared/utils"
 
 type UserCard = {
 	id: number
@@ -29,7 +45,9 @@ const getErrorMessage = async (response: Response, fallback: string) => {
 
 export function CardManagement() {
 	const [eamuseAccessCode, setEamuseAccessCode] = useState("")
+	const [cardToRemove, setCardToRemove] = useState<UserCard | null>(null)
 	const queryClient = useQueryClient()
+
 	const cardsQuery = useQuery({
 		queryKey: ["users", "cards"],
 		queryFn: async () => {
@@ -62,6 +80,7 @@ export function CardManagement() {
 			if (!response.ok) throw new Error(await getErrorMessage(response, "Failed to remove card"))
 		},
 		onSuccess: async () => {
+			setCardToRemove(null)
 			await queryClient.invalidateQueries({ queryKey: ["users", "cards"] })
 			toast.success("Card removed from your account")
 		},
@@ -72,108 +91,158 @@ export function CardManagement() {
 	const displayCards = cards.filter(card => card.card_type === "eamuse")
 	const canSubmit = /^E004[0-9A-Fa-f]{12}$/.test(eamuseAccessCode.trim()) && !bindMutation.isPending
 
-	const addCardSection = (
-		<div className="space-y-4">
-			<div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-				<form
-					className="space-y-3"
-					onSubmit={event => {
-						event.preventDefault()
-						if (canSubmit) bindMutation.mutate(eamuseAccessCode.trim())
-					}}
-				>
-					<label htmlFor="account-eamuse-code" className="text-sm font-medium">
-						e-amusement Code (E004)
-					</label>
-					<Input
-						id="account-eamuse-code"
-						value={eamuseAccessCode}
-						onChange={event => setEamuseAccessCode(event.target.value.toUpperCase())}
-						placeholder="E004..."
-						maxLength={16}
-						className="w-full font-mono"
-					/>
-					<Button type="submit" className="w-full" disabled={!canSubmit} aria-label="Add card">
-						{bindMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-						Add Card
-					</Button>
-				</form>
-				<div className="text-muted-foreground space-y-2 text-sm lg:pt-7">
-					<p className="text-foreground font-medium">Before you add a card</p>
-					<ul className="list-disc space-y-1 pl-5">
-						<li>Add the card here before using it to create a new game account.</li>
-						<li>A card already bound to another account cannot be claimed.</li>
-						<li>Additional cards are kept on the account for later use.</li>
-						<li>Removing a card does not delete your game profiles or scores.</li>
-					</ul>
-				</div>
-			</div>
-		</div>
-	)
+	const { containerRef, pageSize, gridStyle } = useViewportGrid({
+		minWidth: 280,
+		minHeight: 112,
+		gap: 12,
+		minCols: 1,
+		maxCols: 2,
+		minRows: 2,
+		maxRows: 6,
+		fallback: 6
+	})
+
+	const { page, setPage, totalPages, paged } = usePagination(displayCards, pageSize)
 
 	return (
-		<div className="space-y-4">
-			<Card className="gap-0 rounded-md py-0 shadow-none">
-				<CardHeader className="border-border flex items-center gap-2 border-b px-4 py-3 sm:px-6">
-					<div>
-						<CardTitle className="text-lg">e-amusement Card Management</CardTitle>
-						<p className="text-muted-foreground mt-1 text-sm">Manage the e-amusement cards bound to your account.</p>
-					</div>
-				</CardHeader>
-				<CardContent className="space-y-2 p-4 sm:p-6">
-					<div className="space-y-3">
-						{cardsQuery.isLoading ? (
-							<div className="text-muted-foreground flex items-center gap-2 py-6 text-sm">
-								<LoaderCircle className="h-4 w-4 animate-spin" /> Loading cards...
-							</div>
-						) : cards.length === 0 ? (
-							<p className="text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm">
-								No e-amusement cards bound yet.
-							</p>
-						) : (
-							<div className="grid gap-3 lg:grid-cols-2">
-								{displayCards.map(card => {
-									const blocked = card.is_locked || card.is_banned
-									return (
-										<div key={`${card.card_type}-${card.id}`} className="bg-muted/30 overflow-hidden rounded-md border">
-											<div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-												<span className="text-sm font-semibold">
-													{card.is_primary ? "Primary e-amusement Card" : "e-amusement Card"}
-												</span>
-												<Badge variant={blocked ? "destructive" : "secondary"} className="rounded-sm text-xs">
-													{card.is_banned ? "Banned" : card.is_locked ? "Locked" : "eAMUSEMENT"}
-												</Badge>
-											</div>
-											<div className="divide-y text-sm">
-												<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-3 px-4 py-3">
-													<span className="text-muted-foreground font-medium">e-amusement Code</span>
-													<code className="truncate text-right text-xs sm:text-sm">
-														{formatCardNumber(card.access_code)}
-													</code>
+		<>
+			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(21rem,23vw,28rem)]">
+				<Card className="flex min-h-0 flex-col rounded-[28px]">
+					<CardHeader className="shrink-0">
+						<CardTitle>e-amusement Cards</CardTitle>
+					</CardHeader>
+					<CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+						<div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
+							{cardsQuery.isLoading ? (
+								<div className="text-on-surface-variant flex flex-1 items-center justify-center gap-3 py-6 text-sm">
+									<Spinner size={20} />
+									<span>Loading cards...</span>
+								</div>
+							) : displayCards.length === 0 ? (
+								<EmptyState
+									icon={<CreditCardIcon className="h-5 w-5" />}
+									title="No e-amusement cards bound"
+									description="Add an E004 access code on the right before using it to create a game profile."
+									className="bg-surface-container flex-1 py-10"
+								/>
+							) : (
+								<div
+									style={gridStyle}
+									className={cn("grid min-h-0 flex-1 gap-3", !gridStyle && "sm:grid-cols-2")}
+								>
+									{paged.map(card => {
+										const blocked = card.is_locked || card.is_banned
+										return (
+											<div
+												key={`${card.card_type}-${card.id}`}
+												className="bg-surface-container flex h-full min-h-0 flex-col justify-between gap-3 rounded-[22px] p-4"
+											>
+												<div className="flex items-center justify-between gap-2">
+													<span className="font-display text-on-surface text-sm font-bold">
+														{card.is_primary ? "Primary Pass" : "e-amusement Pass"}
+													</span>
+													<Badge variant={blocked ? "destructive" : "tertiary"}>
+														{card.is_banned ? "Banned" : card.is_locked ? "Locked" : "Active"}
+													</Badge>
+												</div>
+												<div className="flex items-center justify-between gap-3">
+													<div className="min-w-0">
+														<p className="text-on-surface-variant text-[11px] font-semibold">Access Code</p>
+														<code className="text-on-surface font-mono text-xs tracking-wider">
+															{formatCardNumber(card.access_code)}
+														</code>
+													</div>
+													<Button
+														variant="tonal"
+														size="sm"
+														className="bg-error-container text-on-error-container hover:bg-error-container/85 shrink-0"
+														disabled={unbindMutation.isPending}
+														onClick={() => setCardToRemove(card)}
+													>
+														<TrashIcon className="size-4" />
+														Remove
+													</Button>
 												</div>
 											</div>
-											<div className="flex justify-end border-t px-4 py-3">
-												<Button
-													variant="destructive"
-													size="sm"
-													disabled={unbindMutation.isPending}
-													onClick={() => {
-														if (window.confirm("Remove this card from your account?"))
-															unbindMutation.mutate(card.access_code)
-													}}
-												>
-													<Trash2 className="h-4 w-4" /> Remove
-												</Button>
-											</div>
-										</div>
-									)
-								})}
+										)
+									})}
+								</div>
+							)}
+						</div>
+
+						<div className="shrink-0">
+							<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+						</div>
+					</CardContent>
+				</Card>
+
+				<Card className="flex shrink-0 flex-col justify-between rounded-[28px] lg:self-start">
+					<CardHeader>
+						<CardTitle>Bind New Card</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						<form
+							className="space-y-3.5"
+							onSubmit={event => {
+								event.preventDefault()
+								if (canSubmit) bindMutation.mutate(eamuseAccessCode.trim())
+							}}
+						>
+							<div className="space-y-1.5">
+								<Label htmlFor="account-eamuse-code" className="text-on-surface-variant text-xs font-semibold">
+									e-amusement Code (starts with E004)
+								</Label>
+								<Input
+									id="account-eamuse-code"
+									value={eamuseAccessCode}
+									onChange={event => setEamuseAccessCode(event.target.value.toUpperCase())}
+									placeholder="E0040123456789AB"
+									maxLength={16}
+									className="font-mono"
+								/>
 							</div>
-						)}
-					</div>
-					{addCardSection}
-				</CardContent>
-			</Card>
-		</div>
+							<Button type="submit" disabled={!canSubmit} aria-label="Add card" className="w-full">
+								{bindMutation.isPending ? <Spinner size={16} color="currentColor" /> : <PlusIcon className="size-[18px]" />}
+								Add Card
+							</Button>
+						</form>
+
+						<div className="bg-surface-container text-on-surface-variant space-y-2 rounded-[20px] p-4 text-xs leading-relaxed">
+							<p className="font-display text-on-surface text-xs font-bold">Before adding a card</p>
+							<ul className="list-disc space-y-1 pl-4">
+								<li>Add the card here before creating a new game account.</li>
+								<li>Cards already bound to another account cannot be claimed.</li>
+								<li>Removing a card keeps your game profiles and scores intact.</li>
+							</ul>
+						</div>
+					</CardContent>
+				</Card>
+			</div>
+
+			<AlertDialog open={!!cardToRemove} onOpenChange={open => !open && setCardToRemove(null)}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Remove e-amusement card?</AlertDialogTitle>
+						<AlertDialogDescription>
+							This unlinks{" "}
+							<code className="text-on-surface font-mono text-xs">
+								{cardToRemove ? formatCardNumber(cardToRemove.access_code) : ""}
+							</code>{" "}
+							from your account. Your game profiles and scores will remain intact.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={unbindMutation.isPending}>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							className="bg-error text-on-error hover:bg-error/90"
+							disabled={unbindMutation.isPending}
+							onClick={() => cardToRemove && unbindMutation.mutate(cardToRemove.access_code)}
+						>
+							{unbindMutation.isPending ? "Removing..." : "Remove Card"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
 	)
 }

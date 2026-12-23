@@ -1,6 +1,5 @@
-import { Star } from "lucide-react"
+import { CheckIcon, StarIcon, XIcon } from "@phosphor-icons/react"
 
-import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import type { BaseFilter, FilterValues } from "@/app/shared/types"
@@ -17,8 +16,6 @@ export const MultiFilter = ({ filters, filterValues, onFilterChange, onClearAll 
 	const activeFilterCount = filters.reduce((count, filter) => {
 		const currentValue = filterValues[filter.identifier]
 		const defaultValue = filter.options[0]?.value
-
-		// Only count if the current value differs from the default first option
 		if (currentValue && currentValue !== defaultValue) {
 			return count + 1
 		}
@@ -26,52 +23,61 @@ export const MultiFilter = ({ filters, filterValues, onFilterChange, onClearAll 
 	}, 0)
 
 	return (
-		<div className="space-y-2">
-			<div className="flex flex-wrap items-center gap-2">
-				{filters.map(filter => (
+		<div className="flex flex-wrap items-center gap-2">
+			{filters.map(filter => {
+				const selectedValue = filterValues[filter.identifier] || "all"
+				const defaultValue = filter.options[0]?.value ?? "all"
+				const isActive = selectedValue !== defaultValue
+
+				return (
 					<Select
 						key={filter.identifier}
-						value={filterValues[filter.identifier] || "all"}
+						value={selectedValue}
 						onValueChange={value => onFilterChange(filter.identifier, value)}
 					>
 						<SelectTrigger
+							size="sm"
 							className={cn(
-								"h-8 w-auto min-w-[80px] rounded-full border-transparent bg-secondary/40 px-3 text-xs font-medium transition-colors hover:bg-secondary/60 focus:ring-0 sm:min-w-[100px]",
-								(() => {
-									const selectedValue = filterValues[filter.identifier] || "all"
-									const defaultValue = filter.options[0]?.value ?? "all"
-									return selectedValue !== defaultValue ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""
-								})()
+								"m3-spring-fast h-9 w-auto min-w-[100px] px-3.5 text-xs font-semibold",
+								isActive
+									? "bg-secondary-container text-on-secondary-container hover:bg-secondary-container/85 rounded-full"
+									: "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-full"
 							)}
 						>
 							<SelectValue placeholder={filter.label}>
 								{(() => {
-									const selectedValue = filterValues[filter.identifier] || "all"
 									const selectedOption = filter.options.find(opt => opt.value === selectedValue)
 									if (selectedOption?.value.startsWith("star")) {
 										const starCount = parseInt(selectedOption.value.replace("star", ""), 10)
 										return (
 											<div className="flex items-center gap-1">
-												{Array.from({ length: starCount }, (_, i) => (
-													<Star key={i} className="h-3.5 w-3.5 fill-current" />
-												))}
+												{isActive && <CheckIcon weight="bold" className="size-3.5 shrink-0" />}
+												<div className="flex items-center gap-0.5">
+													{Array.from({ length: starCount }, (_, i) => (
+														<StarIcon weight="fill" key={i} className="size-3.5" />
+													))}
+												</div>
 											</div>
 										)
 									}
-									return selectedOption?.label || filter.label
+									return (
+										<span className="inline-flex items-center gap-1.5">
+											{isActive && <CheckIcon weight="bold" className="size-3.5 shrink-0" />}
+											<span>{selectedOption?.label || filter.label}</span>
+										</span>
+									)
 								})()}
 							</SelectValue>
 						</SelectTrigger>
 						<SelectContent>
 							{filter.options.map(option => {
-								// Render star icons for star filter options
 								if (option.value.startsWith("star")) {
 									const starCount = parseInt(option.value.replace("star", ""), 10)
 									return (
 										<SelectItem key={option.value} value={option.value}>
-											<div className="flex items-center gap-1.5">
+											<div className="flex items-center gap-1">
 												{Array.from({ length: starCount }, (_, i) => (
-													<Star key={i} className="h-3.5 w-3.5 fill-current" />
+													<StarIcon weight="fill" key={i} className="size-4" />
 												))}
 											</div>
 										</SelectItem>
@@ -85,17 +91,18 @@ export const MultiFilter = ({ filters, filterValues, onFilterChange, onClearAll 
 							})}
 						</SelectContent>
 					</Select>
-				))}
-			</div>
+				)
+			})}
 			{activeFilterCount > 0 && (
-				<div className="flex items-center gap-2">
-					<Badge variant="secondary" className="text-xs">
-						{activeFilterCount} active
-					</Badge>
-					<Button variant="ghost" size="sm" onClick={onClearAll} className="h-7 text-xs hover:cursor-pointer">
-						Clear All
-					</Button>
-				</div>
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={onClearAll}
+					className="text-primary hover:bg-primary/10 h-9 gap-1.5 px-3 text-xs font-semibold"
+				>
+					<XIcon weight="bold" className="size-3.5" />
+					Reset ({activeFilterCount})
+				</Button>
 			)}
 		</div>
 	)

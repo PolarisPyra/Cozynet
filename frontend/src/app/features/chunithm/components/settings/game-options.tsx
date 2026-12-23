@@ -1,44 +1,376 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
-import { Download, Upload } from "lucide-react"
+import {
+	ArrowCounterClockwiseIcon,
+	DownloadSimpleIcon,
+	FloppyDiskIcon,
+	GameControllerIcon,
+	GridFourIcon,
+	MonitorIcon,
+	SpeakerHighIcon,
+	SpeakerSlashIcon,
+	UploadSimpleIcon
+} from "@phosphor-icons/react"
 import { toast } from "sonner"
+import { z } from "zod"
 
+import { useChunithmVersion, useGameOptions, useUpdateGameOptions } from "@/app/features/chunithm/hooks"
+import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
 import { Label } from "@/app/shared/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { useChunithmVersion, useGameOptions, useUpdateGameOptions } from "@/app/features/chunithm/hooks"
+import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Switch } from "@/app/shared/components/ui/switch"
+import { cn } from "@/app/shared/utils"
+
+type OptionsTab = "gameplay" | "audio" | "display" | "field"
+
+const OPTIONS_TABS: { id: OptionsTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+	{ id: "gameplay", label: "Gameplay", icon: GameControllerIcon },
+	{ id: "audio", label: "Audio", icon: SpeakerHighIcon },
+	{ id: "display", label: "Display", icon: MonitorIcon },
+	{ id: "field", label: "Field", icon: GridFourIcon }
+]
+
+const SPEED_OPTIONS = (() => {
+	const list: { value: number; label: string }[] = []
+	for (let speed = 1; speed <= 15; speed += 0.25) {
+		list.push({ value: Math.floor((speed - 1) / 0.25), label: speed.toFixed(2) })
+	}
+	for (let speed = 16; speed <= 20; speed++) {
+		list.push({ value: 56 + (speed - 15), label: speed === 20 ? "SONIC" : speed.toFixed(2) })
+	}
+	return list
+})()
+
+const OFFSET_OPTIONS = Array.from({ length: 41 }, (_, i) => {
+	const displayValue = i / 10 - 2
+	return {
+		value: i,
+		label: displayValue > 0 ? `+${displayValue.toFixed(1)}` : displayValue.toFixed(1)
+	}
+})
+
+const TAP_SOUNDS = [
+	"Default",
+	"Clap",
+	"Rain",
+	"Wood Block",
+	"Bell",
+	"Kick & Cymbal",
+	"Short Clap",
+	"Japanese Taiko",
+	"maimai",
+	"Ongeki"
+]
+
+const SOUND_CONDITIONS = ["Skill Trigger", "MISS", "ATTACK", "JUSTICE"]
+const JUDGEMENT_POSITIONS = ["Bottom", "Middle", "Top", "Heaven"]
+const DISPLAY_OPTIONS = ["Judgement Only", "Show All", "Fast/Late Only", "OFF"]
+const TRACK_SKIP_OPTIONS = ["OFF", "S", "S+", "SS", "SS+", "SSS", "SSS+", "MY BEST"]
+const GUIDE_LINE_OPTIONS = ["OFF", "2 Div", "4 Div", "8 Div", "16 Div"]
+const FIELD_COLOR_OPTIONS = ["-5", "-4", "-3", "-2", "-1", "0"]
+const FIELD_WALL_OPTIONS = Array.from({ length: 17 }, (_, i) => ({
+	value: i.toString(),
+	label: i === 0 ? "0 (OFF)" : i.toString()
+}))
+const FIELD_INFO_OPTIONS = [
+	"OFF",
+	"COMBO",
+	"SCORE+",
+	"SCORE-",
+	"BORDER/S",
+	"BORDER/S+",
+	"BORDER/SS",
+	"BORDER/SS+",
+	"BORDER/SSS",
+	"BORDER/SSS+",
+	"BORDER/MY BEST"
+]
+
+const VOLUME_CHANNELS = [
+	{ key: "guideSound", label: "Guide" },
+	{ key: "successTap", label: "TAP" },
+	{ key: "successExTap", label: "ExTAP" },
+	{ key: "successSlideHold", label: "HOLD / SLIDE" },
+	{ key: "successAir", label: "AIR / ACTION" },
+	{ key: "successFlick", label: "FLICK" },
+	{ key: "successSkill", label: "Skill / LIFE" }
+] as const
+
+const GAMEPLAY_TOGGLES = [
+	{ key: "mirrorFumen", label: "Mirror Track" },
+	{ key: "matching", label: "Cab-to-Cab Matching" },
+	{ key: "playerLevel", label: "Level Display" },
+	{ key: "rating", label: "Rating Display" },
+	{ key: "categoryDetail", label: "Overpower Display" }
+] as const
+
+const importedGameOptionsSchema = z.object({
+	speed: z.number().int().min(0).max(61).optional(),
+	speed_120: z.number().int().min(0).max(61).optional(),
+	mirrorFumen: z.number().int().min(0).max(1).optional(),
+	trackSkip: z.number().int().min(0).max(7).optional(),
+	judgeTimingOffset: z.number().int().min(0).max(40).optional(),
+	judgeTimingOffset_120: z.number().int().min(0).max(40).optional(),
+	playTimingOffset: z.number().int().min(0).max(40).optional(),
+	playTimingOffset_120: z.number().int().min(0).max(40).optional(),
+	matching: z.number().int().min(0).max(1).optional(),
+	playerLevel: z.number().int().min(0).max(1).optional(),
+	rating: z.number().int().min(0).max(1).optional(),
+	categoryDetail: z.number().int().min(0).max(1).optional(),
+	guideSound: z.number().int().min(0).max(10).optional(),
+	successTapTimbre: z.number().int().min(0).max(9).optional(),
+	successTap: z.number().int().min(0).max(10).optional(),
+	successExTap: z.number().int().min(0).max(10).optional(),
+	successSlideHold: z.number().int().min(0).max(10).optional(),
+	successAir: z.number().int().min(0).max(10).optional(),
+	successFlick: z.number().int().min(0).max(10).optional(),
+	successSkill: z.number().int().min(0).max(10).optional(),
+	judgeAppendSe: z.number().int().min(0).max(3).optional(),
+	judgePos: z.number().int().min(0).max(3).optional(),
+	judgeCritical: z.number().int().min(0).max(3).optional(),
+	judgeJustice: z.number().int().min(0).max(3).optional(),
+	judgeAttack: z.number().int().min(0).max(3).optional(),
+	guideLine: z.number().int().min(0).max(4).optional(),
+	fieldColor: z.number().int().min(0).max(5).optional(),
+	fieldWallPosition: z.number().int().min(0).max(16).optional(),
+	fieldWallPosition_120: z.number().int().min(0).max(16).optional(),
+	bgInfo: z.number().int().min(0).max(10).optional()
+})
+
+function SelectTile({
+	id,
+	label,
+	value,
+	options,
+	onChange
+}: {
+	id: string
+	label: string
+	value: string
+	options: { value: string; label: string }[]
+	onChange: (value: string) => void
+}) {
+	return (
+		<div className="bg-surface-container flex flex-col gap-1.5 rounded-[16px] p-3">
+			<Label htmlFor={id} className="text-on-surface-variant text-xs font-semibold">
+				{label}
+			</Label>
+			<Select value={value} onValueChange={onChange}>
+				<SelectTrigger id={id} size="sm" className="w-full rounded-[12px] text-xs">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					{options.map(option => (
+						<SelectItem key={option.value} value={option.value}>
+							{option.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+		</div>
+	)
+}
+
+function ToggleTile({
+	id,
+	label,
+	checked,
+	onChange
+}: {
+	id: string
+	label: string
+	checked: boolean
+	onChange: (checked: boolean) => void
+}) {
+	return (
+		<label
+			htmlFor={id}
+			className={cn(
+				"m3-spring-fast flex cursor-pointer items-center justify-between gap-3 rounded-[16px] px-3.5 py-3 select-none",
+				checked
+					? "bg-surface-container-high"
+					: "bg-surface-container hover:bg-surface-container-high"
+			)}
+		>
+			<span className="text-on-surface text-xs font-semibold">{label}</span>
+			<Switch id={id} checked={checked} onCheckedChange={onChange} />
+		</label>
+	)
+}
+
+function VolumeTile({
+	label,
+	value,
+	onChange
+}: {
+	label: string
+	value: number
+	onChange: (value: number) => void
+}) {
+	return (
+		<div className="bg-surface-container flex flex-col gap-2.5 rounded-[16px] p-3.5">
+			<div className="flex items-center justify-between gap-2">
+				<span className="text-on-surface text-xs font-semibold">{label}</span>
+				<span
+					className={cn(
+						"rounded-full px-2 py-0.5 font-mono text-[11px] font-bold",
+						value === 0
+							? "bg-surface-container-high text-on-surface-variant"
+							: "bg-primary/15 text-primary"
+					)}
+				>
+					{value === 0 ? "OFF" : value}
+				</span>
+			</div>
+
+			<div className="flex items-center gap-1">
+				<button
+					type="button"
+					onClick={() => onChange(0)}
+					aria-label={`Mute ${label}`}
+					className={cn(
+						"m3-spring-fast flex h-6 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[10px] font-bold transition-colors",
+						value === 0
+							? "bg-surface-container-highest text-on-surface"
+							: "bg-surface-container-low/80 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+					)}
+				>
+					<SpeakerSlashIcon className="size-3.5" />
+				</button>
+
+				<div className="grid flex-1 grid-cols-10 gap-1">
+					{Array.from({ length: 10 }, (_, idx) => {
+						const level = idx + 1
+						const active = value >= level
+						return (
+							<button
+								key={level}
+								type="button"
+								onClick={() => onChange(level)}
+								aria-label={`${label} volume ${level}`}
+								className={cn(
+									"m3-spring-fast h-6 cursor-pointer rounded-[6px] transition-colors",
+									active
+										? "bg-primary hover:brightness-110"
+										: "bg-surface-container-low/90 hover:bg-surface-container-highest dark:bg-surface-container-high/80"
+								)}
+							/>
+						)
+					})}
+				</div>
+			</div>
+		</div>
+	)
+}
+
+const SEGMENTED_GRID_CLASS: Record<number, string> = {
+	2: "grid-cols-2",
+	3: "grid-cols-3",
+	4: "grid-cols-2 sm:grid-cols-4",
+	5: "grid-cols-3 sm:grid-cols-5",
+	6: "grid-cols-3 sm:grid-cols-6"
+}
+
+function SegmentedTile({
+	label,
+	value,
+	options,
+	columns = 4,
+	onChange
+}: {
+	label: string
+	value: number
+	options: string[]
+	columns?: number
+	onChange: (value: number) => void
+}) {
+	const trackRef = useRef<HTMLDivElement>(null)
+
+	return (
+		<div className="bg-surface-container flex flex-col gap-3 rounded-[18px] p-4">
+			<span className="text-on-surface text-xs font-semibold">{label}</span>
+			<div
+				ref={trackRef}
+				role="radiogroup"
+				aria-label={label}
+				className={cn(
+					"relative grid gap-2.5",
+					SEGMENTED_GRID_CLASS[columns] ?? "grid-cols-2 sm:grid-cols-4"
+				)}
+			>
+				<SlidingIndicator
+					containerRef={trackRef}
+					activeKey={value}
+					activeSelector=':scope > [aria-checked="true"]'
+					className="rounded-full"
+				/>
+				{options.map((option, index) => {
+					const selected = value === index
+					return (
+						<button
+							key={option}
+							type="button"
+							role="radio"
+							aria-checked={selected}
+							onClick={() => onChange(index)}
+							className={cn(
+								"relative z-10 cursor-pointer truncate rounded-full px-3.5 py-2.5 text-xs font-semibold transition-colors duration-200 select-none focus-visible:outline-none",
+								selected
+									? "bg-transparent text-on-primary"
+									: "bg-surface-container-high/85 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
+							)}
+						>
+							{option}
+						</button>
+					)
+				})}
+			</div>
+		</div>
+	)
+}
 
 const ChunithmGameOptions = () => {
 	const version = useChunithmVersion()
 	const { data: options, isLoading } = useGameOptions()
 	const { mutate: updateOptions, isPending } = useUpdateGameOptions()
 	const fileInputRef = useRef<HTMLInputElement>(null)
+	const tabsRef = useRef<HTMLDivElement>(null)
 
+	const [activeTab, setActiveTab] = useState<OptionsTab>("gameplay")
 	const [formData, setFormData] = useState<Record<string, number>>({})
+	const [initialData, setInitialData] = useState<Record<string, number>>({})
 
-	// Initialize form data when options are loaded
 	useEffect(() => {
 		if (options) {
-			const initialData: Record<string, number> = {}
+			const loaded: Record<string, number> = {}
 			Object.entries(options).forEach(([key, value]) => {
 				if (typeof value === "number") {
-					initialData[key] = value
+					loaded[key] = value
 				}
 			})
-			setFormData(initialData)
+			setFormData(loaded)
+			setInitialData(loaded)
 		}
 	}, [options])
 
-	const handleOptionChange = (key: string, value: string) => {
-		setFormData(prev => ({
-			...prev,
-			[key]: parseInt(value, 10)
-		}))
+	const isDirty = useMemo(() => {
+		const keys = new Set([...Object.keys(initialData), ...Object.keys(formData)])
+		for (const key of keys) {
+			if (formData[key] !== initialData[key]) return true
+		}
+		return false
+	}, [formData, initialData])
+
+	const setNumericOption = (key: string, value: number) => {
+		setFormData(prev => ({ ...prev, [key]: value }))
 	}
 
 	const handleSubmit = () => {
 		updateOptions(formData, {
 			onSuccess: () => {
+				setInitialData(formData)
 				toast.success("Game options updated successfully!")
 			},
 			onError: () => {
@@ -64,8 +396,12 @@ const ChunithmGameOptions = () => {
 			const reader = new FileReader()
 			reader.onload = e => {
 				try {
-					const importedOptions = JSON.parse(e.target?.result as string)
-					setFormData(importedOptions)
+					const parsed = importedGameOptionsSchema.safeParse(JSON.parse(e.target?.result as string))
+					if (!parsed.success || Object.keys(parsed.data).length === 0) {
+						toast.error("Invalid game options file format")
+						return
+					}
+					setFormData(prev => ({ ...prev, ...parsed.data }))
 					toast.success("Options imported successfully!")
 				} catch {
 					toast.error("Failed to parse imported file")
@@ -73,707 +409,294 @@ const ChunithmGameOptions = () => {
 			}
 			reader.readAsText(file)
 		}
+		event.target.value = ""
 	}
 
-	// Version check - only show for version 12 and above
 	if (!version || version < 12) {
 		return (
-			<div className="bg-card rounded-sm p-4 md:p-6">
-				<h2 className="text-primary mb-4 text-xl font-semibold">Chunithm Game Options</h2>
-				<div className="text-muted-foreground text-center">
-					<p>Game options are only available for Chunithm version 12 (NEW) and above.</p>
-					<p className="mt-2">Please set your Chunithm version to 12 or higher in the version settings below.</p>
-				</div>
-			</div>
+			<section className="bg-surface-container-low flex w-full flex-col items-center justify-center rounded-[24px] p-8 text-center">
+				<h2 className="font-display text-on-surface text-base font-bold">Game Options</h2>
+				<p className="text-on-surface-variant mt-2 max-w-sm text-sm">
+					Available for CHUNITHM NEW (version 12) and above. Switch your active version above to configure options.
+				</p>
+			</section>
 		)
 	}
 
 	if (isLoading) {
 		return (
-			<div className="bg-card rounded-sm p-4 md:p-6">
-				<h2 className="text-primary mb-4 text-xl font-semibold">Chunithm Game Options</h2>
-				<div className="text-center">Loading game options...</div>
-			</div>
+			<section className="bg-surface-container-low text-on-surface-variant flex w-full items-center justify-center gap-3 rounded-[24px] p-8 text-sm">
+				<Spinner size={20} />
+				<span>Loading game options...</span>
+			</section>
 		)
 	}
 
-	const speedOptions = []
-	for (let speed = 1; speed <= 15; speed += 0.25) {
-		const speedIndex = Math.floor((speed - 1) / 0.25)
-		speedOptions.push({ value: speedIndex, label: speed.toFixed(2) })
-	}
-	for (let speed = 16; speed <= 20; speed++) {
-		const speedIndex = 56 + (speed - 15)
-		speedOptions.push({ value: speedIndex, label: speed === 20 ? "SONIC" : speed.toFixed(2) })
-	}
-
-	const offsetOptions = []
-	for (let i = 0; i <= 40; i++) {
-		const displayValue = i / 10 - 2
-		const formattedValue = displayValue > 0 ? `+${displayValue.toFixed(1)}` : displayValue.toFixed(1)
-		offsetOptions.push({ value: i, label: formattedValue })
-	}
-
-	const volumeOptions = []
-	for (let i = 0; i < 11; i++) {
-		volumeOptions.push({ value: i, label: i === 0 ? "OFF" : i.toString() })
-	}
-
-	const tapSounds = [
-		"Default",
-		"Clap",
-		"Rain",
-		"Wood Block",
-		"Bell",
-		"Kick & Cymbal",
-		"Short Clap",
-		"Japanese Taiko",
-		"maimai",
-		"Ongeki"
-	]
-
-	const soundConditions = ["Skill Trigger", "MISS", "ATTACK", "JUSTICE"]
-
-	const judgementPositions = ["Bottom", "Middle", "Top", "Heaven"]
-
-	const displayOptions = ["Judgement Only", "Show All", "Fast/Late Only", "OFF"]
-
-	const trackSkipOptions = ["OFF", "S", "S+", "SS", "SS+", "SSS", "SSS+", "MY BEST"]
-
-	const guideLineOptions = ["OFF", "2 Divisions", "4 Divisions", "8 Divisions", "16 Divisions"]
-
-	const fieldColorOptions = ["-5", "-4", "-3", "-2", "-1", "0"]
-
-	const fieldWallOptions = []
-	for (let i = 0; i < 17; i++) {
-		fieldWallOptions.push({ value: i, label: i.toString() })
-	}
-
-	const fieldInfoOptions = [
-		"OFF",
-		"COMBO",
-		"SCORE+",
-		"SCORE-",
-		"BORDER/S",
-		"BORDER/S+",
-		"BORDER/SS",
-		"BORDER/SS+",
-		"BORDER/SSS",
-		"BORDER/SSS+",
-		"BORDER/MY BEST"
-	]
-
 	return (
-		<div className="bg-card rounded-sm p-4 md:p-6">
-			<h2 className="text-primary mb-6 text-xl font-semibold">
-				Chunithm Game Options (only available for CHUNITHM NEW and above)
-			</h2>
+		<section className="bg-surface-container-low flex w-full flex-col gap-4 rounded-[24px] p-5">
+			{/* Top Toolbar: Tabs + Import/Export/Save */}
+			<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+				<div
+					ref={tabsRef}
+					role="tablist"
+					aria-label="Game options category"
+					className="bg-surface-container relative flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1"
+				>
+					<SlidingIndicator containerRef={tabsRef} activeKey={activeTab} />
+					{OPTIONS_TABS.map(tab => {
+						const Icon = tab.icon
+						const active = activeTab === tab.id
+						return (
+							<button
+								key={tab.id}
+								type="button"
+								role="tab"
+								aria-selected={active}
+								onClick={() => setActiveTab(tab.id)}
+								className={cn(
+									"relative z-10 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors duration-200 select-none focus-visible:outline-none",
+									active
+										? "text-on-primary"
+										: "text-on-surface-variant hover:bg-surface-container-high/65 hover:text-on-surface"
+								)}
+							>
+								<Icon className="size-4" />
+								{tab.label}
+							</button>
+						)
+					})}
+				</div>
 
-			{/* Import/Export Section */}
-			<div className="mb-8 rounded-sm border p-4">
-				<h3 className="text-primary mb-4 text-lg font-medium">Import/Export Options</h3>
-				<p className="text-muted-foreground mb-4 text-sm">
-					You can export your existing options and import them at a later time.
-				</p>
-				<div className="flex gap-4">
-					<Button onClick={handleExport} variant="outline" size="sm" className="flex items-center gap-2">
-						<Download className="h-4 w-4" />
+				<div className="flex flex-wrap items-center gap-2">
+					<Button onClick={handleExport} variant="tonal" size="sm" className="h-8 px-3 text-xs">
+						<DownloadSimpleIcon className="size-4" />
 						Export
 					</Button>
-					<Button onClick={() => fileInputRef.current?.click()} variant="outline" size="sm" className="flex items-center gap-2">
-						<Upload className="h-4 w-4" />
+					<Button onClick={() => fileInputRef.current?.click()} variant="tonal" size="sm" className="h-8 px-3 text-xs">
+						<UploadSimpleIcon className="size-4" />
 						Import
 					</Button>
 					<input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
+
+					{isDirty && (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setFormData(initialData)}
+							className="h-8 px-3 text-xs"
+						>
+							<ArrowCounterClockwiseIcon className="size-4" />
+							Reset
+						</Button>
+					)}
+
+					<Button onClick={handleSubmit} disabled={isPending} size="sm" className="h-8 px-4 text-xs">
+						<FloppyDiskIcon className="size-4" />
+						{isPending ? "Saving..." : isDirty ? "Save Changes" : "Save Options"}
+					</Button>
 				</div>
 			</div>
 
-			{/* Game Settings */}
-			<div className="mb-8">
-				<h3 className="text-primary mb-4 text-lg font-medium">1: Game Settings</h3>
-				<div className="grid gap-4 md:grid-cols-2">
-					<div className="space-y-2">
-						<Label htmlFor="speed_120">Speed (120hz)</Label>
-						<Select
-							value={formData.speed_120?.toString() || "0"}
-							onValueChange={value => handleOptionChange("speed_120", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{speedOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
+			{/* Active Category Body */}
+			<div className="flex flex-col gap-4">
+				{activeTab === "gameplay" && (
+					<>
+						<div className="space-y-2.5">
+							<div className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
+								Speed &amp; Timing
+							</div>
+							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+								<SelectTile
+									id="speed_120"
+									label="Speed (120Hz)"
+									value={(formData.speed_120 ?? 0).toString()}
+									options={SPEED_OPTIONS.map(o => ({ value: o.value.toString(), label: o.label }))}
+									onChange={v => setNumericOption("speed_120", parseInt(v, 10))}
+								/>
+								<SelectTile
+									id="speed"
+									label="Speed (60Hz)"
+									value={(formData.speed ?? 0).toString()}
+									options={SPEED_OPTIONS.map(o => ({ value: o.value.toString(), label: o.label }))}
+									onChange={v => setNumericOption("speed", parseInt(v, 10))}
+								/>
+								<SelectTile
+									id="trackSkip"
+									label="Track Skip"
+									value={(formData.trackSkip ?? 0).toString()}
+									options={TRACK_SKIP_OPTIONS.map((label, idx) => ({ value: idx.toString(), label }))}
+									onChange={v => setNumericOption("trackSkip", parseInt(v, 10))}
+								/>
+							</div>
+
+							<div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+								<SelectTile
+									id="playTimingOffset_120"
+									label="Offset A (120Hz)"
+									value={(formData.playTimingOffset_120 ?? 20).toString()}
+									options={OFFSET_OPTIONS.map(o => ({ value: o.value.toString(), label: o.label }))}
+									onChange={v => setNumericOption("playTimingOffset_120", parseInt(v, 10))}
+								/>
+								<SelectTile
+									id="playTimingOffset"
+									label="Offset A (60Hz)"
+									value={(formData.playTimingOffset ?? 20).toString()}
+									options={OFFSET_OPTIONS.map(o => ({ value: o.value.toString(), label: o.label }))}
+									onChange={v => setNumericOption("playTimingOffset", parseInt(v, 10))}
+								/>
+								<SelectTile
+									id="judgeTimingOffset_120"
+									label="Offset B (120Hz)"
+									value={(formData.judgeTimingOffset_120 ?? 20).toString()}
+									options={OFFSET_OPTIONS.map(o => ({ value: o.value.toString(), label: o.label }))}
+									onChange={v => setNumericOption("judgeTimingOffset_120", parseInt(v, 10))}
+								/>
+								<SelectTile
+									id="judgeTimingOffset"
+									label="Offset B (60Hz)"
+									value={(formData.judgeTimingOffset ?? 20).toString()}
+									options={OFFSET_OPTIONS.map(o => ({ value: o.value.toString(), label: o.label }))}
+									onChange={v => setNumericOption("judgeTimingOffset", parseInt(v, 10))}
+								/>
+							</div>
+						</div>
+
+						<div className="space-y-2.5">
+							<div className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
+								Toggles
+							</div>
+							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+								{GAMEPLAY_TOGGLES.map(item => (
+									<ToggleTile
+										key={item.key}
+										id={item.key}
+										label={item.label}
+										checked={(formData[item.key] ?? 0) === 1}
+										onChange={checked => setNumericOption(item.key, checked ? 1 : 0)}
+									/>
 								))}
-							</SelectContent>
-						</Select>
-					</div>
+							</div>
+						</div>
+					</>
+				)}
 
-					<div className="space-y-2">
-						<Label htmlFor="speed">Speed (60hz)</Label>
-						<Select
-							value={formData.speed?.toString() || "0"}
-							onValueChange={value => handleOptionChange("speed", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{speedOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
+				{activeTab === "audio" && (
+					<>
+						<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+							<SelectTile
+								id="successTapTimbre"
+								label="TAP Sound"
+								value={(formData.successTapTimbre ?? 0).toString()}
+								options={TAP_SOUNDS.map((label, idx) => ({ value: idx.toString(), label }))}
+								onChange={v => setNumericOption("successTapTimbre", parseInt(v, 10))}
+							/>
+							<SelectTile
+								id="judgeAppendSe"
+								label="Sound Conditions"
+								value={(formData.judgeAppendSe ?? 0).toString()}
+								options={SOUND_CONDITIONS.map((label, idx) => ({ value: idx.toString(), label }))}
+								onChange={v => setNumericOption("judgeAppendSe", parseInt(v, 10))}
+							/>
+						</div>
+
+						<div className="space-y-2.5">
+							<div className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
+								Volume Mixer
+							</div>
+							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+								{VOLUME_CHANNELS.map(channel => (
+									<VolumeTile
+										key={channel.key}
+										label={channel.label}
+										value={formData[channel.key] ?? 0}
+										onChange={v => setNumericOption(channel.key, v)}
+									/>
 								))}
-							</SelectContent>
-						</Select>
-					</div>
+							</div>
+						</div>
+					</>
+				)}
 
-					<div className="space-y-2">
-						<Label htmlFor="mirrorFumen">Mirror Track</Label>
-						<Select
-							value={formData.mirrorFumen?.toString() || "0"}
-							onValueChange={value => handleOptionChange("mirrorFumen", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="0">OFF</SelectItem>
-								<SelectItem value="1">ON</SelectItem>
-							</SelectContent>
-						</Select>
+				{activeTab === "display" && (
+					<div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+						<SegmentedTile
+							label="Judgement Position"
+							value={formData.judgePos ?? 0}
+							options={JUDGEMENT_POSITIONS}
+							columns={2}
+							onChange={v => setNumericOption("judgePos", v)}
+						/>
+						<SegmentedTile
+							label='Display "JUSTICE CRITICAL"'
+							value={formData.judgeCritical ?? 0}
+							options={DISPLAY_OPTIONS}
+							columns={2}
+							onChange={v => setNumericOption("judgeCritical", v)}
+						/>
+						<SegmentedTile
+							label='Display "JUSTICE"'
+							value={formData.judgeJustice ?? 0}
+							options={DISPLAY_OPTIONS}
+							columns={2}
+							onChange={v => setNumericOption("judgeJustice", v)}
+						/>
+						<SegmentedTile
+							label='Display "ATTACK"'
+							value={formData.judgeAttack ?? 0}
+							options={DISPLAY_OPTIONS}
+							columns={2}
+							onChange={v => setNumericOption("judgeAttack", v)}
+						/>
 					</div>
+				)}
 
-					<div className="space-y-2">
-						<Label htmlFor="trackSkip">Track Skip</Label>
-						<Select
-							value={formData.trackSkip?.toString() || "0"}
-							onValueChange={value => handleOptionChange("trackSkip", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{trackSkipOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
+				{activeTab === "field" && (
+					<div className="flex flex-col gap-3">
+						<div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+							<SegmentedTile
+								label="Guide Lines"
+								value={formData.guideLine ?? 0}
+								options={GUIDE_LINE_OPTIONS}
+								columns={5}
+								onChange={v => setNumericOption("guideLine", v)}
+							/>
+							<SegmentedTile
+								label="Field Color Dampening"
+								value={formData.fieldColor ?? 5}
+								options={FIELD_COLOR_OPTIONS}
+								columns={6}
+								onChange={v => setNumericOption("fieldColor", v)}
+							/>
+						</div>
 
-					<div className="space-y-2">
-						<Label htmlFor="playTimingOffset_120">Offset A (120hz)</Label>
-						<Select
-							value={formData.playTimingOffset_120?.toString() || "20"}
-							onValueChange={value => handleOptionChange("playTimingOffset_120", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{offsetOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+							<SelectTile
+								id="fieldWallPosition_120"
+								label="Field Wall (120Hz)"
+								value={(formData.fieldWallPosition_120 ?? 0).toString()}
+								options={FIELD_WALL_OPTIONS}
+								onChange={v => setNumericOption("fieldWallPosition_120", parseInt(v, 10))}
+							/>
+							<SelectTile
+								id="fieldWallPosition"
+								label="Field Wall (60Hz)"
+								value={(formData.fieldWallPosition ?? 0).toString()}
+								options={FIELD_WALL_OPTIONS}
+								onChange={v => setNumericOption("fieldWallPosition", parseInt(v, 10))}
+							/>
+							<SelectTile
+								id="bgInfo"
+								label="Field Info"
+								value={(formData.bgInfo ?? 0).toString()}
+								options={FIELD_INFO_OPTIONS.map((label, idx) => ({ value: idx.toString(), label }))}
+								onChange={v => setNumericOption("bgInfo", parseInt(v, 10))}
+							/>
+						</div>
 					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="playTimingOffset">Offset A (60hz)</Label>
-						<Select
-							value={formData.playTimingOffset?.toString() || "20"}
-							onValueChange={value => handleOptionChange("playTimingOffset", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{offsetOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="judgeTimingOffset_120">Offset B (120hz)</Label>
-						<Select
-							value={formData.judgeTimingOffset_120?.toString() || "20"}
-							onValueChange={value => handleOptionChange("judgeTimingOffset_120", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{offsetOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="judgeTimingOffset">Offset B (60hz)</Label>
-						<Select
-							value={formData.judgeTimingOffset?.toString() || "20"}
-							onValueChange={value => handleOptionChange("judgeTimingOffset", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{offsetOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="matching">Cab-to-Cab</Label>
-						<Select
-							value={formData.matching?.toString() || "0"}
-							onValueChange={value => handleOptionChange("matching", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="0">OFF</SelectItem>
-								<SelectItem value="1">ON</SelectItem>
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="playerLevel">Level Display</Label>
-						<Select
-							value={formData.playerLevel?.toString() || "0"}
-							onValueChange={value => handleOptionChange("playerLevel", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="0">OFF</SelectItem>
-								<SelectItem value="1">ON</SelectItem>
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="rating">Rating Display</Label>
-						<Select
-							value={formData.rating?.toString() || "0"}
-							onValueChange={value => handleOptionChange("rating", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="0">OFF</SelectItem>
-								<SelectItem value="1">ON</SelectItem>
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="categoryDetail">Overpower Display</Label>
-						<Select
-							value={formData.categoryDetail?.toString() || "0"}
-							onValueChange={value => handleOptionChange("categoryDetail", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="0">OFF</SelectItem>
-								<SelectItem value="1">ON</SelectItem>
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
+				)}
 			</div>
-
-			{/* Sound Settings */}
-			<div className="mb-8">
-				<h3 className="text-primary mb-4 text-lg font-medium">2: Sound Settings</h3>
-				<div className="grid gap-4 md:grid-cols-2">
-					<div className="space-y-2">
-						<Label htmlFor="guideSound">Guide Volume</Label>
-						<Select
-							value={formData.guideSound?.toString() || "0"}
-							onValueChange={value => handleOptionChange("guideSound", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successTapTimbre">TAP Sound</Label>
-						<Select
-							value={formData.successTapTimbre?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successTapTimbre", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{tapSounds.map((sound, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{sound}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successTap">TAP Volume</Label>
-						<Select
-							value={formData.successTap?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successTap", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successExTap">ExTAP Volume</Label>
-						<Select
-							value={formData.successExTap?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successExTap", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successSlideHold">HOLD/SLIDE Volume</Label>
-						<Select
-							value={formData.successSlideHold?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successSlideHold", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successAir">AIR/AIR-ACTION Volume</Label>
-						<Select
-							value={formData.successAir?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successAir", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successFlick">FLICK Volume</Label>
-						<Select
-							value={formData.successFlick?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successFlick", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="successSkill">Skill/LIFE Volume</Label>
-						<Select
-							value={formData.successSkill?.toString() || "0"}
-							onValueChange={value => handleOptionChange("successSkill", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{volumeOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="judgeAppendSe">Sound Conditions</Label>
-						<Select
-							value={formData.judgeAppendSe?.toString() || "0"}
-							onValueChange={value => handleOptionChange("judgeAppendSe", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{soundConditions.map((condition, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{condition}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
-			</div>
-
-			{/* Display Settings */}
-			<div className="mb-8">
-				<h3 className="text-primary mb-4 text-lg font-medium">3: Display Settings</h3>
-				<div className="grid gap-4 md:grid-cols-2">
-					<div className="space-y-2">
-						<Label htmlFor="judgePos">Judgement Position</Label>
-						<Select
-							value={formData.judgePos?.toString() || "0"}
-							onValueChange={value => handleOptionChange("judgePos", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{judgementPositions.map((position, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{position}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="judgeCritical">Display "JUSTICE CRITICAL"</Label>
-						<Select
-							value={formData.judgeCritical?.toString() || "0"}
-							onValueChange={value => handleOptionChange("judgeCritical", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{displayOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="judgeJustice">Display "JUSTICE"</Label>
-						<Select
-							value={formData.judgeJustice?.toString() || "0"}
-							onValueChange={value => handleOptionChange("judgeJustice", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{displayOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="judgeAttack">Display "ATTACK"</Label>
-						<Select
-							value={formData.judgeAttack?.toString() || "0"}
-							onValueChange={value => handleOptionChange("judgeAttack", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{displayOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
-			</div>
-
-			{/* Field Settings */}
-			<div className="mb-8">
-				<h3 className="text-primary mb-4 text-lg font-medium">4: Field Settings</h3>
-				<div className="grid gap-4 md:grid-cols-2">
-					<div className="space-y-2">
-						<Label htmlFor="guideLine">Guide Lines</Label>
-						<Select
-							value={formData.guideLine?.toString() || "0"}
-							onValueChange={value => handleOptionChange("guideLine", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{guideLineOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="fieldColor">Field Color Dampening</Label>
-						<Select
-							value={formData.fieldColor?.toString() || "5"}
-							onValueChange={value => handleOptionChange("fieldColor", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{fieldColorOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="fieldWallPosition_120">Field Wall (120hz)</Label>
-						<Select
-							value={formData.fieldWallPosition_120?.toString() || "0"}
-							onValueChange={value => handleOptionChange("fieldWallPosition_120", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{fieldWallOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="fieldWallPosition">Field Wall (60hz)</Label>
-						<Select
-							value={formData.fieldWallPosition?.toString() || "0"}
-							onValueChange={value => handleOptionChange("fieldWallPosition", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{fieldWallOptions.map(option => (
-									<SelectItem key={option.value} value={option.value.toString()}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<Label htmlFor="bgInfo">Field Info</Label>
-						<Select
-							value={formData.bgInfo?.toString() || "0"}
-							onValueChange={value => handleOptionChange("bgInfo", value)}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{fieldInfoOptions.map((option, index) => (
-									<SelectItem key={index} value={index.toString()}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
-			</div>
-
-			{/* Submit Button */}
-			<div className="flex justify-end">
-				<Button onClick={handleSubmit} variant="outline" size="sm" disabled={isPending} className="px-8">
-					{isPending ? "Updating..." : "Update Options"}
-				</Button>
-			</div>
-		</div>
+		</section>
 	)
 }
 

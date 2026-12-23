@@ -275,7 +275,7 @@ export function encodeIcfEntries(entries: string[], currentData: Uint8Array) {
 	let appPart = 0
 	let appLastVersion = ""
 	let appLastTime = new Uint8Array(8)
-	const seenNames: Record<string, number> = {}
+	const seenNames = new Set<string>()
 	let patchNumber = 0x001
 
 	for (let i = 1; i < entries.length; i++) {
@@ -305,11 +305,11 @@ export function encodeIcfEntries(entries: string[], currentData: Uint8Array) {
 		const part = Number.parseInt(partRaw, 10)
 		const baseName = baseNameRaw ? baseNameRaw.slice(1) : null
 
-		if (seenNames[entry]) {
+		if (seenNames.has(entry)) {
 			result[i] = "Duplicate entry?"
 			continue
 		}
-		seenNames[entry] = i
+		seenNames.add(entry)
 
 		sectionView.setUint16(0, 0x102, true)
 		if (!encodeTime(timestamp, time)) {
@@ -446,7 +446,7 @@ export function decodeIcfEntries(data: Uint8Array) {
 	let appPart = 0
 	let appLastVersion = ""
 	let appLastTime = ""
-	const seenNames: Record<string, number> = {}
+	const seenNames = new Set<string>()
 	let patchNumber = 0x101
 
 	for (let i = 1; i < numSections; i++) {
@@ -532,11 +532,11 @@ export function decodeIcfEntries(data: Uint8Array) {
 		}
 
 		entries[i] = `${prefix}_${dataName}_${timestamp}_${suffix}`
-		if (seenNames[entries[i]]) {
+		if (seenNames.has(entries[i])) {
 			entries[i] = "! Duplicate entry?"
 			continue
 		}
-		seenNames[entries[i]] = i
+		seenNames.add(entries[i])
 	}
 
 	return entries
@@ -582,5 +582,10 @@ export function inferIcfFilename(data: Uint8Array) {
 		}
 	}
 
-	return `${gameId}_${platformId}_${romVersion}${dataVersion ? `_${dataVersion}` : ""}`
+	const raw = `${gameId}_${platformId}_${romVersion}${dataVersion ? `_${dataVersion}` : ""}`
+	const sanitized = raw
+		.replace(/[^A-Za-z0-9._-]/g, "_")
+		.replace(/\.{2,}/g, "_")
+		.replace(/^\.+|\.+$/g, "")
+	return sanitized || "icf"
 }

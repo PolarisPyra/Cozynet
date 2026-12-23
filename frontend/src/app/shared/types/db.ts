@@ -2179,5 +2179,6 @@ export enum DaphnisUserOptionKey {
 	PopnTataitePonponPhase = "popn_tataite_ponpon_phase",
 	PopnForceUnlockDeco = "popn_force_unlock_deco",
 	PopnEnableTimePlayMode = "popn_enable_time_play_mode",
-	PopnEnableLicenses = "popn_enable_licenses"
+	PopnEnableLicenses = "popn_enable_licenses",
+	HideAimeCard = "hide_aime_card"
 }

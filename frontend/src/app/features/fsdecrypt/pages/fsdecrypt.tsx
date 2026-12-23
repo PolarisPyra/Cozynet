@@ -1,10 +1,12 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react"
 
-import { RotateCcw, X, Zap } from "lucide-react"
+import { ArrowCounterClockwiseIcon, LightningIcon, XIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"
 import { Button } from "@/app/shared/components/ui/button"
+import { Card } from "@/app/shared/components/ui/card"
+import { Body, Container } from "@/app/shared/pages/layout/layout"
 
 import { BuiltInKeysPanel, ControlPanel, LogPanel, ModeToggle, WorkspacePanel } from "../components/fsdecrypt-panels"
 import { CompletedResult, Detail, RunStats, ToolMode } from "../types"
@@ -55,7 +57,7 @@ const FsdecryptPage = () => {
 
 	const selectedFiles = mode === "vhd" ? vhdFiles : containerFile ? [containerFile] : []
 	const canRun = !isBusy && (mode === "vhd" ? vhdFiles.length > 0 : Boolean(containerFile))
-	const keyLabel = keyFile?.name ?? (mode === "option" ? " Built-in" : "Built-in")
+	const keyLabel = keyFile?.name ?? "Built-in"
 
 	const clearResult = useCallback(() => {
 		setResult(null)
@@ -285,33 +287,35 @@ const FsdecryptPage = () => {
 	}, [clearResult])
 
 	return (
-		<div className="relative min-h-0 flex-1 overflow-auto">
-			<Header title="fsdecrypt" />
-			<div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:px-6 sm:py-0">
-				<section className="bg-card text-card-foreground rounded-sm border">
-					<div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+		<Container>
+			<Header
+				title="fsdecrypt"
+			/>
+			<Body size="wide" className="gap-4">
+				<Card className="shrink-0 gap-0 overflow-hidden p-0">
+					<div className="bg-surface-container flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
 						<ModeToggle mode={mode} onChange={handleModeChange} />
 
-						<div className="flex flex-wrap gap-2">
-							<Button onClick={handleRun} disabled={!canRun}>
-								<Zap />
+						<div className="flex flex-wrap items-center gap-2">
+							<Button size="sm" onClick={handleRun} disabled={!canRun}>
+								<LightningIcon className="size-4" />
 								Extract
 							</Button>
 							{isBusy ? (
-								<Button variant="outline" onClick={handleCancel}>
-									<X />
+								<Button variant="tonal" size="sm" onClick={handleCancel}>
+									<XIcon className="size-4" />
 									Cancel
 								</Button>
 							) : (
-								<Button variant="outline" onClick={handleReset}>
-									<RotateCcw />
+								<Button variant="tonal" size="sm" onClick={handleReset}>
+									<ArrowCounterClockwiseIcon className="size-4" />
 									Reset
 								</Button>
 							)}
 						</div>
 					</div>
 
-					<div className="grid gap-4 p-4 xl:grid-cols-[22rem_minmax(0,1fr)_20rem]">
+					<div className="grid gap-3 p-3 sm:p-4 xl:grid-cols-[19rem_minmax(0,1fr)_17rem]">
 						<ControlPanel
 							containerInputRef={containerInputRef}
 							keyInputRef={keyInputRef}
@@ -334,11 +338,11 @@ const FsdecryptPage = () => {
 						/>
 						<BuiltInKeysPanel />
 					</div>
-				</section>
+				</Card>
 
 				<LogPanel logs={logs} terminalRef={terminalRef} />
-			</div>
-		</div>
+			</Body>
+		</Container>
 	)
 }
 

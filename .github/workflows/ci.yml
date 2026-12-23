@@ -130,9 +130,9 @@ jobs:
       - name: build
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 make build
       - name: shell scripts
-        run: bash -n deploy/diana-release.sh deploy/sync-config.sh ../scripts/*.sh
+        run: bash -n deploy/diana-release.sh deploy/backup/diana-backup.sh deploy/sync-config.sh ../scripts/*.sh
       - name: Package the release
-        run: tar czf ../backend-release.tgz bin/diana bin/diana-db bin/diana-read data deploy
+        run: tar czf ../backend-release.tgz bin/diana bin/diana-db bin/diana-read data
       - uses: actions/upload-artifact@v4
         with:
           name: backend-release
@@ -272,11 +272,13 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           id=$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::12}
+          [[ $id =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7,40}$ ]] || { echo "::error::unexpected release id: $id"; exit 1; }
           tmp=$(ssh vultr 'mktemp /tmp/backend-release.XXXXXX')
-          trap 'ssh vultr "rm -f $tmp"' EXIT
+          [[ $tmp =~ ^/tmp/backend-release\.[A-Za-z0-9]+$ ]] || { echo "::error::unexpected remote temp path: $tmp"; exit 1; }
+          trap 'ssh vultr "rm -f -- '\''$tmp'\''"' EXIT
           scp -q backend-release.tgz "vultr:$tmp"
-          ssh -T vultr "sudo -n $HELPER install $tmp $id 5"
-          echo "Backend: deployed `$id`" >> "$GITHUB_STEP_SUMMARY"
+          ssh -T vultr "sudo -n $HELPER install '$tmp' '$id' 5"
+          printf 'Backend: deployed `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back
         if: env.ACTION == 'rollback'
         run: |
@@ -349,11 +351,13 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           id=$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::12}
+          [[ $id =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7,40}$ ]] || { echo "::error::unexpected release id: $id"; exit 1; }
           tmp=$(ssh vultr 'mktemp /tmp/frontend-release.XXXXXX')
-          trap 'ssh vultr "rm -f $tmp"' EXIT
+          [[ $tmp =~ ^/tmp/frontend-release\.[A-Za-z0-9]+$ ]] || { echo "::error::unexpected remote temp path: $tmp"; exit 1; }
+          trap 'ssh vultr "rm -f -- '\''$tmp'\''"' EXIT
           scp -q frontend-release.tgz "vultr:$tmp"
-          ssh -T vultr "sudo -n $HELPER install $tmp $id 5"
-          echo "Frontend: deployed `$id`" >> "$GITHUB_STEP_SUMMARY"
+          ssh -T vultr "sudo -n $HELPER install '$tmp' '$id' 5"
+          printf 'Frontend: deployed `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back
         if: env.ACTION == 'rollback'
         run: |

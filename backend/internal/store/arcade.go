@@ -174,7 +174,8 @@ func (a *ArcadeData) SetArcadeOwnerPermissions(ctx context.Context, arcadeID, us
 
 // GetArcadeByName is ArcadeData.get_arcade_by_name (LIKE %name% on name or nickname).
 func (a *ArcadeData) GetArcadeByName(ctx context.Context, name string) []db.Row {
-	return a.DB.All(ctx, `SELECT * FROM arcade WHERE name LIKE $1 OR nickname LIKE $1`, "%"+name+"%")
+	pat := "%" + escapeLike(name) + "%"
+	return a.DB.All(ctx, `SELECT * FROM arcade WHERE name LIKE $1 ESCAPE '\' OR nickname LIKE $1 ESCAPE '\'`, pat)
 }
 
 // GetArcadesByIp is ArcadeData.get_arcades_by_ip.

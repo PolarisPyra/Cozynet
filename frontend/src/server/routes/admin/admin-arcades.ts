@@ -3,11 +3,22 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
 import { UserRole } from "@/app/shared/types"
-import { keychipSerialSchema } from "@/app/shared/types/validation/auth"
+import { keychipSerialSchema, pcbidSchema } from "@/app/shared/types/validation/auth"
 import { db } from "@/server/db"
-import { validateJson } from "@/server/middleware/validator"
+import { validateJson, validateParams } from "@/server/middleware/validator"
+import { invalidateCacheKey } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { Connection, ResultHeader, Row } from "@/server/db"
+
+const positiveIntParam = z
+	.string()
+	.regex(/^[1-9]\d*$/, "Invalid ID")
+	.transform(Number)
+const arcadeIdParamSchema = z.object({ id: positiveIntParam })
+const arcadeMachineParamSchema = z.object({ id: positiveIntParam, machineId: positiveIntParam })
+
+const isUniqueViolation = (error: unknown): boolean =>
+	typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505"
 
 type ArcadeLookupRow = {
 	id: number
@@ -73,117 +84,173 @@ const AdminArcadeRoutes = new Hono()
 			throw rethrowWithMessage("Failed to find arcade by serial", error)
 		}
 	})
-	.post("/:id/owner", validateJson(z.object({ userId: z.number().int().positive() })), async c => {
-		try {
-			assertAdmin(c.payload.userId, c.payload.permissions)
-			const arcadeId = Number(c.req.param("id"))
-			const { userId: targetUserId } = c.req.valid("json")
-
-			const [targetUsers] = await db.execute<Row[]>("SELECT id, username FROM aime_user WHERE id = ?", [
-				targetUserId
-			])
-			const targetUser = targetUsers[0] as { id: number; username: string | null } | undefined
-			if (!targetUser) throw new HTTPException(404, { message: "Target user not found" })
-
-			const connection = await db.getConnection()
+	.post(
+		"/:id/owner",
+		validateParams(arcadeIdParamSchema),
+		validateJson(z.object({ userId: z.number().int().positive() })),
+		async c => {
 			try {
-				await connection.beginTransaction()
-				const arcade = await getArcadeById(arcadeId, connection)
-				if (!arcade) throw new HTTPException(404, { message: "Arcade not found" })
-				if (!arcade.ownerUser) {
-					throw new HTTPException(409, { message: "The selected arcade has no current owner" })
-				}
-				if (arcade.ownerUser === targetUserId) {
-					throw new HTTPException(409, { message: "This user already owns the selected arcade" })
-				}
-				const [existingOwnership] = await connection.execute<Row[]>(
-					`SELECT 1 FROM arcade_owner WHERE arcade = ? AND "user" = ? LIMIT 1`,
-					[arcadeId, targetUserId]
-				)
-				if (existingOwnership.length > 0) {
-					throw new HTTPException(409, {
-						message: "The selected user already has an arcade_owner record for this arcade"
+				assertAdmin(c.payload.userId, c.payload.permissions)
+				const { id: arcadeId } = c.req.valid("param")
+				const { userId: targetUserId } = c.req.valid("json")
+
+				const [targetUsers] = await db.execute<Row[]>("SELECT id, username FROM aime_user WHERE id = ?", [
+					targetUserId
+				])
+				const targetUser = targetUsers[0] as { id: number; username: string | null } | undefined
+				if (!targetUser) throw new HTTPException(404, { message: "Target user not found" })
+
+				const connection = await db.getConnection()
+				try {
+					await connection.beginTransaction()
+					const arcade = await getArcadeById(arcadeId, connection)
+					if (!arcade) throw new HTTPException(404, { message: "Arcade not found" })
+					if (!arcade.ownerUser) {
+						throw new HTTPException(409, { message: "The selected arcade has no current owner" })
+					}
+					if (arcade.ownerUser === targetUserId) {
+						throw new HTTPException(409, { message: "This user already owns the selected arcade" })
+					}
+					const [existingOwnership] = await connection.execute<Row[]>(
+						`SELECT 1 FROM arcade_owner WHERE arcade = ? AND "user" = ? LIMIT 1`,
+						[arcadeId, targetUserId]
+					)
+					if (existingOwnership.length > 0) {
+						throw new HTTPException(409, {
+							message: "The selected user already has an arcade_owner record for this arcade"
+						})
+					}
+
+					const [result] = await connection.execute<ResultHeader>(
+						`UPDATE arcade_owner SET "user" = ? WHERE arcade = ? AND permissions = 1`,
+						[targetUserId, arcadeId]
+					)
+					if (result.affectedRows !== 1) {
+						throw new HTTPException(409, { message: "The arcade owner changed before reassignment" })
+					}
+
+					await connection.commit()
+					invalidateCacheKey("resp:admin:users")
+					return c.json({
+						success: true,
+						arcadeId,
+						arcadeName: arcade.name,
+						keychipId: arcade.serial,
+						userId: targetUser.id,
+						username: targetUser.username
 					})
+				} catch (error) {
+					await connection.rollback()
+					throw error
+				} finally {
+					connection.release()
 				}
-
-				const [result] = await connection.execute<ResultHeader>(
-					`UPDATE arcade_owner SET "user" = ? WHERE arcade = ? AND permissions = 1`,
-					[targetUserId, arcadeId]
-				)
-				if (result.affectedRows !== 1) {
-					throw new HTTPException(409, { message: "The arcade owner changed before reassignment" })
-				}
-
-				await connection.commit()
-				return c.json({
-					success: true,
-					arcadeId,
-					arcadeName: arcade.name,
-					keychipId: arcade.serial,
-					userId: targetUser.id,
-					username: targetUser.username
-				})
 			} catch (error) {
-				await connection.rollback()
-				throw error
-			} finally {
-				connection.release()
+				throw rethrowWithMessage("Failed to reassign arcade owner", error)
 			}
-		} catch (error) {
-			throw rethrowWithMessage("Failed to reassign arcade owner", error)
 		}
-	})
-	.put("/:id/machine/:machineId", validateJson(z.object({ serial: keychipSerialSchema })), async c => {
-		try {
-			assertAdmin(c.payload.userId, c.payload.permissions)
-			const arcadeId = Number(c.req.param("id"))
-			const machineId = Number(c.req.param("machineId"))
-			const { serial } = c.req.valid("json")
+	)
+	.put(
+		"/:id/machine/:machineId",
+		validateParams(arcadeMachineParamSchema),
+		validateJson(z.object({ serial: keychipSerialSchema })),
+		async c => {
+			try {
+				assertAdmin(c.payload.userId, c.payload.permissions)
+				const { id: arcadeId, machineId } = c.req.valid("param")
+				const { serial } = c.req.valid("json")
 
-			const [machines] = await db.execute<Row[]>("SELECT id FROM machine WHERE id = ? AND arcade = ?", [
-				machineId,
-				arcadeId
-			])
-			if (!machines[0]) throw new HTTPException(404, { message: "Machine not found for this arcade" })
+				const connection = await db.getConnection()
+				try {
+					await connection.beginTransaction()
 
-			const [duplicates] = await db.execute<Row[]>(
-				"SELECT id FROM machine WHERE serial = ? AND id <> ? LIMIT 1",
-				[serial, machineId]
-			)
-			if (duplicates[0]) throw new HTTPException(409, { message: "That PCBID/keychip serial is already in use" })
+					const [machines] = await connection.execute<Row[]>(
+						"SELECT id FROM machine WHERE id = ? AND arcade = ? FOR UPDATE",
+						[machineId, arcadeId]
+					)
+					if (!machines[0]) throw new HTTPException(404, { message: "Machine not found for this arcade" })
 
-			await db.execute<ResultHeader>("UPDATE machine SET serial = ? WHERE id = ? AND arcade = ?", [
-				serial,
-				machineId,
-				arcadeId
-			])
-			return c.json({ success: true, machineId, serial })
-		} catch (error) {
-			throw rethrowWithMessage("Failed to update machine serial", error)
+					const [duplicates] = await connection.execute<Row[]>(
+						"SELECT id FROM machine WHERE serial = ? AND id <> ? LIMIT 1 FOR UPDATE",
+						[serial, machineId]
+					)
+					if (duplicates[0]) {
+						throw new HTTPException(409, { message: "That PCBID/keychip serial is already in use" })
+					}
+
+					await connection.execute<ResultHeader>("UPDATE machine SET serial = ? WHERE id = ? AND arcade = ?", [
+						serial,
+						machineId,
+						arcadeId
+					])
+
+					await connection.commit()
+					invalidateCacheKey("resp:admin:users")
+					return c.json({ success: true, machineId, serial })
+				} catch (error) {
+					await connection.rollback()
+					if (isUniqueViolation(error)) {
+						throw new HTTPException(409, { message: "That PCBID/keychip serial is already in use" })
+					}
+					throw error
+				} finally {
+					connection.release()
+				}
+			} catch (error) {
+				throw rethrowWithMessage("Failed to update machine serial", error)
+			}
 		}
-	})
-	.put("/:id/machine/:machineId/pcbid", validateJson(z.object({ pcbid: z.string() })), async c => {
-		try {
-			assertAdmin(c.payload.userId, c.payload.permissions)
-			const arcadeId = Number(c.req.param("id"))
-			const machineId = Number(c.req.param("machineId"))
-			const { pcbid } = c.req.valid("json")
+	)
+	.put(
+		"/:id/machine/:machineId/pcbid",
+		validateParams(arcadeMachineParamSchema),
+		validateJson(z.object({ pcbid: pcbidSchema })),
+		async c => {
+			try {
+				assertAdmin(c.payload.userId, c.payload.permissions)
+				const { id: arcadeId, machineId } = c.req.valid("param")
+				const { pcbid } = c.req.valid("json")
 
-			const [machines] = await db.execute<Row[]>("SELECT id FROM machine WHERE id = ? AND arcade = ?", [
-				machineId,
-				arcadeId
-			])
-			if (!machines[0]) throw new HTTPException(404, { message: "Machine not found for this arcade" })
+				const connection = await db.getConnection()
+				try {
+					await connection.beginTransaction()
 
-			await db.execute<ResultHeader>("UPDATE machine SET pcbid = ? WHERE id = ? AND arcade = ?", [
-				pcbid,
-				machineId,
-				arcadeId
-			])
-			return c.json({ success: true, machineId, pcbid })
-		} catch (error) {
-			throw rethrowWithMessage("Failed to update machine PCBID", error)
+					const [machines] = await connection.execute<Row[]>(
+						"SELECT id FROM machine WHERE id = ? AND arcade = ? FOR UPDATE",
+						[machineId, arcadeId]
+					)
+					if (!machines[0]) throw new HTTPException(404, { message: "Machine not found for this arcade" })
+
+					const [duplicates] = await connection.execute<Row[]>(
+						"SELECT id FROM machine WHERE pcbid = ? AND id <> ? LIMIT 1 FOR UPDATE",
+						[pcbid, machineId]
+					)
+					if (duplicates[0]) {
+						throw new HTTPException(409, { message: "That PCBID is already in use" })
+					}
+
+					await connection.execute<ResultHeader>("UPDATE machine SET pcbid = ? WHERE id = ? AND arcade = ?", [
+						pcbid,
+						machineId,
+						arcadeId
+					])
+
+					await connection.commit()
+					invalidateCacheKey("resp:admin:users")
+					return c.json({ success: true, machineId, pcbid })
+				} catch (error) {
+					await connection.rollback()
+					if (isUniqueViolation(error)) {
+						throw new HTTPException(409, { message: "That PCBID is already in use" })
+					}
+					throw error
+				} finally {
+					connection.release()
+				}
+			} catch (error) {
+				throw rethrowWithMessage("Failed to update machine PCBID", error)
+			}
 		}
-	})
+	)
 
 export { AdminArcadeRoutes }

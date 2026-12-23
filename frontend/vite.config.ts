@@ -58,18 +58,18 @@ export default defineConfig(({ mode }) => {
 					warn(warning)
 				},
 				output: {
-					entryFileNames: `[name]-${buildHash}.js`,
-					chunkFileNames: `assets/[name]-[hash]-${buildHash}.js`,
+					entryFileNames: `assets/[name]-[hash].js`,
+					chunkFileNames: `assets/[name]-[hash].js`,
 					assetFileNames: assetInfo => {
 						// Keep images/fonts in organized folders
 						const name = assetInfo.name || ""
 						if (/\.(png|jpe?g|gif|svg|webp|avif)$/.test(name)) {
-							return `assets/images/[name]-[hash]-${buildHash}[extname]`
+							return `assets/images/[name]-[hash][extname]`
 						}
 						if (/\.(woff2?|ttf|otf|eot)$/.test(name)) {
-							return `assets/fonts/[name]-[hash]-${buildHash}[extname]`
+							return `assets/fonts/[name]-[hash][extname]`
 						}
-						return `assets/[name]-[hash]-${buildHash}[extname]`
+						return `assets/[name]-[hash][extname]`
 					}
 					// Removed manualChunks - let Vite handle chunking automatically for proper dependency ordering
 				}
@@ -117,15 +117,15 @@ export default defineConfig(({ mode }) => {
 			},
 			port: parseInt(env.CLIENT_PORT) || 3000,
 			cors: {
-				origin: true,
+				origin: ["http://localhost:3000", "http://127.0.0.1:3000"],
 				credentials: true
 			},
-			host: true,
+			host: env.VITE_HOST || "127.0.0.1",
 			strictPort: false // Allow fallback if port is busy
 		},
 		// Optimize dependency pre-bundling
 		optimizeDeps: {
-			include: ["react", "react-dom", "react-router-dom", "@tanstack/react-query", "date-fns", "lucide-react"],
+			include: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
 			exclude: ["@plugin-web-update-notification/vite"]
 		},
 		define: {

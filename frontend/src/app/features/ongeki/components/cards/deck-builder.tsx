@@ -1,11 +1,11 @@
-import { Plus, Save, Trash2 } from "lucide-react"
 import { useMemo } from "react"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { FloppyDiskIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react"
 
-import { CDN } from "@/app/shared/utils/constants"
-import { cn } from "@/app/shared/utils"
+import { Button } from "@/app/shared/components/ui/button"
 import type { DB } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
+import { CDN } from "@/app/shared/utils/constants"
 
 interface DeckBuilderProps {
 	deck: DB.OngekiUserDeck
@@ -36,70 +36,72 @@ export function DeckBuilder({
 	}, [deck, allCards])
 
 	return (
-		<div className="space-y-4">
-			<div className="flex items-center justify-between">
-				<h3 className="text-lg font-semibold">Deck {deck.deckId}</h3>
+		<div className="bg-surface-container-low space-y-5 rounded-[28px] p-5">
+			<div className="flex items-center justify-between gap-4">
+				<h3 className="font-display text-on-surface text-lg font-semibold">Deck {deck.deckId}</h3>
 				<Button size="sm" onClick={onSave} disabled={isSaving}>
-					<Save className="mr-2 h-4 w-4" />
+					<FloppyDiskIcon className="size-[18px]" />
 					{isSaving ? "Saving..." : "Save Deck"}
 				</Button>
 			</div>
 
 			<div className="flex justify-center">
-				<div className="grid grid-cols-3 gap-6 max-w-lg w-full">
-				{slots.map(slot => (
-					<div key={slot.id} className="space-y-2">
-						<div
-							onClick={() => onSlotClick(slot.id)}
-							className={cn(
-								"relative aspect-[3/4] cursor-pointer overflow-hidden rounded-lg border-2 transition-all",
-								activeSlot === slot.id
-									? "border-primary ring-primary/20 ring-4"
-									: "border-muted hover:border-muted-foreground/50",
-								!slot.card && "bg-accent/10 flex items-center justify-center border-dashed"
-							)}
-						>
-							{slot.card ? (
-								<>
-									<img
-										src={`${CDN}/ongeki/card/${slot.card.imagePath}`}
-										alt={slot.card.name || "Card"}
-										className="h-full w-full object-cover"
-									/>
-									<div className="absolute inset-0 bg-black/40 opacity-0 transition-opacity hover:opacity-100 flex items-center justify-center">
-										<p className="text-[10px] font-bold text-white uppercase">Change</p>
+				<div className="grid w-full max-w-lg grid-cols-3 gap-5">
+					{slots.map(slot => (
+						<div key={slot.id} className="space-y-2">
+							<div
+								onClick={() => onSlotClick(slot.id)}
+								className={cn(
+									"m3-spring-fast relative aspect-[3/4] cursor-pointer overflow-hidden rounded-[20px] transition-transform",
+									activeSlot === slot.id
+										? "bg-secondary-container scale-[1.02]"
+										: "hover:scale-[1.02]",
+									!slot.card &&
+										"bg-surface-container hover:bg-surface-container-high flex items-center justify-center"
+								)}
+							>
+								{slot.card ? (
+									<>
+										<img
+											src={`${CDN}/ongeki/card/${slot.card.imagePath}`}
+											alt={slot.card.name || "Card"}
+											className="h-full w-full object-cover"
+										/>
+										<div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity hover:opacity-100">
+											<span className="rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white">
+												Change
+											</span>
+										</div>
+										<Button
+											variant="destructive"
+											size="icon-sm"
+											className="absolute top-1.5 right-1.5 h-7 w-7 rounded-full shadow-md"
+											onClick={e => {
+												e.stopPropagation()
+												onClearSlot(slot.id)
+											}}
+										>
+											<TrashIcon className="size-4" />
+										</Button>
+									</>
+								) : (
+									<div className="text-on-surface-variant text-center">
+										<PlusIcon className="mx-auto mb-1 h-5 w-5" />
+										<p className="text-xs font-medium">Slot {slot.id}</p>
 									</div>
-									<Button
-										variant="destructive"
-										size="icon"
-										className="absolute -top-1 -right-1 h-6 w-6 rounded-full shadow-lg"
-										onClick={(e) => {
-											e.stopPropagation()
-											onClearSlot(slot.id)
-										}}
-									>
-										<Trash2 className="h-3 w-3" />
-									</Button>
-								</>
-							) : (
-								<div className="text-center">
-									<Plus className="text-muted-foreground mx-auto mb-1 h-6 w-6" />
-									<p className="text-muted-foreground text-[10px] font-medium uppercase">Slot {slot.id}</p>
-								</div>
+								)}
+							</div>
+							{slot.card && (
+								<div className="text-on-surface-variant truncate text-center text-xs font-medium">{slot.card.name}</div>
 							)}
 						</div>
-						{slot.card && (
-							<div className="truncate text-center text-[10px] font-medium">
-								{slot.card.name}
-							</div>
-						)}
-					</div>
-				))}
+					))}
+				</div>
 			</div>
-		</div>
+
 			{activeSlot && (
-				<div className="bg-primary/10 rounded-md p-2 text-center text-xs font-medium text-primary animate-pulse">
-					Selecting Card for Slot {activeSlot}...
+				<div className="bg-primary-container text-on-primary-container rounded-full px-4 py-2 text-center text-xs font-semibold">
+					Selecting card for Slot {activeSlot}...
 				</div>
 			)}
 		</div>

@@ -4,6 +4,8 @@ import { toast } from "sonner"
 
 import { useUpdateName } from "@/app/features/ongeki/hooks/use-update-name"
 import { Button } from "@/app/shared/components/ui/button"
+import { Input } from "@/app/shared/components/ui/input"
+import { Label } from "@/app/shared/components/ui/label"
 
 /**
  * Converts half-width ASCII characters to full-width characters
@@ -21,7 +23,6 @@ const UpdateUsernameBox = () => {
 
 	const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const value = e.target.value
-		// Convert to full-width and limit to 8 characters
 		const fullWidthValue = toFullWidth(value).substring(0, 8)
 		setUserName(fullWidthValue)
 	}
@@ -45,29 +46,30 @@ const UpdateUsernameBox = () => {
 	}
 
 	return (
-		<div className="bg-card rounded-sm p-6">
-			<h2 className="text-primary mb-2 text-xl font-semibold">Change Username</h2>
-			<div className="text-primary mb-4 text-sm">Characters will be converted to full-width (全角).</div>
-			<form onSubmit={handleSubmit}>
-				<div className="mb-4">
-					<input
-						id="username"
-						type="text"
-						value={userName}
-						onChange={handleInputChange}
-						className="bg-background text-foreground border-input w-full rounded border p-2"
-						placeholder="Enter new username"
-						required
-						maxLength={8}
-					/>
-				</div>
-				<Button variant="outline" size="sm" disabled={isPending || !userName.trim()} className="w-full">
-					{isPending ? "Updating..." : "Update Username"}
+		<form onSubmit={handleSubmit} className="space-y-1.5">
+			<div className="flex items-center justify-between gap-2">
+				<Label htmlFor="ongeki-username" className="text-on-surface-variant text-xs font-semibold">
+					In-game Name
+				</Label>
+				<span className="text-on-surface-variant/80 font-mono text-[11px]">{userName.length}/8 全角</span>
+			</div>
+			<div className="flex items-center gap-2">
+				<Input
+					id="ongeki-username"
+					type="text"
+					value={userName}
+					onChange={handleInputChange}
+					placeholder="Full-width name"
+					required
+					maxLength={8}
+					className="h-9 rounded-[12px] px-3 text-xs"
+				/>
+				<Button type="submit" size="sm" disabled={isPending || !userName.trim()} className="h-9 w-[74px] shrink-0 px-0">
+					{isPending ? "Saving..." : "Save"}
 				</Button>
-			</form>
-		</div>
+			</div>
+		</form>
 	)
 }
 
 export default UpdateUsernameBox
-

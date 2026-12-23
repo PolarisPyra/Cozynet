@@ -3,12 +3,43 @@ import { Hono } from "hono"
 import { Mai2StaticMusic } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
-import { STATIC_TTL_MS, cached } from "@/server/utils/cache"
+import { STATIC_TTL_MS, cached, cachedJsonResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
+
+export interface Mai2PlaylogMusicMeta {
+	songId: number
+	chartId: number
+	title: string | null
+	difficulty: number | null
+	genre: string | null
+	artist: string | null
+	songVersion: number
+}
+
+export const getMai2EarliestMusicMap = (): Promise<Map<string, Mai2PlaylogMusicMeta>> =>
+	cached("mai2_playlog_music_map", STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(Mai2PlaylogMusicMeta & Row)[]>(
+			`SELECT DISTINCT ON ("songId", "chartId")
+				"songId",
+				"chartId",
+				title,
+				difficulty,
+				genre,
+				artist,
+				version AS "songVersion"
+			FROM mai2_static_music
+			ORDER BY "songId", "chartId", version ASC`
+		)
+		const map = new Map<string, Mai2PlaylogMusicMeta>()
+		for (const row of rows) {
+			map.set(`${row.songId}:${row.chartId}`, row)
+		}
+		return map
+	})
 
 const MaimaiDXStaticMusic = new Hono().get("music", async c => {
 	try {
-		const rows = await cached("mai2_static_music", STATIC_TTL_MS, async () => {
+		return await cachedJsonResponse(c, "mai2_static_music", STATIC_TTL_MS, async () => {
 			const [results] = await db.execute<(Mai2StaticMusic & Row)[]>(
 				`WITH song_versions AS (
                 -- Get the earliest version each song/chart combination appeared in
@@ -38,7 +69,6 @@ const MaimaiDXStaticMusic = new Hono().get("music", async c => {
 			)
 			return results
 		})
-		return c.json(rows)
 	} catch (error) {
 		throw rethrowWithMessage("Failed to get static music", error)
 	}

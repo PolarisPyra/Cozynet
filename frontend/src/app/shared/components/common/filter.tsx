@@ -1,9 +1,15 @@
 import React, { useState } from "react"
 
-import { Check, ChevronDown, Filter as FilterIcon } from "lucide-react"
+import { CaretDownIcon, CheckIcon, FunnelIcon } from "@phosphor-icons/react"
 
 import { Button } from "@/app/shared/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/app/shared/components/ui/dropdown-menu"
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger
+} from "@/app/shared/components/ui/dropdown-menu"
+import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
 import { cn } from "@/app/shared/utils"
 
 export interface FilterOption {
@@ -39,6 +45,7 @@ export const Filter: React.FC<FilterProps> = ({
 	if (filters.length === 0) return null
 
 	const selectedFilterLabel = filters.find(f => f.value === selectedFilter)?.label || placeholder
+	const isActive = Boolean(selectedFilter && selectedFilter !== "all")
 
 	const handleFilterChange = (value: string) => {
 		onFilterChange(value)
@@ -47,36 +54,37 @@ export const Filter: React.FC<FilterProps> = ({
 
 	const filterButton = (
 		<Button
-			variant={variant}
+			variant={isActive ? "tonal" : variant}
 			size={size}
 			className={cn(
-				"flex items-center gap-2 rounded-full font-medium transition-colors hover:cursor-pointer",
-				selectedFilter && selectedFilter !== "all"
-					? "bg-primary text-primary-foreground hover:bg-primary/90 border-transparent"
-					: "bg-secondary/40 hover:bg-secondary/60 border-transparent",
+				"h-9 gap-1.5 rounded-full text-xs font-semibold",
+				!isActive && "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface",
 				className
 			)}
 		>
-			{showIcon && <FilterIcon className="h-4 w-4" />}
+			{isActive ? <CheckIcon weight="bold" className="size-3.5" /> : showIcon && <FunnelIcon className="size-4 opacity-75" />}
 			<span className="hidden sm:inline">{selectedFilterLabel}</span>
-			<ChevronDown className="h-3 w-3 opacity-50" />
+			<CaretDownIcon weight="bold" className="size-3.5 opacity-75" />
 		</Button>
 	)
 
 	const dropdown = (
 		<DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
 			<DropdownMenuTrigger asChild>{filterButton}</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="w-48">
-				{filters.map(filter => (
-					<DropdownMenuItem
-						key={filter.value}
-						onClick={() => handleFilterChange(filter.value)}
-						className="flex cursor-pointer items-center justify-between"
-					>
-						<span>{filter.label}</span>
-						{selectedFilter === filter.value && <Check className="h-4 w-4" />}
-					</DropdownMenuItem>
-				))}
+			<DropdownMenuContent align="end" className="w-52">
+				{filters.map(filter => {
+					const isSelected = selectedFilter === filter.value
+					return (
+						<DropdownMenuItem
+							key={filter.value}
+							onClick={() => handleFilterChange(filter.value)}
+							className={cn("group/menu-item flex cursor-pointer items-center justify-between gap-2", isSelected && "font-semibold")}
+						>
+							<span>{filter.label}</span>
+							<MenuRadioIndicator selected={isSelected} />
+						</DropdownMenuItem>
+					)
+				})}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	)
@@ -84,7 +92,7 @@ export const Filter: React.FC<FilterProps> = ({
 	if (label) {
 		return (
 			<div className={cn("flex items-center gap-2", className)}>
-				<span className="text-muted-foreground text-sm font-medium">{label}</span>
+				<span className="text-on-surface-variant text-xs font-semibold">{label}</span>
 				{dropdown}
 			</div>
 		)

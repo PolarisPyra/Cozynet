@@ -64,30 +64,47 @@ function ChartContainer({
 	)
 }
 
+const SAFE_CSS_IDENT = /^[a-zA-Z0-9_-]+$/
+const SAFE_CSS_COLOR =
+	/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color)\([0-9a-zA-Z.,%\s/-]+\)|var\(--[a-zA-Z0-9_-]+\))$/
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
 	const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color)
 
-	if (!colorConfig.length) {
+	if (!colorConfig.length || !SAFE_CSS_IDENT.test(id)) {
+		return null
+	}
+
+	const css = Object.entries(THEMES)
+		.map(([theme, prefix]) => {
+			const declarations = colorConfig
+				.map(([key, itemConfig]) => {
+					if (!SAFE_CSS_IDENT.test(key)) {
+						return null
+					}
+					const rawColor = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color
+					const color = rawColor?.trim()
+					if (!color || !SAFE_CSS_COLOR.test(color)) {
+						return null
+					}
+					return `  --color-${key}: ${color};`
+				})
+				.filter((line): line is string => line !== null)
+				.join("\n")
+
+			return declarations ? `${prefix} [data-chart=${id}] {\n${declarations}\n}` : ""
+		})
+		.filter(Boolean)
+		.join("\n")
+
+	if (!css) {
 		return null
 	}
 
 	return (
 		<style
 			dangerouslySetInnerHTML={{
-				__html: Object.entries(THEMES)
-					.map(
-						([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-	.map(([key, itemConfig]) => {
-		const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color
-		return color ? `  --color-${key}: ${color};` : null
-	})
-	.join("\n")}
-}
-`
-					)
-					.join("\n")
+				__html: css
 			}}
 		/>
 	)
@@ -151,7 +168,7 @@ function ChartTooltipContent({
 	return (
 		<div
 			className={cn(
-				"border-border/50 bg-background grid min-w-[8rem] items-start gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs shadow-xl",
+				"bg-surface-container-highest grid min-w-[8rem] items-start gap-1.5 rounded-[12px] px-2.5 py-1.5 text-xs shadow-xl",
 				className
 			)}
 		>

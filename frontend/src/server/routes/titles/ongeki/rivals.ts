@@ -7,29 +7,51 @@ import { validateJson } from "@/server/middleware/validator"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
+const INT32_MAX = 2_147_483_647
+const MAX_RIVALS = 20
+
 const OngekiRivalsRoutes = new Hono()
 	.post(
 		"add",
 		validateJson(
 			z.object({
-				rivalUserId: z.number().int().positive()
+				rivalUserId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
 			try {
-				const userId = c.payload.userId
+				const { userId, versions } = c.payload
+				const version = versions.ongeki_version
 				const { rivalUserId } = c.req.valid("json")
+
+				if (rivalUserId === userId) {
+					throw new HTTPException(400, { message: "Cannot add yourself as a rival" })
+				}
+
+				const [targetProfile] = await db.execute<Row[]>(
+					`SELECT 1 FROM ongeki_profile_data WHERE "user" = ? AND version = ? LIMIT 1`,
+					[rivalUserId, version]
+				)
+				if (targetProfile.length === 0) {
+					throw new HTTPException(404, { message: "Rival not found" })
+				}
+
+				const [countRows] = await db.execute<({ count: number } & Row)[]>(
+					`SELECT COUNT(*) AS count FROM ongeki_profile_rival WHERE "user" = ?`,
+					[userId]
+				)
+				if ((countRows[0]?.count ?? 0) >= MAX_RIVALS) {
+					throw new HTTPException(400, { message: `Maximum of ${MAX_RIVALS} rivals reached` })
+				}
 
 				const [results] = await db.execute<ResultHeader>(
 					`
 						INSERT INTO ongeki_profile_rival ("user", "rivalUserId")
 						VALUES (?, ?)
+						ON CONFLICT DO NOTHING
 					`,
 					[userId, rivalUserId]
 				)
-				if (results.affectedRows === 0) {
-					throw new HTTPException(500, { message: "Insert failed" })
-				}
 				return c.json(results)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to add rival", error)
@@ -41,7 +63,7 @@ const OngekiRivalsRoutes = new Hono()
 		"remove",
 		validateJson(
 			z.object({
-				rivalUserId: z.number().int().positive()
+				rivalUserId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -56,9 +78,6 @@ const OngekiRivalsRoutes = new Hono()
 					`,
 					[userId, rivalUserId]
 				)
-				if (results.affectedRows === 0) {
-					throw new HTTPException(500, { message: "Delete failed" })
-				}
 				return c.json(results)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to remove rival", error)
@@ -134,6 +153,8 @@ const OngekiRivalsRoutes = new Hono()
          			FROM ongeki_profile_data
          			WHERE version = ?
          			AND "user" != ?
+         			ORDER BY "user" ASC
+         			LIMIT 500
 				`,
 				[version, userId]
 			)

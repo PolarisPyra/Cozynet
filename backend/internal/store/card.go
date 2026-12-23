@@ -86,16 +86,16 @@ func (c *CardData) GetCardByChipId(ctx context.Context, chipID int64) db.Row {
 	return c.DB.One(ctx, `SELECT * FROM aime_card WHERE chip_id = $1`, chipID)
 }
 
-// SetChipIdByAccessCode is CardData.set_chip_id_by_access_code.
+// SetChipIdByAccessCode sets chip_id only if it is currently NULL.
 func (c *CardData) SetChipIdByAccessCode(ctx context.Context, accessCode string, chipID int64) {
-	if !c.DB.Update(ctx, "aime_card", jsonx.O("chip_id", chipID), "access_code = ?", accessCode) {
+	if !c.DB.Run(ctx, `UPDATE aime_card SET chip_id = $1 WHERE access_code = $2 AND chip_id IS NULL`, chipID, accessCode) {
 		c.Log.Errorf("Failed to update chip ID to %d for %s", chipID, accessCode)
 	}
 }
 
-// SetIdmByAccessCode is CardData.set_idm_by_access_code.
+// SetIdmByAccessCode sets idm only if it is currently NULL or empty.
 func (c *CardData) SetIdmByAccessCode(ctx context.Context, accessCode, idm string) {
-	if !c.DB.Update(ctx, "aime_card", jsonx.O("idm", idm), "access_code = ?", accessCode) {
+	if !c.DB.Run(ctx, `UPDATE aime_card SET idm = $1 WHERE access_code = $2 AND (idm IS NULL OR idm = '')`, idm, accessCode) {
 		c.Log.Errorf("Failed to update IDm to %s for %s", idm, accessCode)
 	}
 }

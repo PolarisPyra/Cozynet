@@ -72,7 +72,7 @@ func (r *reader) read(ctx context.Context) error {
 	for _, d := range []string{"chara", "jacket", "plate", "frame", "icon"} {
 		p := "titles/mai2/img/" + d
 		if !exists(p) {
-			if err := os.MkdirAll(p, 0o777); err != nil {
+			if err := os.MkdirAll(p, 0o755); err != nil {
 				return err
 			}
 		}
@@ -627,6 +627,10 @@ func (r *reader) extractAssetBundleImages(ctx context.Context, dir string) {
 			continue
 		}
 		mName, _ := s["m_Name"].(string)
+		if mName == "" || strings.ContainsAny(mName, "/\\") || strings.Contains(mName, "..") {
+			r.log.Warnf("Skipping sprite with unsafe name %q", mName)
+			continue
+		}
 		assetType, assetID, ok := assetBundleImageName(mName)
 		if !ok {
 			continue
@@ -714,10 +718,15 @@ func (r *reader) loadTableRaw(dir, file string, key []byte) ([]tableRow, error) 
 	if err != nil {
 		return nil, err
 	}
+	defer zr.Close()
 	zr.Multistream(false)
-	inflated, err := io.ReadAll(zr)
+	const maxTableInflated = 64 << 20
+	inflated, err := io.ReadAll(io.LimitReader(zr, maxTableInflated+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(inflated) > maxTableInflated {
+		return nil, fmt.Errorf("table %s exceeds maximum decompressed size", file)
 	}
 	if len(inflated) > 0x12 {
 		inflated = inflated[0x12:] // lop off the junk at the beginning

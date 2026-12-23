@@ -1,11 +1,10 @@
 import { Badge } from "@/app/shared/components/ui/badge"
-import { Separator } from "@/app/shared/components/ui/separator"
 import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
-import { CDN } from "@/app/shared/utils/constants"
 import { Mai2StaticMusic } from "@/app/shared/types"
-import { formatMaimaiLevel, maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
 import { cn } from "@/app/shared/utils"
+import { CDN } from "@/app/shared/utils/constants"
+import { formatMaimaiLevel, maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
 
 interface MaimaiDxSongInfoCardProps {
 	score: Mai2StaticMusic
@@ -23,31 +22,29 @@ export function MaimaiDxSongInfoCard({
 	const isUtage = song.songId && song.songId > 100000
 
 	return (
-		<div className={cn("bg-card border-border flex min-h-[180px] flex-col rounded-lg border p-3 shadow-sm transition-all hover:shadow-md")}>
-			<div className="flex items-start gap-3 mb-2">
-				<div className="relative h-16 w-16 flex-shrink-0">
-					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-md" />}
+		<div className="bg-surface-container-low flex h-full min-h-[180px] flex-col rounded-[24px] p-4">
+			<div className="mb-3 flex items-start gap-3">
+				<div className="relative size-16 shrink-0">
+					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[14px]" />}
 					<img
-						width={72}
-						height={72}
+						width={64}
+						height={64}
 						src={`${CDN}/${jacketArt}/${song.jacketPath}`}
 						alt={song.title ?? ""}
-						className="h-16 w-16 flex-shrink-0 rounded-md object-cover"
+						className="size-16 shrink-0 rounded-[14px] object-cover"
 						onLoad={onImageLoad}
 						style={{ display: imageLoaded ? "block" : "none" }}
 					/>
 				</div>
 				<div className="min-w-0 flex-1">
-					<h3 className="text-foreground text-base font-semibold leading-snug break-words line-clamp-2 mb-1">
+					<h3 className="font-display text-on-surface mb-1 line-clamp-2 text-sm leading-snug font-semibold break-words">
 						{song.title}
 					</h3>
-					<div className="text-muted-foreground mb-0.5 line-clamp-1 text-xs">
-						{song.artist || "Unknown"}
-					</div>
-					<div className="text-muted-foreground text-xs whitespace-nowrap">{song.genre || "N/A"}</div>
+					<div className="text-on-surface-variant mb-0.5 line-clamp-1 text-xs">{song.artist || "Unknown"}</div>
+					<div className="text-on-surface-variant/80 text-xs whitespace-nowrap">{song.genre || "N/A"}</div>
 				</div>
 			</div>
-			<div className="flex min-h-[2rem] flex-wrap items-start gap-2 mb-2">
+			<div className="mt-auto flex min-h-7 flex-wrap items-start gap-1.5 pt-1">
 				{(song.charts || []).map((c, idx) => {
 					const levelData = formatMaimaiLevel(c, Boolean(isUtage))
 
@@ -56,9 +53,9 @@ export function MaimaiDxSongInfoCard({
 							key={`${String(c.chartId)}-${String(c.difficulty)}-${idx}`}
 							variant="outline"
 							className={cn(
-								"inline-flex h-6 items-center rounded-md border-2 px-2.5 py-0.5 text-xs font-bold",
+								"h-6 px-2.5 text-xs font-semibold tabular-nums",
 								isUtage
-									? "border-blue-500"
+									? "bg-blue-500/15 text-blue-700 dark:bg-blue-400/18 dark:text-blue-300"
 									: levelColorBadge
 										? levelColorBadge(c.chartId ?? undefined)
 										: maimaiDxBadgeColors(c.difficulty ?? 0)
@@ -69,7 +66,6 @@ export function MaimaiDxSongInfoCard({
 					)
 				})}
 			</div>
-			<Separator className="my-1.5" />
 		</div>
 	)
 }

@@ -47,8 +47,14 @@ export interface Connection extends Executor {
 	release(): void
 }
 
+const POSITIONAL_CACHE_MAX = 1000
+const positionalCache = new Map<string, string>()
+
 /** Rewrites mysql-style `?` placeholders to `$n`, leaving strings, quoted identifiers and comments alone. */
 export function toPositional(sql: string): string {
+	const cached = positionalCache.get(sql)
+	if (cached !== undefined) return cached
+
 	let out = ""
 	let n = 0
 	for (let i = 0; i < sql.length; i++) {
@@ -73,6 +79,11 @@ export function toPositional(sql: string): string {
 			out += ch
 		}
 	}
+
+	if (positionalCache.size >= POSITIONAL_CACHE_MAX) {
+		positionalCache.delete(positionalCache.keys().next().value!)
+	}
+	positionalCache.set(sql, out)
 	return out
 }
 
@@ -111,7 +122,7 @@ export const pool = new pg.Pool({
 	// PG* variables (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE, PGSSLMODE) are read by pg
 	// itself; DATABASE_URL takes precedence when set.
 	connectionString: process.env.DATABASE_URL || undefined,
-	max: Number(process.env.DB_POOL_SIZE) || (isProd ? 10 : 5),
+	max: Number(process.env.DB_POOL_SIZE) || (isProd ? 20 : 10),
 	idleTimeoutMillis: 30_000,
 	connectionTimeoutMillis: 5_000,
 	application_name: "cozynet"

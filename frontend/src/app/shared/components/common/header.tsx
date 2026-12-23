@@ -1,90 +1,51 @@
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode } from "react"
 
-import { useAccentColor } from "@/app/shared/components/accent-color-provider"
-import { Card, CardHeader, CardTitle } from "@/app/shared/components/ui/card"
-import { Separator } from "@/app/shared/components/ui/separator"
 import { SidebarTrigger } from "@/app/shared/components/ui/sidebar"
 
 import { Search, type SearchProps } from "./search"
 import { ModeToggle } from "./theme-switcher"
-import { cn } from "../../utils/cn"
 
 type HeaderProps = {
-	title: string
+	title: ReactNode
 	description?: string
 	searchProps?: SearchProps
 	actions?: ReactNode
 }
 
 const Header = ({ title, description, searchProps, actions }: HeaderProps) => {
-	const accentColor = useAccentColor()
-	const [isScrolled, setIsScrolled] = useState(false)
-
-	useEffect(() => {
-		const handleScroll = () => {
-			setIsScrolled(window.scrollY > 10)
-		}
-
-		window.addEventListener("scroll", handleScroll)
-		return () => window.removeEventListener("scroll", handleScroll)
-	}, [])
-
 	return (
-		<div
-			className={`sticky top-0 z-50 mb-4 transition-all duration-300 ${isScrolled ? "shadow-lg backdrop-blur-md bg-background/80" : "bg-background"
-				}`}
-		>
-			<style>{`
-				[data-sidebar="trigger"] svg {
-					color: ${accentColor} !important;
-				}
-			`}</style>
-			<Card className="w-full gap-0 rounded-none border-b border-none bg-transparent py-0 shadow-none">
-				<CardHeader
-					className={`flex flex-col gap-3 pr-3 pl-3 transition-all duration-300 sm:flex-row sm:items-center sm:justify-between sm:pr-4 sm:pl-4 lg:pr-6 lg:pl-6 ${isScrolled ? "py-1.5 sm:py-2" : "py-2 sm:py-3"
-						}`}
-				>
-					<div className="flex items-center justify-between gap-2 sm:justify-start">
-						<div className="flex min-w-0 items-center gap-2">
-							<SidebarTrigger className="bg-background hover:bg-accent hover:text-accent-foreground flex-shrink-0 cursor-pointer transition-none" />
-							<div className="flex flex-col min-w-0">
-								<CardTitle
-									className={cn(
-										"truncate border-none font-semibold transition-all duration-300",
-										isScrolled ? "text-base sm:text-lg" : "text-lg sm:text-xl"
-									)}
-								>
-									{title}
-								</CardTitle>
-								{description && !isScrolled && (
-									<div className="text-muted-foreground hidden truncate text-[10px] font-normal sm:block">
-										{description}
-									</div>
-								)}
-							</div>
-						</div>
-						<div className="flex items-center gap-2 sm:hidden">
-							<ModeToggle />
+		<header className="bg-surface/90 md:bg-surface-container-lowest/90 sticky top-0 z-40 shrink-0 backdrop-blur-md">
+			<div className="flex min-h-16 w-full flex-col justify-center gap-3 px-4 py-3 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-0 md:px-3">
+				<div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
+					<div className="flex min-w-0 items-center gap-3.5">
+						<SidebarTrigger variant="tonal" className="size-10 shrink-0" />
+						<div className="flex min-w-0 flex-col">
+							<h1 className="font-display text-on-surface truncate text-lg font-bold sm:text-xl">
+								{title}
+							</h1>
+							{description && (
+								<p className="text-on-surface-variant hidden truncate text-xs sm:block">{description}</p>
+							)}
 						</div>
 					</div>
+					<div className="flex items-center gap-2 sm:hidden">
+						<ModeToggle />
+					</div>
+				</div>
 
-					<div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
-						{actions && <div className="flex items-center justify-end gap-1.5 sm:gap-2">{actions}</div>}
-						{searchProps && (
-							<div className="w-full sm:w-52 lg:w-64">
-								<Search {...searchProps} />
-							</div>
-						)}
-						<div className="flex items-center justify-end gap-2 sm:gap-3">
-							<Separator orientation="vertical" className="hidden h-6! sm:block" />
-							<div className="hidden sm:block">
-								<ModeToggle />
-							</div>
+				<div className="flex w-full flex-col items-stretch gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:gap-2.5">
+					{actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+					{searchProps && (
+						<div className="w-full sm:w-64 lg:w-72 2xl:w-80">
+							<Search {...searchProps} />
 						</div>
+					)}
+					<div className="hidden items-center gap-2 sm:flex">
+						<ModeToggle />
 					</div>
-				</CardHeader>
-			</Card>
-		</div>
+				</div>
+			</div>
+		</header>
 	)
 }
 

@@ -1,7 +1,8 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useAvatarPending } from "@/app/features/chunithm/components/userbox/avatar-pending-context"
 import { AvatarSlot, useCurrentAvatar, useSearchAvatarItems } from "@/app/features/chunithm/hooks/userbox/avatar"
+import { M3SoftBurstShape } from "@/app/shared/components/ui/m3-shapes"
 import { CDN } from "@/app/shared/utils/constants"
 
 const staticPath = `${CDN}/chunithm/avatarStatic`
@@ -10,21 +11,44 @@ const nonStaticPath = `${CDN}/chunithm/avatar`
 const maybeImg = (path?: string) => (path && path.trim() && !path.endsWith("/") ? <img src={path} alt="" /> : null)
 
 export function AvatarPreview() {
+	const stageRef = useRef<HTMLDivElement>(null)
+	const [avatarScale, setAvatarScale] = useState(0.82)
 	const { data: currentAvatar } = useCurrentAvatar()
 	const { pendingSelections } = useAvatarPending()
-	// Fetch all items to resolve pending IDs
 	const { data: allItemsData } = useSearchAvatarItems({ category: null, locked: null })
 	const allItems = useMemo(() => allItemsData?.items ?? [], [allItemsData])
 
-	// Create optimistic avatar by merging currentAvatar with pending selections
+	useEffect(() => {
+		const el = stageRef.current
+		if (!el) return
+
+		const updateScale = (width: number, height: number) => {
+			if (width <= 0 || height <= 0) return
+			const fitScale = Math.min((width - 20) / 292, (height - 16) / 364)
+			const clamped = Math.max(0.42, Math.min(1.75, Math.round(fitScale * 100) / 100))
+			setAvatarScale(prev => (prev === clamped ? prev : clamped))
+		}
+
+		const rect = el.getBoundingClientRect()
+		updateScale(rect.width, rect.height)
+
+		const observer = new ResizeObserver(entries => {
+			const entry = entries[0]
+			if (!entry) return
+			updateScale(entry.contentRect.width, entry.contentRect.height)
+		})
+
+		observer.observe(el)
+		return () => observer.disconnect()
+	}, [])
+
 	const optimisticAvatar = useMemo(() => {
 		if (!currentAvatar) return null
 
 		const optimistic = { ...currentAvatar }
 
-		// Replace slots with pending selections if they exist
 		Object.entries(pendingSelections).forEach(([slot, id]) => {
-			const item = allItems.find(item => item.avatarAccessoryId === id)
+			const item = allItems.find(entry => entry.avatarAccessoryId === id)
 			if (item) {
 				optimistic[slot as AvatarSlot] = item
 			}
@@ -82,15 +106,17 @@ export function AvatarPreview() {
 	}, [optimisticAvatar, currentAvatar])
 
 	return (
-		<div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg">
-			<div className="avatar_group relative z-10 flex h-full w-full items-center justify-center">
+		<div
+			ref={stageRef}
+			className="bg-surface-container relative flex h-56 w-full shrink-0 items-center justify-center overflow-hidden rounded-[22px] sm:aspect-square sm:h-auto sm:w-52 md:w-60 lg:aspect-square lg:min-h-[11rem] lg:w-full lg:max-h-[42%]"
+		>
+			<M3SoftBurstShape className="text-primary/[0.08] pointer-events-none absolute inset-4 size-[calc(100%-2rem)]" />
+			<div className="relative z-10 flex h-full w-full items-center justify-center">
 				<div
-					className="avatar_base"
+					className="avatar_base shrink-0"
 					style={{
-						transform: "scale(1.1)",
-						display: "flex",
-						justifyContent: "center",
-						alignItems: "center"
+						transform: `scale(${avatarScale}) translateY(-4px)`,
+						transformOrigin: "center center"
 					}}
 				>
 					<div className="avatar_back">{maybeImg(avatarImages.back)}</div>

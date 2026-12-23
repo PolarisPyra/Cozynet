@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import * as MenubarPrimitive from "@radix-ui/react-menubar"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { CaretRightIcon, CheckIcon, CircleIcon } from "@phosphor-icons/react"
 
 import { cn } from "@/app/shared/utils"
 
@@ -9,7 +9,7 @@ function Menubar({ className, ...props }: React.ComponentProps<typeof MenubarPri
 	return (
 		<MenubarPrimitive.Root
 			data-slot="menubar"
-			className={cn("bg-background flex h-9 items-center gap-1 rounded-md border p-1 shadow-xs", className)}
+			className={cn("bg-surface-container flex h-9 items-center gap-1 rounded-full p-1", className)}
 			{...props}
 		/>
 	)
@@ -59,7 +59,7 @@ function MenubarContent({
 				alignOffset={alignOffset}
 				sideOffset={sideOffset}
 				className={cn(
-					"bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[12rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded-md border p-1 shadow-md",
+					"bg-surface-container-high text-on-surface data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[12rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded-[20px] p-1.5 shadow-xl",
 					className
 				)}
 				{...props}
@@ -109,7 +109,7 @@ function MenubarCheckboxItem({
 		>
 			<span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
 				<MenubarPrimitive.ItemIndicator>
-					<CheckIcon className="size-4" />
+					<CheckIcon className="size-[18px]" />
 				</MenubarPrimitive.ItemIndicator>
 			</span>
 			{children}
@@ -129,7 +129,7 @@ function MenubarRadioItem({ className, children, ...props }: React.ComponentProp
 		>
 			<span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
 				<MenubarPrimitive.ItemIndicator>
-					<CircleIcon className="size-2 fill-current" />
+					<CircleIcon weight="fill" className="size-2.5" />
 				</MenubarPrimitive.ItemIndicator>
 			</span>
 			{children}
@@ -197,7 +197,7 @@ function MenubarSubTrigger({
 			{...props}
 		>
 			{children}
-			<ChevronRightIcon className="ml-auto h-4 w-4" />
+			<CaretRightIcon weight="bold" className="ml-auto size-3.5" />
 		</MenubarPrimitive.SubTrigger>
 	)
 }
@@ -207,7 +207,7 @@ function MenubarSubContent({ className, ...props }: React.ComponentProps<typeof 
 		<MenubarPrimitive.SubContent
 			data-slot="menubar-sub-content"
 			className={cn(
-				"bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded-md border p-1 shadow-lg",
+				"bg-surface-container-high text-on-surface data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded-[20px] p-1.5 shadow-xl",
 				className
 			)}
 			{...props}

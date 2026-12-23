@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, ChangeEvent } from "react"
 import { toast } from "sonner"
-import { DateTime } from "luxon"
 import type { DB, ChunithmPlaylog } from "@/app/shared/types"
+import { parseJstTimestampToMillis } from "@/app/shared/utils/datetime"
 import type { KamaiPbScore, KamaiChartDefinition, KamaiFileFormat } from "@/app/shared/types/kamai"
 import { useChunithmSongs, useScoreImporter } from "@/app/features/chunithm/hooks"
 import type { ChunithmKamaiImportScore } from "./use-score-importer"
@@ -56,7 +56,7 @@ const getExistingPlaylogKey = (score: ChunithmPlaylog) => {
 	const musicId = score.musicId ?? 0
 	const difficulty = score.chartId ?? score.level ?? -1
 	const scoreValue = score.score ?? 0
-	const timestamp = score.userPlayDate ? DateTime.fromSQL(score.userPlayDate, { zone: "Asia/Tokyo" }).toMillis() : null
+	const timestamp = parseJstTimestampToMillis(score.userPlayDate)
 	
 	return `${musicId}:${difficulty}:${scoreValue}${timestamp ? `:${timestamp}` : ""}`
 }

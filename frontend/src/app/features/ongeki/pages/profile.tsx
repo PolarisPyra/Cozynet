@@ -1,14 +1,18 @@
 import { useMemo } from "react"
 
+import { UserCircleIcon } from "@phosphor-icons/react"
+
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import { useOngekiProfile, useOngekiRatingColor, useOngekiVersion } from "@/app/features/ongeki/hooks"
 import Header from "@/app/shared/components/common/header"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/app/shared/components/ui/card"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
-import { Body, Container } from "@/app/shared/pages/layout/layout"
-import { convertOngekiRating } from "@/app/shared/utils/profile-rating-utils"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { formatOngekiProfileDate } from "@/app/shared/utils/ongeki"
+import { convertOngekiRating } from "@/app/shared/utils/profile-rating-utils"
+import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
 interface StatRowProps {
 	label: string
@@ -16,27 +20,19 @@ interface StatRowProps {
 }
 
 const StatRow = ({ label, children }: StatRowProps) => (
-	<div className="border-border flex items-center justify-between border-b pb-3 last:border-b-0 last:pb-0">
-		<span className="text-primary text-base font-medium">{label}</span>
-		<div className="flex items-center gap-2">{children}</div>
+	<div className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
+		<span className="text-on-surface-variant text-sm">{label}</span>
+		<div className="flex items-center gap-2 text-sm font-medium">{children}</div>
 	</div>
 )
 
-interface DateBadgesProps {
-	dateString: string | null
-}
-
-const DateBadges = ({ dateString }: DateBadgesProps) => {
+const DateBadges = ({ dateString }: { dateString: string | null }) => {
 	const { date, time } = formatOngekiProfileDate(dateString)
 	return (
-		<>
-			<Badge variant="secondary" className="h-6 rounded-sm">
-				{date}
-			</Badge>
-			<Badge variant="secondary" className="h-6 rounded-sm">
-				{time}
-			</Badge>
-		</>
+		<div className="flex items-center gap-1.5 tabular-nums">
+			<Badge variant="secondary">{date}</Badge>
+			<Badge variant="outline">{time}</Badge>
+		</div>
 	)
 }
 
@@ -48,37 +44,29 @@ interface PlayerRatingDisplayProps {
 }
 
 const PlayerRatingDisplay = ({ rating, version, isRefreshOrAbove, colorName }: PlayerRatingDisplayProps) => (
-	<>
+	<div className="flex items-center gap-2.5 tabular-nums">
 		{rating > 0 && version ? (
-			<OngekiRatingColors rating={rating} version={version} decimals={isRefreshOrAbove ? 3 : 2} />
+			<span className="font-display text-lg font-bold">
+				<OngekiRatingColors rating={rating} version={version} decimals={isRefreshOrAbove ? 3 : 2} />
+			</span>
 		) : (
-			<span className="text-foreground text-base font-semibold">-</span>
+			<span className="text-on-surface text-sm font-semibold">-</span>
 		)}
-		{colorName && (
-			<Badge variant="secondary" className="h-6 rounded-sm">
-				{colorName}
-			</Badge>
-		)}
-	</>
+		{colorName && <Badge variant="secondary">{colorName}</Badge>}
+	</div>
 )
 
-const LoadingState = () => (
-	<Container>
-		<Header title="Profile Overview" />
-		<div className="flex h-[calc(100vh-64px)] items-center justify-center">
-			<Spinner size={24} />
-		</div>
-	</Container>
-)
+const VersionLogoBadge = ({ version }: { version: number | null }) => {
+	if (!version) return null
+	const logo = getOngekiLogo.getLogo(version)
+	if (!logo) return null
 
-const NoDataState = () => (
-	<Container>
-		<Header title="Profile Overview" />
-		<div className="flex h-[calc(100vh-64px)] items-center justify-center">
-			<p className="text-primary">No profile data available</p>
+	return (
+		<div className="bg-surface-container inline-flex items-center rounded-full px-3 py-1.5">
+			<img src={logo} alt="Version Logo" className="max-h-5 w-auto object-contain" />
 		</div>
-	</Container>
-)
+	)
+}
 
 const OngekiProfile = () => {
 	const { user } = useAuth()
@@ -95,19 +83,55 @@ const OngekiProfile = () => {
 
 	const ratingColor = useOngekiRatingColor(playerRating)
 
-	if (isLoading) return <LoadingState />
-	if (!profile) return <NoDataState />
+	if (isLoading) {
+		return (
+			<Container>
+				<Header title="Profile" />
+				<Body size="narrow">
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={28} />
+					</div>
+				</Body>
+			</Container>
+		)
+	}
 
-	const displayName = profile.userName || user?.username || "Player"
+	if (!profile) {
+		return (
+			<Container>
+				<Header title="Profile" />
+				<Body size="narrow">
+					<EmptyState
+						icon={<UserCircleIcon className="h-5 w-5" />}
+						title="No profile data available"
+						description="Play O.N.G.E.K.I. on a connected cabinet to initialize your player profile."
+						className="flex-1"
+					/>
+				</Body>
+			</Container>
+		)
+	}
+
+	const displayName = (profile.userName || user?.username || "Player").trim()
 
 	return (
 		<Container>
-			<Header title={`${displayName}'s ONGEKI Profile`} />
-			<Body>
-				<div className="w-full">
-					<div className="bg-card border-border rounded-md border p-4 shadow-sm">
-						<h2 className="text-foreground mb-4 text-xl font-bold">Player Stats</h2>
-						<div className="space-y-3">
+			<Header
+				title={
+					<span className="flex min-w-0 items-baseline gap-2">
+						<span className="truncate">{`${displayName}'s`}</span>
+						<span className="shrink-0">Profile</span>
+					</span>
+				}
+			/>
+			<Body size="narrow">
+				<Card>
+					<CardHeader className="flex flex-row items-center justify-between gap-4">
+						<CardTitle>Player Stats</CardTitle>
+						<VersionLogoBadge version={version} />
+					</CardHeader>
+					<CardContent>
+						<div className="bg-surface-container space-y-1 rounded-[20px] px-4 py-3">
 							<StatRow label="Player Rating">
 								<PlayerRatingDisplay
 									rating={playerRating}
@@ -123,8 +147,8 @@ const OngekiProfile = () => {
 								<DateBadges dateString={profile.lastPlayDate} />
 							</StatRow>
 						</div>
-					</div>
-				</div>
+					</CardContent>
+				</Card>
 			</Body>
 		</Container>
 	)

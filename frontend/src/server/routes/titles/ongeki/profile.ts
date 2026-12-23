@@ -3,8 +3,9 @@ import { Hono } from "hono"
 import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
-import { cachedPlaylog } from "@/server/utils/cache"
+import { cachedPlaylogResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
+import { getOngekiLatestMusicMap } from "./music"
 
 const OngekiProfileRoutes = new Hono()
 	.get("", async c => {
@@ -32,9 +33,10 @@ const OngekiProfileRoutes = new Hono()
 			const { userId, versions } = c.payload
 			const version = versions.ongeki_version
 
-			const results = await cachedPlaylog(c, "ongeki_score_playlog", userId, String(version), async () => {
-				const [rows] = await db.execute<Row[]>(
-					`
+			return await cachedPlaylogResponse(c, "ongeki_score_playlog", userId, String(version), async () => {
+				const [[rows], musicMap] = await Promise.all([
+					db.execute<Row[]>(
+						`
 	                SELECT
 	                    csp.id,
 	                    csp."userPlayDate",
@@ -47,6 +49,7 @@ const OngekiProfileRoutes = new Hono()
 	                    csp."playerRating",
 	                    csp."isAllBreak",
 	                    csp."musicId",
+	                    csp.level AS "playLevel",
 	                    csp."isFullBell",
 	                    csp."techScore",
 	                    csp."battleScore",
@@ -66,14 +69,6 @@ const OngekiProfileRoutes = new Hono()
 	                    best."clearStatus" as "bestClearStatus",
 	                    best."platinumScoreMax" as "bestPlatinumScoreMax",
 	                    best."platinumScoreStar" as "bestPlatinumScoreStar",
-	                    csm."chartId",
-	                    csm.title,
-	                    csm.level,
-	                    csm.genre,
-	                    csm."jacketPath",
-	                    csm."noteCount",
-	                    csm.artist,
-	                    sv.earliest_version,
 	                    CASE
 	                        WHEN csp."placeId" IS NULL
 	                            AND csp."placeName" IS NULL
@@ -89,28 +84,35 @@ const OngekiProfileRoutes = new Hono()
 	                    ON best."user" = csp."user"
 	                    AND best."musicId" = csp."musicId"
 	                    AND best.level = csp.level
-	                INNER JOIN (
-	                    SELECT "songId", "chartId", MAX(version) as latest_version, MIN(version) as earliest_version
-	                    FROM ongeki_static_music
-	                    WHERE version <= ?
-	                    GROUP BY "songId", "chartId"
-	                ) sv ON csp."musicId" = sv."songId" AND csp.level = sv."chartId"
-	                JOIN ongeki_static_music csm
-	                    ON csp."musicId" = csm."songId"
-	                    AND csp.level = csm."chartId"
-	                    AND csm.version = sv.latest_version
 	                WHERE
 	                    csp."user" = ?
 	                ORDER BY
 	                    csp."userPlayDate" DESC;
 	                    `,
-					[version, userId]
-				)
-				return rows
-			})
-			if (results === null) return c.body(null, 304)
+						[userId]
+					),
+					getOngekiLatestMusicMap(version)
+				])
 
-			return c.json(results)
+				const enriched = []
+				for (const row of rows) {
+					const music = musicMap.get(`${row.musicId}:${row.playLevel}`)
+					if (!music) continue
+					const { playLevel: _playLevel, ...rest } = row
+					enriched.push({
+						...rest,
+						chartId: music.chartId,
+						title: music.title,
+						level: music.level,
+						genre: music.genre,
+						jacketPath: music.jacketPath,
+						noteCount: music.noteCount,
+						artist: music.artist,
+						earliest_version: music.earliest_version
+					})
+				}
+				return enriched
+			})
 		} catch (error) {
 			throw rethrowWithMessage("Failed to fetch ongeki playlog", error)
 		}

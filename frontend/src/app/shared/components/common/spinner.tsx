@@ -1,20 +1,20 @@
+import { M3LoadingIndicator } from "@/app/shared/components/ui/m3-shapes"
+import { cn } from "@/app/shared/utils"
+
 interface SpinnerProps {
 	size?: number
 	color?: string
 	className?: string
 }
 
-const Spinner = ({ size = 20, color = "currentColor", className = "" }: SpinnerProps) => {
+const Spinner = ({ size = 44, color, className }: SpinnerProps) => {
+	const isInline = color === "currentColor" || size < 24
+	const normalizedSize = isInline ? size : Math.max(size, 44)
 	return (
-		<div
-			className={`rounded-full border-2 border-t-transparent ${className}`}
-			style={{
-				width: size,
-				height: size,
-				borderColor: color,
-				borderTopColor: "transparent",
-				animation: "spin 1s linear infinite"
-			}}
+		<M3LoadingIndicator
+			size={normalizedSize}
+			contained={!isInline}
+			className={cn(isInline && "text-current", className)}
 		/>
 	)
 }

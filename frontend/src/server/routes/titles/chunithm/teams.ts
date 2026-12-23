@@ -8,11 +8,19 @@ import { rethrowWithMessage } from "@/server/utils/error"
 import { DB } from "@/app/shared/types"
 import type { ResultHeader, Row } from "@/server/db"
 
+const INT32_MAX = 2_147_483_647
+const MAX_TEAMS = 500
+// eslint-disable-next-line no-control-regex
+const NO_CONTROL_CHARS_RE = /^[^\x00-\x1F\x7F]+$/
+
 const ChunithmTeamsRoutes = new Hono()
 
 	.get("teams", async c => {
 		try {
-			const [results] = await db.execute<(DB.ChuniProfileTeam & Row)[]>(`SELECT * FROM chuni_profile_team`)
+			const [results] = await db.execute<(Pick<DB.ChuniProfileTeam, "id" | "teamName" | "teamPoint"> & Row)[]>(
+				`SELECT id, "teamName", "teamPoint" FROM chuni_profile_team ORDER BY id ASC LIMIT ?`,
+				[MAX_TEAMS]
+			)
 			return c.json(results)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get teams", error)
@@ -23,7 +31,7 @@ const ChunithmTeamsRoutes = new Hono()
 		"updateteam",
 		validateJson(
 			z.object({
-				teamId: z.number().int().positive()
+				teamId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -49,7 +57,7 @@ const ChunithmTeamsRoutes = new Hono()
 				)
 				return c.json(result)
 			} catch (error) {
-				throw rethrowWithMessage("Failed to remove favorite", error)
+				throw rethrowWithMessage("Failed to update team", error)
 			}
 		}
 	)
@@ -58,15 +66,27 @@ const ChunithmTeamsRoutes = new Hono()
 		"addteam",
 		validateJson(
 			z.object({
-				teamName: z.string().trim().min(1).max(32)
+				teamName: z
+					.string()
+					.trim()
+					.min(1)
+					.max(32)
+					.regex(NO_CONTROL_CHARS_RE, "Team name contains invalid characters")
 			})
 		),
 		async c => {
 			try {
 				const { teamName } = c.req.valid("json")
 
+				const [countRows] = await db.execute<({ count: number } & Row)[]>(
+					`SELECT COUNT(*) AS count FROM chuni_profile_team`
+				)
+				if ((countRows[0]?.count ?? 0) >= MAX_TEAMS) {
+					throw new HTTPException(400, { message: "Maximum number of teams reached" })
+				}
+
 				const [existingTeam] = await db.execute<Row[]>(
-					`SELECT id FROM chuni_profile_team WHERE "teamName" = ?`,
+					`SELECT id FROM chuni_profile_team WHERE LOWER("teamName") = LOWER(?)`,
 					[teamName]
 				)
 
@@ -80,6 +100,9 @@ const ChunithmTeamsRoutes = new Hono()
 
 				return c.json(insert)
 			} catch (error) {
+				if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505") {
+					throw new HTTPException(409, { message: "Team already exists" })
+				}
 				throw rethrowWithMessage("Failed to add team", error)
 			}
 		}

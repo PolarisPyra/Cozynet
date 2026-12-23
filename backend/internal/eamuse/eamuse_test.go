@@ -261,6 +261,36 @@ func TestCrypt(t *testing.T) {
 	}
 }
 
+func TestRedactEamuseXML(t *testing.T) {
+	in := `<call><cardmng pass="1234" passwd="5678" pin="9999"/><eacoin><passwd __type="str">4321</passwd><pin>0000</pin></eacoin></call>`
+	out := redactEamuseXML(in)
+	for _, secret := range []string{"1234", "5678", "9999", "4321", "0000"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("secret %q leaked in redacted XML: %s", secret, out)
+		}
+	}
+}
+
+func TestPinRateLimit(t *testing.T) {
+	const cardID int64 = 9999991
+	clearPinFailures(cardID)
+	t.Cleanup(func() { clearPinFailures(cardID) })
+
+	for i := 0; i < pinMaxFailures; i++ {
+		if ok, limited := verifyCardPin(cardID, "1234", "0000"); ok || limited {
+			t.Fatalf("attempt %d: ok=%v limited=%v", i, ok, limited)
+		}
+	}
+	// Even the right PIN must be blocked once the limit is reached.
+	if ok, limited := verifyCardPin(cardID, "1234", "1234"); ok || !limited {
+		t.Fatalf("after limit: ok=%v limited=%v, want false/true", ok, limited)
+	}
+	clearPinFailures(cardID)
+	if ok, limited := verifyCardPin(cardID, "1234", "1234"); !ok || limited {
+		t.Fatalf("after reset: ok=%v limited=%v, want true/false", ok, limited)
+	}
+}
+
 func randHexT(n int) string {
 	b := make([]byte, n/2)
 	rand.Read(b)

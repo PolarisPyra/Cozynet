@@ -14,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/PolarisPyra/diana/backend/internal/config"
@@ -30,6 +31,26 @@ type BillingServlet struct {
 	CfgDir string
 	Data   *store.Data
 	Log    *logging.Logger
+
+	keyMu   sync.Mutex
+	keyPath string
+	key     *rsa.PrivateKey
+}
+
+func (b *BillingServlet) signingKey() (*rsa.PrivateKey, error) {
+	path := b.Cfg.Billing.SigningKey()
+	b.keyMu.Lock()
+	defer b.keyMu.Unlock()
+	if b.key != nil && b.keyPath == path {
+		return b.key, nil
+	}
+	k, err := loadSigningKey(path)
+	if err != nil {
+		return nil, err
+	}
+	b.keyPath = path
+	b.key = k
+	return k, nil
 }
 
 // NewBilling builds the servlet. The Python logger level was
@@ -207,6 +228,16 @@ func parseBillingInfo(d *jsonx.Obj) (*billingInfo, error) {
 	if p.err != nil {
 		return nil, p.err
 	}
+	if bi.playcnt < 0 || bi.playcnt > 0xFFFFFFFF ||
+		bi.playlimit < 0 || bi.playlimit > 0xFFFFFFFF ||
+		bi.nearfull < 0 || bi.nearfull > 0xFFFFFFFF {
+		return nil, fmt.Errorf("ValueError('billing counters out of uint32 range')")
+	}
+	for i := 0; i < len(bi.keychipid); i++ {
+		if bi.keychipid[i] < 0x20 || bi.keychipid[i] >= 0x7f {
+			return nil, fmt.Errorf("ValueError('invalid keychipid characters')")
+		}
+	}
 	return bi, nil
 }
 
@@ -325,7 +356,7 @@ func (b *BillingServlet) HandleBillingRequest(w http.ResponseWriter, r *http.Req
 		b.Log.Debugf("request %s", pyRepr(parts))
 	}
 
-	key, err := loadSigningKey(b.Cfg.Billing.SigningKey())
+	key, err := b.signingKey()
 	if err != nil {
 		b.Log.Errorf("Failed to load billing signing key %s: %v", b.Cfg.Billing.SigningKey(), err)
 		internalError(w)
@@ -348,6 +379,11 @@ func (b *BillingServlet) HandleBillingRequest(w http.ResponseWriter, r *http.Req
 	}
 
 	gamever := jsonx.PyFloat(req.gamever)
+	if !b.Cfg.Server.AllowUnregisteredSerials() && !store.ValidateKeychipFormat(req.keychipid) {
+		b.Log.Warnf("Malformed serial %s attempted billing checkin from %s for %s v%s.", req.keychipid, requestIP, req.gameid, gamever)
+		text(w, fmt.Sprintf("result=1&requestno=%d&message=Keychip Serial bad\r\n", req.requestno))
+		return
+	}
 	machine := b.Data.Arcade.GetMachine(ctx, req.keychipid, 0)
 	if machine == nil && !b.Cfg.Server.AllowUnregisteredSerials() {
 		msg := fmt.Sprintf("Unrecognised serial %s attempted billing checkin from %s for %s v%s.", req.keychipid, requestIP, req.gameid, gamever)
@@ -373,12 +409,16 @@ func (b *BillingServlet) HandleBillingRequest(w http.ResponseWriter, r *http.Req
 		b.Log.Warnf("%d unsent tracelogs", req.traceleft)
 	}
 	kcPlaylimit, kcNearfull := req.playlimit, req.nearfull
-	// Python looped on "while req.playcnt > req.playlimit", which never
-	// ends once it is entered (the request hung). The intent is raising the
-	// limit in 1024 steps until it covers the play count.
-	for req.playcnt > kcPlaylimit {
-		kcPlaylimit += 1024
-		kcNearfull += 1024
+	if req.playcnt > kcPlaylimit {
+		steps := (req.playcnt - kcPlaylimit + 1023) / 1024
+		delta := steps * 1024
+		if kcPlaylimit > 0xFFFFFFFF-delta || kcNearfull > 0xFFFFFFFF-delta {
+			b.Log.Errorf("int too big to convert (playlimit %d, nearfull %d, playcnt %d)", kcPlaylimit, kcNearfull, req.playcnt)
+			internalError(w)
+			return
+		}
+		kcPlaylimit += delta
+		kcNearfull += delta
 	}
 	playlimit := kcPlaylimit
 	nearfull := kcNearfull + req.billingtype*0x00010000

@@ -17,6 +17,7 @@ const DYNAMIC_MAX_ENTRIES_FIELD = 0x18
 const DYNAMIC_BLOCK_SIZE_FIELD = 0x20
 const DYNAMIC_PARENT_UNIQUE_ID_OFFSET = 0x28
 const BAT_UNUSED = 0xffffffff
+const MAX_BAT_ENTRIES = 4_194_304
 
 const MBR_SIGNATURE = [0x55, 0xaa]
 const MBR_PARTITION_TABLE_OFFSET = 0x1be
@@ -133,6 +134,12 @@ async function parseSparseLayout(
 	const batOffset = readBeU64(header, DYNAMIC_BAT_OFFSET_FIELD)
 	const maxEntries = readBeU32(header, DYNAMIC_MAX_ENTRIES_FIELD)
 	const blockSize = readBeU32(header, DYNAMIC_BLOCK_SIZE_FIELD)
+	if (blockSize <= 0) {
+		throw new Error(`${file.name} has an invalid dynamic VHD block size (${blockSize})`)
+	}
+	if (maxEntries > MAX_BAT_ENTRIES) {
+		throw new Error(`${file.name} has too many dynamic VHD BAT entries (${maxEntries})`)
+	}
 	const rawBat = await readFileRange(file, batOffset, maxEntries * 4)
 	const bat = new Uint32Array(maxEntries)
 

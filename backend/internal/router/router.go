@@ -150,7 +150,7 @@ func (rr *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			alt.Path += "/"
 		}
-		if alt.Path != "" && alt.Path != r.URL.Path {
+		if alt.Path != "" && alt.Path != r.URL.Path && !strings.HasPrefix(alt.Path, "//") && !strings.HasPrefix(alt.Path, "/\\") {
 			r2 := r.Clone(r.Context())
 			r2.URL = &alt
 			if ar, _, ok := rr.match(r2); ar != nil && ok {

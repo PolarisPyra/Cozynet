@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { Heart } from "lucide-react"
-import { useNavigate, useParams } from "react-router-dom"
+import { GearSixIcon, HeartIcon } from "@phosphor-icons/react"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import FavoriteCard from "@/app/features/chunithm/components/favorite-card"
-import { useAddFavorite, useChunithmSongs, useChunithmVersion, useFavorites, useRemoveFavorite } from "@/app/features/chunithm/hooks"
+import {
+	useAddFavorite,
+	useChunithmSongs,
+	useChunithmVersion,
+	useFavorites,
+	useRemoveFavorite
+} from "@/app/features/chunithm/hooks"
 import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
-import { STANDARD_PAGE_SIZE } from "@/app/shared/constants/pagination"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
-import { Body, CardGrid, Container } from "@/app/shared/pages/layout/layout"
+import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, CardGrid, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { DB } from "@/app/shared/types"
 import { CDN } from "@/app/shared/utils/constants"
 
@@ -73,22 +79,28 @@ export default function ChunithmFavorites() {
 			}))
 	}, [songs, searchQuery, deepLinkedSongId])
 
-	const { page, setPage, totalPages, paged } = usePagination(filtered, STANDARD_PAGE_SIZE, [searchQuery, deepLinkedSongId])
+	const viewport = useViewportContent({
+		grid: { minWidth: 280, minHeight: 100, gap: 12, minCols: 2, maxCols: 4, minRows: 2, maxRows: 8, fallback: 15 },
+		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+	})
+
+	const pageSize = density === "list" ? viewport.listPageSize : viewport.gridPageSize
+	const { page, setPage, totalPages, paged } = usePagination(filtered, pageSize, [searchQuery, deepLinkedSongId])
 
 	const handleToggle = (targetSongId: number) => {
 		const isFavorited = favoriteSongIds.some(favorite => favorite.favId === targetSongId)
 
 		if (isFavorited) {
 			removeFavorite(targetSongId, {
-				onSuccess: () => toast.success("Removed"),
-				onError: () => toast.error("Failed")
+				onSuccess: () => toast.success("Removed from favorites"),
+				onError: () => toast.error("Failed to remove favorite")
 			})
 			return
 		}
 
 		addFavorite(targetSongId, {
-			onSuccess: () => toast.success("Added"),
-			onError: () => toast.error("Failed")
+			onSuccess: () => toast.success("Added to favorites"),
+			onError: () => toast.error("Failed to add favorite")
 		})
 	}
 
@@ -99,7 +111,17 @@ export default function ChunithmFavorites() {
 			<Container>
 				<Header title="Favorites" />
 				<Body>
-					<div className="text-muted-foreground py-20 text-center">Set your version first</div>
+					<EmptyState
+						icon={<GearSixIcon className="h-5 w-5" />}
+						title="Game version not configured"
+						description="Select your active CHUNITHM version in settings to manage favorites."
+						action={
+							<Button asChild size="sm">
+								<Link to="/chunithm/settings">Open Settings</Link>
+							</Button>
+						}
+						className="flex-1"
+					/>
 				</Body>
 			</Container>
 		)
@@ -110,8 +132,8 @@ export default function ChunithmFavorites() {
 			<Container>
 				<Header title="Favorites" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={24} />
 					</div>
 				</Body>
 			</Container>
@@ -130,106 +152,104 @@ export default function ChunithmFavorites() {
 						navigate(`/chunithm/favorites/${item.id}`)
 						setSearchQuery("")
 					},
-					placeholder: "Search...",
-					emptyMessage: "No songs.",
+					placeholder: "Search songs...",
+					emptyMessage: "No songs found.",
 					groupLabel: "Songs",
 					recentStorageKey: "recent:chunithm:favorites"
 				}}
 			/>
 
-			<Body>
-				<div className="mb-4 flex flex-col gap-4">
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<div className="flex items-center gap-2">
-							{deepLinkedSongId != null && (
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() => navigate("/chunithm/favorites")}
-									className="h-8 text-xs"
-								>
-									Show All Songs
-								</Button>
-							)}
-						</div>
+			<Body className="gap-3.5">
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+					<div className="flex items-center gap-2">
+						{deepLinkedSongId != null && (
+							<Button variant="tonal" size="sm" onClick={() => navigate("/chunithm/favorites")}>
+								Show All Songs
+							</Button>
+						)}
 					</div>
-
-					<div className="flex justify-start">
-						<DensityToggle density={density} onChange={setDensity} />
-					</div>
+					<DensityToggle density={density} onChange={setDensity} />
 				</div>
-				{filtered.length === 0 ? (
-					<div className="text-muted-foreground py-20 text-center">No songs found</div>
-				) : density === "list" ? (
-					<>
-						<div className="bg-card overflow-hidden rounded-lg border">
-							<Table className="min-w-[800px] w-full">
-								<colgroup>
-									<col className="w-16" />
-									<col className="w-[68%]" />
-									<col className="w-[16%]" />
-									<col className="w-[12%]" />
-								</colgroup>
 
-								<TableHeader className="[&_tr]:bg-muted/35">
-									<TableRow>
-										<TableHead>Jacket</TableHead>
-										<TableHead>Song</TableHead>
-										<TableHead>ID</TableHead>
-										<TableHead className="text-right">Favorite</TableHead>
-									</TableRow>
-								</TableHeader>
+				<div ref={viewport.containerRef} className="flex min-h-0 flex-1 flex-col">
+					{filtered.length === 0 ? (
+						<EmptyState
+							icon={<HeartIcon className="h-5 w-5" />}
+							title="No songs found"
+							description="Try another search query or reset the current song filter."
+							className="flex-1"
+						/>
+					) : density === "list" ? (
+						<Table className="min-w-[520px]">
+							<TableHeader>
+								<TableRow>
+									<TableHead>Song</TableHead>
+									<TableHead className="w-28">ID</TableHead>
+									<TableHead className="w-24 text-right">Favorite</TableHead>
+								</TableRow>
+							</TableHeader>
 
-								<TableBody>
-									{paged.map(song => {
-										const isFavorited = favoriteSongIds.some(favorite => favorite.favId === song.songId)
+							<TableBody>
+								{paged.map(song => {
+									const isFavorited = favoriteSongIds.some(favorite => favorite.favId === song.songId)
 
-										return (
-											<TableRow key={song.songId}>
-												<TableCell className="h-16">
+									return (
+										<TableRow key={song.songId}>
+											<TableCell className="max-w-96">
+												<div className="flex items-center gap-3">
 													<img
 														src={`${CDN}/chunithm/jacket/${song.jacketPath}`}
 														alt={song.title}
-														width={44}
-														height={44}
-														className="block size-11 shrink-0 rounded-sm object-cover"
+														width={40}
+														height={40}
+														className="block size-10 shrink-0 rounded-[10px] object-cover"
 													/>
-												</TableCell>
-
-												<TableCell className="h-16 max-w-96 truncate text-sm font-semibold leading-none">
-													{song.title}
-												</TableCell>
-
-												<TableCell className="text-muted-foreground h-16 leading-none">{song.songId}</TableCell>
-
-												<TableCell className="h-16 text-right leading-none">
-													<Button
-														variant="ghost"
-														size="sm"
-														onClick={() => handleToggle(song.songId)}
-														className="h-8 px-2"
+													<div
+														title={song.title}
+														className="font-display text-on-surface min-w-0 truncate text-sm leading-tight font-semibold"
 													>
-														<Heart
-															fill={isFavorited ? "currentColor" : "none"}
-															className={isFavorited ? "h-4 w-4 text-red-500" : "text-muted-foreground h-4 w-4"}
-														/>
-													</Button>
-												</TableCell>
-											</TableRow>
-										)
-									})}
-								</TableBody>
-							</Table>
-						</div>
+														{song.title}
+													</div>
+												</div>
+											</TableCell>
 
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				) : (
-					<>
+											<TableCell className="text-on-surface-variant font-mono text-xs tabular-nums">
+												{song.songId}
+											</TableCell>
+
+											<TableCell className="text-right">
+												<Button
+													variant={isFavorited ? "tonal" : "ghost"}
+													size="icon-sm"
+													onClick={() => handleToggle(song.songId)}
+													aria-label={isFavorited ? `Remove ${song.title} from favorites` : `Add ${song.title} to favorites`}
+													aria-pressed={isFavorited}
+													className={isFavorited ? "bg-error-container text-on-error-container hover:bg-error-container/85" : undefined}
+												>
+													<HeartIcon
+														weight={isFavorited ? "fill" : "duotone"}
+														className={isFavorited ? "size-[18px]" : "text-on-surface-variant size-[18px]"}
+													/>
+												</Button>
+											</TableCell>
+										</TableRow>
+									)
+								})}
+							</TableBody>
+						</Table>
+					) : viewport.gridStyle ? (
+						<div style={viewport.gridStyle} className="grid min-h-0 flex-1 gap-3">
+							{paged.map(song => (
+								<FavoriteCard
+									key={song.songId}
+									score={song}
+									favoriteSongIds={favoriteSongIds}
+									onToggleFavorite={handleToggle}
+									density={density}
+								/>
+							))}
+						</div>
+					) : (
 						<CardGrid className="auto-rows-fr lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3">
 							{paged.map(song => (
 								<FavoriteCard
@@ -241,14 +261,12 @@ export default function ChunithmFavorites() {
 								/>
 							))}
 						</CardGrid>
+					)}
+				</div>
 
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				)}
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

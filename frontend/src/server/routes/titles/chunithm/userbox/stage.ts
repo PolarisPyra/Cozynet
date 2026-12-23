@@ -4,77 +4,84 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson, validateParams } from "@/server/middleware/validator"
+import {
+	STATIC_TTL_MS,
+	cached,
+	cachedUserJsonResponse,
+	hasWebPermission,
+	invalidateUserResponsePrefix
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
-interface StageItem {
+interface StaticStage {
 	stageId: number
 	imagePath: string
 	label: string
-	locked: boolean
-	equipped?: boolean
 }
 
-async function getCurrentStage(userId: number, version: number): Promise<StageItem[]> {
-	if (Number(version) === 19) {
-		const [result] = await db.execute<(StageItem & Row)[]>(
-			`
-				SELECT
-					dsn."stageId",
-					dsn."imagePath",
-					dsn.name AS label,
-					CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-					1 AS equipped
-				FROM chuni_profile_data cpd
-				INNER JOIN cozynet_static_chuni_stages dsn
-					ON dsn."stageId" = cpd."stageId"
-					AND dsn.version <= ?
-				LEFT JOIN chuni_item_item cii
-					ON cii."itemId" = dsn."stageId"
-					AND cii."user" = ?
-					AND cii."itemKind" = 13
-				LEFT JOIN chuni_static_opts cso
-					ON dsn.opt = cso.id
-				LEFT JOIN cozynet_web_permissions dwp
-					ON dwp."user" = ?
-				WHERE cpd."user" = ?
-					AND cpd.version = ?
-					AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-					AND dsn.name != 'Linked VERSE'
-			`,
-			[version, userId, userId, userId, version]
-		)
-		return result
-	}
+interface StaticStageCatalog {
+	items: StaticStage[]
+	byId: Map<number, StaticStage>
+}
 
-	const [result] = await db.execute<(StageItem & Row)[]>(
-		`
-			SELECT
+const INT32_MAX = 2_147_483_647
+const boundedIdParam = z
+	.string()
+	.regex(/^\d{1,10}$/)
+	.transform(Number)
+	.refine(n => Number.isSafeInteger(n) && n >= 0 && n <= INT32_MAX, {
+		message: "Invalid stage ID"
+	})
+
+const USERBOX_TTL_MS = 60 * 1000
+
+const getStaticStageCatalog = (version: number, allowed: boolean): Promise<StaticStageCatalog> =>
+	cached(`static_chuni_stage:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(StaticStage & Row)[]>(
+			`SELECT
 				dsn."stageId",
 				dsn."imagePath",
-				dsn.name AS label,
-				CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-				1 AS equipped
-			FROM chuni_profile_data cpd
-			INNER JOIN cozynet_static_chuni_stages dsn
-				ON dsn."stageId" = cpd."stageId"
-				AND dsn.version <= ?
-			LEFT JOIN chuni_item_item cii
-				ON cii."itemId" = dsn."stageId"
-				AND cii."user" = ?
-				AND cii."itemKind" = 13
-			LEFT JOIN chuni_static_opts cso
-				ON dsn.opt = cso.id
-			LEFT JOIN cozynet_web_permissions dwp
-				ON dwp."user" = ?
-			WHERE cpd."user" = ?
-				AND cpd.version = ?
-				AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
+				dsn.name AS label
+			FROM cozynet_static_chuni_stages dsn
+			LEFT JOIN chuni_static_opts cso ON dsn.opt = cso.id
+			WHERE dsn.version <= ?
+				AND (cso.name IS NULL OR ((?::boolean OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
 				AND dsn.name != 'Linked VERSE'
-		`,
-		[version, userId, userId, userId, version]
+			ORDER BY dsn."stageId" DESC`,
+			[version, allowed]
+		)
+		const byId = new Map<number, StaticStage>()
+		for (const row of rows) {
+			if (!byId.has(row.stageId)) byId.set(row.stageId, row)
+		}
+		return { items: rows, byId }
+	})
+
+async function getCurrentStage(userId: number, version: number, allowed: boolean) {
+	const [[profileRows], catalog] = await Promise.all([
+		db.execute<({ stageId: number | null } & Row)[]>(
+			`SELECT "stageId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+			[userId, version]
+		),
+		getStaticStageCatalog(version, allowed)
+	])
+	const stageId = profileRows[0]?.stageId
+	if (stageId == null) return null
+	const item = catalog.byId.get(stageId)
+	if (!item) return null
+
+	const [owned] = await db.execute<Row[]>(
+		`SELECT 1 FROM chuni_item_item WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 13`,
+		[userId, stageId]
 	)
-	return result
+	return {
+		stageId: item.stageId,
+		imagePath: item.imagePath,
+		label: item.label,
+		locked: owned.length === 0,
+		equipped: true
+	}
 }
 
 const routes = new Hono()
@@ -82,13 +89,14 @@ const routes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
+			const allowed = await hasWebPermission(userId)
 
-			const result = await getCurrentStage(userId, version)
-			if (result.length === 0) {
-				return c.json(null)
-			}
-
-			return c.json(result[0])
+			return await cachedUserJsonResponse(
+				c,
+				`userbox:chuni_stage:${userId}:${version}:${allowed}:current`,
+				USERBOX_TTL_MS,
+				() => getCurrentStage(userId, version, allowed)
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get current stage", error)
 		}
@@ -97,7 +105,7 @@ const routes = new Hono()
 		"",
 		validateJson(
 			z.object({
-				stageId: z.number().int().positive()
+				stageId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -107,13 +115,11 @@ const routes = new Hono()
 				const { stageId } = c.req.valid("json")
 
 				const [ownership] = await db.execute<Row[]>(
-					`
-						SELECT 1
-						FROM chuni_item_item
-						WHERE "user" = ?
-							AND "itemId" = ?
-							AND "itemKind" = 13
-					`,
+					`SELECT 1
+					FROM chuni_item_item
+					WHERE "user" = ?
+						AND "itemId" = ?
+						AND "itemKind" = 13`,
 					[userId, stageId]
 				)
 
@@ -124,17 +130,17 @@ const routes = new Hono()
 				}
 
 				await db.execute<ResultHeader>(
-					`
-						UPDATE chuni_profile_data
-						SET "stageId" = ?
-						WHERE "user" = ?
-							AND version = ?
-					`,
+					`UPDATE chuni_profile_data
+					SET "stageId" = ?
+					WHERE "user" = ?
+						AND version = ?`,
 					[stageId, userId, version]
 				)
 
-				const result = await getCurrentStage(userId, version)
-				return c.json(result[0])
+				invalidateUserResponsePrefix(`userbox:chuni_stage:${userId}:`)
+				const allowed = await hasWebPermission(userId)
+				const result = await getCurrentStage(userId, version, allowed)
+				return c.json(result)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to update stage", error)
 			}
@@ -153,280 +159,54 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
+				const allowed = await hasWebPermission(userId)
 				const { filter } = c.req.valid("json")
 				const { locked } = filter
 
-				if (Number(version) === 19) {
-					if (locked === true) {
-						const [items] = await db.execute<(StageItem & { total_count: number } & Row)[]>(
-							`
-								SELECT
-									dsn."stageId",
-									dsn."imagePath",
-									dsn.name AS label,
-									CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-									CASE
-										WHEN cpd."stageId" = dsn."stageId"
-											AND cpd."user" = ?
-											AND cpd.version = ?
-										THEN 1
-										ELSE 0
-									END AS equipped,
-									COUNT(*) OVER() AS total_count
-								FROM cozynet_static_chuni_stages dsn
-								LEFT JOIN chuni_item_item cii
-									ON cii."itemId" = dsn."stageId"
-									AND cii."user" = ?
-									AND cii."itemKind" = 13
-								LEFT JOIN chuni_profile_data cpd
-									ON cpd."stageId" = dsn."stageId"
-									AND cpd."user" = ?
-									AND cpd.version = ?
-								LEFT JOIN chuni_static_opts cso
-									ON dsn.opt = cso.id
-								LEFT JOIN cozynet_web_permissions dwp
-									ON dwp."user" = ?
-								WHERE dsn.version <= ?
-									AND cii."user" IS NULL
-									AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-									AND dsn.name != 'Linked VERSE'
-								ORDER BY
-									locked DESC,
-									dsn."stageId" DESC
-							`,
-							[userId, version, userId, userId, version, userId, version]
-						)
-						const totalCount = items.length > 0 ? items[0].total_count : 0
-						return c.json({
-							items: items.map(({ total_count, ...item }) => item),
-							total: totalCount
-						})
+				return await cachedUserJsonResponse(
+					c,
+					`userbox:chuni_stage:${userId}:${version}:${allowed}:search:${locked}`,
+					USERBOX_TTL_MS,
+					async () => {
+						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
+							getStaticStageCatalog(version, allowed),
+							db.execute<({ itemId: number } & Row)[]>(
+								`SELECT "itemId" FROM chuni_item_item WHERE "user" = ? AND "itemKind" = 13`,
+								[userId]
+							),
+							db.execute<({ stageId: number | null } & Row)[]>(
+								`SELECT "stageId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+								[userId, version]
+							)
+						])
+
+						const owned = new Set<number>()
+						for (const r of ownedRows) owned.add(r.itemId)
+						const equippedId = profileRows[0]?.stageId ?? null
+
+						const lockedItems = []
+						const unlockedItems = []
+
+						for (const item of catalog.items) {
+							const isLocked = !owned.has(item.stageId)
+							if (locked === true && !isLocked) continue
+							if (locked === false && isLocked) continue
+
+							const entry = {
+								stageId: item.stageId,
+								imagePath: item.imagePath,
+								label: item.label,
+								locked: isLocked,
+								equipped: equippedId === item.stageId
+							}
+							if (isLocked) lockedItems.push(entry)
+							else unlockedItems.push(entry)
+						}
+
+						const items = lockedItems.concat(unlockedItems)
+						return { items, total: items.length }
 					}
-
-					if (locked === false) {
-						const [items] = await db.execute<(StageItem & { total_count: number } & Row)[]>(
-							`
-								SELECT
-									dsn."stageId",
-									dsn."imagePath",
-									dsn.name AS label,
-									CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-									CASE
-										WHEN cpd."stageId" = dsn."stageId"
-											AND cpd."user" = ?
-											AND cpd.version = ?
-										THEN 1
-										ELSE 0
-									END AS equipped,
-									COUNT(*) OVER() AS total_count
-								FROM cozynet_static_chuni_stages dsn
-								LEFT JOIN chuni_item_item cii
-									ON cii."itemId" = dsn."stageId"
-									AND cii."user" = ?
-									AND cii."itemKind" = 13
-								LEFT JOIN chuni_profile_data cpd
-									ON cpd."stageId" = dsn."stageId"
-									AND cpd."user" = ?
-									AND cpd.version = ?
-								LEFT JOIN chuni_static_opts cso
-									ON dsn.opt = cso.id
-								LEFT JOIN cozynet_web_permissions dwp
-									ON dwp."user" = ?
-								WHERE dsn.version <= ?
-									AND cii."user" IS NOT NULL
-									AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-									AND dsn.name != 'Linked VERSE'
-								ORDER BY
-									locked DESC,
-									dsn."stageId" DESC
-							`,
-							[userId, version, userId, userId, version, userId, version]
-						)
-						const totalCount = items.length > 0 ? items[0].total_count : 0
-						return c.json({
-							items: items.map(({ total_count, ...item }) => item),
-							total: totalCount
-						})
-					}
-
-					const [items] = await db.execute<(StageItem & { total_count: number } & Row)[]>(
-						`
-							SELECT
-								dsn."stageId",
-								dsn."imagePath",
-								dsn.name AS label,
-								CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-								CASE
-									WHEN cpd."stageId" = dsn."stageId"
-										AND cpd."user" = ?
-										AND cpd.version = ?
-									THEN 1
-									ELSE 0
-								END AS equipped,
-								COUNT(*) OVER() AS total_count
-							FROM cozynet_static_chuni_stages dsn
-							LEFT JOIN chuni_item_item cii
-								ON cii."itemId" = dsn."stageId"
-								AND cii."user" = ?
-								AND cii."itemKind" = 13
-							LEFT JOIN chuni_profile_data cpd
-								ON cpd."stageId" = dsn."stageId"
-								AND cpd."user" = ?
-								AND cpd.version = ?
-							LEFT JOIN chuni_static_opts cso
-								ON dsn.opt = cso.id
-							LEFT JOIN cozynet_web_permissions dwp
-								ON dwp."user" = ?
-							WHERE dsn.version <= ?
-								AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-								AND dsn.name != 'Linked VERSE'
-							ORDER BY
-								locked DESC,
-								dsn."stageId" DESC
-						`,
-						[userId, version, userId, userId, version, userId, version]
-					)
-					const totalCount = items.length > 0 ? items[0].total_count : 0
-					return c.json({
-						items: items.map(({ total_count, ...item }) => item),
-						total: totalCount
-					})
-				}
-
-				if (locked === true) {
-					const [items] = await db.execute<(StageItem & { total_count: number } & Row)[]>(
-						`
-							SELECT
-								dsn."stageId",
-								dsn."imagePath",
-								dsn.name AS label,
-								CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-								CASE
-									WHEN cpd."stageId" = dsn."stageId"
-										AND cpd."user" = ?
-										AND cpd.version = ?
-									THEN 1
-									ELSE 0
-								END AS equipped,
-								COUNT(*) OVER() AS total_count
-							FROM cozynet_static_chuni_stages dsn
-							LEFT JOIN chuni_item_item cii
-								ON cii."itemId" = dsn."stageId"
-								AND cii."user" = ?
-								AND cii."itemKind" = 13
-							LEFT JOIN chuni_profile_data cpd
-								ON cpd."stageId" = dsn."stageId"
-								AND cpd."user" = ?
-								AND cpd.version = ?
-							LEFT JOIN chuni_static_opts cso
-								ON dsn.opt = cso.id
-							LEFT JOIN cozynet_web_permissions dwp
-								ON dwp."user" = ?
-							WHERE dsn.version <= ?
-								AND cii."user" IS NULL
-								AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-								AND dsn.name != 'Linked VERSE'
-							ORDER BY
-								locked DESC,
-								dsn."stageId" DESC
-						`,
-						[userId, version, userId, userId, version, userId, version]
-					)
-					const totalCount = items.length > 0 ? items[0].total_count : 0
-					return c.json({
-						items: items.map(({ total_count, ...item }) => item),
-						total: totalCount
-					})
-				}
-
-				if (locked === false) {
-					const [items] = await db.execute<(StageItem & { total_count: number } & Row)[]>(
-						`
-							SELECT
-								dsn."stageId",
-								dsn."imagePath",
-								dsn.name AS label,
-								CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-								CASE
-									WHEN cpd."stageId" = dsn."stageId"
-										AND cpd."user" = ?
-										AND cpd.version = ?
-									THEN 1
-									ELSE 0
-								END AS equipped,
-								COUNT(*) OVER() AS total_count
-							FROM cozynet_static_chuni_stages dsn
-							LEFT JOIN chuni_item_item cii
-								ON cii."itemId" = dsn."stageId"
-								AND cii."user" = ?
-								AND cii."itemKind" = 13
-							LEFT JOIN chuni_profile_data cpd
-								ON cpd."stageId" = dsn."stageId"
-								AND cpd."user" = ?
-								AND cpd.version = ?
-							LEFT JOIN chuni_static_opts cso
-								ON dsn.opt = cso.id
-							LEFT JOIN cozynet_web_permissions dwp
-								ON dwp."user" = ?
-							WHERE dsn.version <= ?
-								AND cii."user" IS NOT NULL
-								AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-								AND dsn.name != 'Linked VERSE'
-							ORDER BY
-								locked DESC,
-								dsn."stageId" DESC
-						`,
-						[userId, version, userId, userId, version, userId, version]
-					)
-					const totalCount = items.length > 0 ? items[0].total_count : 0
-					return c.json({
-						items: items.map(({ total_count, ...item }) => item),
-						total: totalCount
-					})
-				}
-
-				const [items] = await db.execute<(StageItem & { total_count: number } & Row)[]>(
-					`
-						SELECT
-							dsn."stageId",
-							dsn."imagePath",
-							dsn.name AS label,
-							CASE WHEN cii."user" IS NULL THEN 1 ELSE 0 END AS locked,
-							CASE
-								WHEN cpd."stageId" = dsn."stageId"
-									AND cpd."user" = ?
-									AND cpd.version = ?
-								THEN 1
-								ELSE 0
-							END AS equipped,
-							COUNT(*) OVER() AS total_count
-						FROM cozynet_static_chuni_stages dsn
-						LEFT JOIN chuni_item_item cii
-							ON cii."itemId" = dsn."stageId"
-							AND cii."user" = ?
-							AND cii."itemKind" = 13
-						LEFT JOIN chuni_profile_data cpd
-							ON cpd."stageId" = dsn."stageId"
-							AND cpd."user" = ?
-							AND cpd.version = ?
-						LEFT JOIN chuni_static_opts cso
-							ON dsn.opt = cso.id
-						LEFT JOIN cozynet_web_permissions dwp
-							ON dwp."user" = ?
-						WHERE dsn.version <= ?
-							AND (cso.name IS NULL OR ((dwp.status = 1 OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-							AND dsn.name != 'Linked VERSE'
-						ORDER BY
-							locked DESC,
-							dsn."stageId" DESC
-					`,
-					[userId, version, userId, userId, version, userId, version]
 				)
-				const totalCount = items.length > 0 ? items[0].total_count : 0
-				return c.json({
-					items: items.map(({ total_count, ...item }) => item),
-					total: totalCount
-				})
 			} catch (error) {
 				throw rethrowWithMessage("Failed to search stages", error)
 			}
@@ -434,22 +214,30 @@ const routes = new Hono()
 	)
 	.patch(
 		"unlock/:stageId",
-		validateParams(z.object({ stageId: z.string().regex(/^\d+$/).transform(Number) })),
+		validateParams(z.object({ stageId: boundedIdParam })),
 		async c => {
 			try {
-				const { userId } = c.payload
-				const { stageId } = c.req.param()
+				const { userId, versions } = c.payload
+				const version = versions.chunithm_version
+				const { stageId } = c.req.valid("param")
+
+				const allowed = await hasWebPermission(userId)
+				const catalog = await getStaticStageCatalog(version, allowed)
+				if (!catalog.byId.has(stageId)) {
+					throw new HTTPException(404, {
+						message: "Stage not found"
+					})
+				}
 
 				await db.execute<ResultHeader>(
-					`
-						INSERT INTO chuni_item_item
-							("user", "itemId", "itemKind", stock, "isValid")
-						VALUES (?, ?, 13, 1, true)
-						ON CONFLICT DO NOTHING
-					`,
+					`INSERT INTO chuni_item_item
+						("user", "itemId", "itemKind", stock, "isValid")
+					VALUES (?, ?, 13, 1, true)
+					ON CONFLICT DO NOTHING`,
 					[userId, stageId]
 				)
 
+				invalidateUserResponsePrefix(`userbox:chuni_stage:${userId}:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock stage", error)

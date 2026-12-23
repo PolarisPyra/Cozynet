@@ -103,29 +103,30 @@ const KeychipRoutes = new Hono()
 
 				if (!userId) throw new HTTPException(403)
 
-				// Verify user owns this keychip
-				const [machines] = await db.execute<(DB.Machine & Row)[]>(
-					`SELECT m.* FROM machine m
-				INNER JOIN arcade_owner ao ON m.arcade = ao.arcade
-				WHERE m.id = ? AND ao."user" = ? AND ao.permissions = 1`,
-					[machineId, userId]
-				)
-
-				if (machines.length === 0) {
-					throw new HTTPException(404, { message: "Keychip not found or not owned by you" })
-				}
-
-				const machine = machines[0]
-
 				const conn = await db.getConnection()
 				try {
 					await conn.beginTransaction()
+
+					// Verify user owns this keychip inside the transaction with row locking
+					const [machines] = await conn.execute<(DB.Machine & Row)[]>(
+						`SELECT m.* FROM machine m
+						INNER JOIN arcade_owner ao ON m.arcade = ao.arcade
+						WHERE m.id = ? AND ao."user" = ? AND ao.permissions = 1
+						FOR UPDATE`,
+						[machineId, userId]
+					)
+
+					if (machines.length === 0) {
+						throw new HTTPException(404, { message: "Keychip not found or not owned by you" })
+					}
+
+					const machine = machines[0]
 
 					// Delete machine
 					await conn.execute<ResultHeader>("DELETE FROM machine WHERE id = ?", [machineId])
 
 					// Delete arcade ownership and the arcade only if no other machines remain
-					const [otherMachines] = await conn.execute<Row[]>("SELECT id FROM machine WHERE arcade = ?", [
+					const [otherMachines] = await conn.execute<Row[]>("SELECT id FROM machine WHERE arcade = ? FOR UPDATE", [
 						machine.arcade
 					])
 					if (otherMachines.length === 0) {
@@ -210,22 +211,20 @@ const KeychipRoutes = new Hono()
 
 				if (!userId) throw new HTTPException(403)
 
-				// Find machine by serial
-				const [machines] = await db.execute<(DB.Machine & Row)[]>("SELECT * FROM machine WHERE serial = ?", [
-					keychipId
-				])
+				// Single caller-scoped delete to avoid serial enumeration oracle
+				const [result] = await db.execute<ResultHeader>(
+					`DELETE FROM arcade_owner ao
+					USING machine m
+					WHERE ao.arcade = m.arcade
+						AND m.serial = ?
+						AND ao."user" = ?
+						AND ao.permissions = 0`,
+					[keychipId, userId]
+				)
 
-				if (machines.length === 0) {
+				if (result.affectedRows === 0) {
 					throw new HTTPException(404, { message: "Keychip not found" })
 				}
-
-				const machine = machines[0]
-
-				// Remove trusted ownership (only if permissions = 0, meaning trusted not owner)
-				await db.execute<ResultHeader>(
-					`DELETE FROM arcade_owner WHERE "user" = ? AND arcade = ? AND permissions = 0`,
-					[userId, machine.arcade]
-				)
 
 				return c.json({ success: true })
 			} catch (error) {

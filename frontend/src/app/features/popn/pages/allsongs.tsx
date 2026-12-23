@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { MusicNoteIcon } from "@phosphor-icons/react"
 import { useLocation, useNavigate } from "react-router-dom"
 
 import { songFilters, usePopnSongs } from "@/app/features/popn/hooks"
@@ -10,11 +11,12 @@ import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
-import { STANDARD_PAGE_SIZE } from "@/app/shared/constants/pagination"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
-import { Body, CardGrid, Container } from "@/app/shared/pages/layout/layout"
+import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { FilterValues, PopnStaticMusic } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
 import { getDifficultyFromPopnChart, popnBadgeColors } from "@/app/shared/utils/popn"
 
 const POPN_ALLSONGS_VIEW_KEY = "popn-allsongs-view"
@@ -37,6 +39,12 @@ export function PopnAllSongs() {
 	const navigate = useNavigate()
 	const { data: songs, isLoading } = usePopnSongs()
 	const filtered = useFiltering(songs || [], songFilters, searchQuery, filterValues)
+
+	const viewport = useViewportContent({
+		grid: { minWidth: 300, minHeight: 170, gap: 14, minCols: 2, maxCols: 4, minRows: 2, maxRows: 5, fallback: 12 },
+		table: { rowHeight: 60, headerHeight: 58, minRows: 4, fallback: 12 }
+	})
+
 	const grouped = useMemo(() => {
 		const map = new Map<number, GroupedSong>()
 		filtered.forEach(song => {
@@ -50,7 +58,8 @@ export function PopnAllSongs() {
 		() => grouped.map(song => ({ id: song.songId as number, title: song.title || "" })),
 		[grouped]
 	)
-	const { page, setPage, totalPages, paged } = usePagination(grouped, STANDARD_PAGE_SIZE, [searchQuery, filterValues])
+	const pageSize = viewMode === "list" ? viewport.listPageSize : viewport.gridPageSize
+	const { page, setPage, totalPages, paged } = usePagination(grouped, pageSize, [searchQuery, filterValues, viewMode])
 
 	useEffect(() => {
 		if (location.search) navigate(location.pathname, { replace: true })
@@ -69,10 +78,10 @@ export function PopnAllSongs() {
 	if (isLoading) {
 		return (
 			<Container>
-				<Header title="All Songs" />
+				<Header title="Songs" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={28} />
 					</div>
 				</Body>
 			</Container>
@@ -82,17 +91,17 @@ export function PopnAllSongs() {
 	return (
 		<Container>
 			<Header
-				title="All Songs"
+				title="Songs"
 				searchProps={{
 					items: searchItems,
 					onSelect: setSearchQuery,
-					placeholder: "Search...",
-					emptyMessage: "No songs.",
+					placeholder: "Search songs...",
+					emptyMessage: "No songs found.",
 					groupLabel: "Songs"
 				}}
 			/>
-			<Body>
-				<div className="mb-4 flex flex-wrap items-center justify-center gap-4 sm:justify-between">
+			<Body className="gap-3.5">
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
 					<InlineFilters
 						filters={songFilters}
 						filterValues={filterValues}
@@ -101,77 +110,104 @@ export function PopnAllSongs() {
 					/>
 					<DensityToggle density={viewMode} onChange={setViewMode} />
 				</div>
-				{grouped.length === 0 ? (
-					<div className="text-muted-foreground py-20 text-center">No songs found</div>
-				) : viewMode === "list" ? (
-					<>
-						<div className="bg-card overflow-hidden rounded-lg border">
-							<Table className="w-full min-w-[800px]">
-								<TableHeader className="[&_tr]:bg-muted/35">
-									<TableRow>
-										<TableHead>Song</TableHead>
-										<TableHead>Artist</TableHead>
-										<TableHead>Genre</TableHead>
-										<TableHead>Charts</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{paged.map(song => (
-										<TableRow key={song.songId}>
-											<TableCell className="font-semibold">{song.title}</TableCell>
-											<TableCell>{song.artist || "—"}</TableCell>
-											<TableCell>{song.genre || "—"}</TableCell>
-											<TableCell>
+
+				<div ref={viewport.containerRef} className="flex min-h-0 flex-1 flex-col">
+					{grouped.length === 0 ? (
+						<EmptyState
+							icon={<MusicNoteIcon className="h-5 w-5" />}
+							title="No songs found"
+							description="Try clearing or adjusting your search query and filters."
+							className="flex-1"
+						/>
+					) : viewMode === "list" ? (
+						<Table className="min-w-[680px]">
+							<TableHeader>
+								<TableRow>
+									<TableHead>Song</TableHead>
+									<TableHead className="w-44">Genre</TableHead>
+									<TableHead>Charts</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{paged.map(song => (
+									<TableRow key={song.songId}>
+										<TableCell className="max-w-80">
+											<div className="font-display text-on-surface truncate text-sm leading-tight font-semibold">
+												{song.title}
+											</div>
+											{song.artist && (
+												<div className="text-on-surface-variant mt-0.5 truncate text-xs leading-tight">
+													{song.artist}
+												</div>
+											)}
+										</TableCell>
+										<TableCell className="text-on-surface-variant max-w-44 truncate text-xs">
+											{song.genre || "-"}
+										</TableCell>
+										<TableCell>
+											<div className="flex flex-wrap gap-1.5">
 												{song.charts
+													.slice()
 													.sort((a, b) => (a.chartId ?? 0) - (b.chartId ?? 0))
-													.map(chart => `${getDifficultyFromPopnChart(chart.chartId ?? 0)} ${chart.difficulty ?? "—"}`)
-													.join(" / ")}
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				) : (
-					<>
-						<CardGrid className="auto-rows-fr">
+													.map((chart, index) => (
+														<span
+															key={`${chart.chartId}-${index}`}
+															className={cn(
+																"inline-flex h-5.5 items-center gap-1 rounded-md px-2 text-[11px] leading-none font-bold tabular-nums",
+																popnBadgeColors(chart.chartId ?? undefined)
+															)}
+														>
+															<span className="opacity-85">{getDifficultyFromPopnChart(chart.chartId ?? 0)}</span>
+															{chart.difficulty ?? "-"}
+														</span>
+													))}
+											</div>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					) : (
+						<div
+							style={viewport.gridStyle}
+							className={cn(
+								"grid min-h-0 flex-1 gap-3.5",
+								!viewport.gridStyle && "grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3"
+							)}
+						>
 							{paged.map(song => (
 								<div
 									key={song.songId}
-									className="bg-card border-border/60 flex h-full min-h-[220px] flex-col rounded-xl border p-4 shadow-sm"
+									className="bg-surface-container-low flex h-full flex-col rounded-[24px] p-4"
 								>
-									<h3 className="text-foreground line-clamp-2 text-base font-semibold">{song.title}</h3>
-									<div className="text-muted-foreground mt-1 line-clamp-1 text-xs">{song.artist || "Unknown"}</div>
-									<div className="text-muted-foreground mt-1 text-xs">{song.genre || "N/A"}</div>
-									<div className="mt-auto flex flex-wrap gap-2 pt-4">
+									<h3 className="font-display text-on-surface line-clamp-2 text-sm font-semibold tracking-tight">
+										{song.title}
+									</h3>
+									<p className="text-on-surface-variant mt-1 truncate text-xs">{song.artist || "Unknown"}</p>
+									{song.genre && <p className="text-on-surface-variant mt-0.5 truncate text-xs">{song.genre}</p>}
+									<div className="mt-auto flex flex-wrap gap-1.5 pt-3">
 										{song.charts
+											.slice()
 											.sort((a, b) => (a.chartId ?? 0) - (b.chartId ?? 0))
 											.map((chart, index) => (
 												<Badge
 													key={`${chart.chartId}-${index}`}
 													variant="outline"
-													className={`border-2 ${popnBadgeColors(chart.chartId ?? undefined)}`}
+													className={`text-[11px] tabular-nums ${popnBadgeColors(chart.chartId ?? undefined)}`}
 												>
-													{getDifficultyFromPopnChart(chart.chartId ?? 0)} {chart.difficulty ?? "—"}
+													{getDifficultyFromPopnChart(chart.chartId ?? 0)} {chart.difficulty ?? "-"}
 												</Badge>
 											))}
 									</div>
 								</div>
 							))}
-						</CardGrid>
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				)}
+						</div>
+					)}
+				</div>
+
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

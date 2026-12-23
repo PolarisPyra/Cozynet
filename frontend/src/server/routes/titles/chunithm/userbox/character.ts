@@ -4,47 +4,90 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson, validateParams } from "@/server/middleware/validator"
+import {
+	STATIC_TTL_MS,
+	cached,
+	cachedUserJsonResponse,
+	hasWebPermission,
+	invalidateUserResponsePrefix
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
-interface CharacterItem {
+interface StaticCharacter {
 	characterId: number
 	imagePath: string
 	label: string
-	locked: boolean
-	equipped?: boolean
 }
 
-async function getCurrentCharacter(userId: number, version: number): Promise<CharacterItem[]> {
-	const [result] = await db.execute<(CharacterItem & Row)[]>(
-		`
-        SELECT
-            dsn."characterId",
-            dsn."imagePath",
-            dsn.name AS label,
-            CASE
-                WHEN cic."user" IS NULL THEN 1
-                ELSE 0
-            END AS locked,
-            1 as equipped
-        FROM chuni_profile_data cpd
-        JOIN cozynet_static_chuni_character dsn
-            ON dsn."characterId" = cpd."characterId"
-            AND dsn.version <= ?
-        LEFT JOIN chuni_item_character cic
-            ON cic."characterId" = dsn."characterId"
-            AND cic."user" = ?
-        LEFT JOIN chuni_static_opts cso
-            ON dsn.opt = cso.id
-        LEFT JOIN cozynet_web_permissions dwp
-            ON dwp."user" = ?
-        WHERE cpd."user" = ?
-            AND cpd.version = ?
-            AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)
-        `,
-		[version, userId, userId, userId, version]
+interface StaticCharacterCatalog {
+	items: StaticCharacter[]
+	byId: Map<number, StaticCharacter>
+}
+
+const INT32_MAX = 2_147_483_647
+const boundedIdParam = z
+	.string()
+	.regex(/^\d{1,10}$/)
+	.transform(Number)
+	.refine(n => Number.isSafeInteger(n) && n >= 0 && n <= INT32_MAX, {
+		message: "Invalid character ID"
+	})
+
+const USERBOX_TTL_MS = 60 * 1000
+
+const getStaticCharacterCatalog = (version: number, allowed: boolean): Promise<StaticCharacterCatalog> =>
+	cached(`static_chuni_character:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(StaticCharacter & Row)[]>(
+			`WITH latest AS (
+				SELECT DISTINCT ON ("characterId")
+					"characterId",
+					"imagePath",
+					name AS label,
+					opt
+				FROM cozynet_static_chuni_character
+				WHERE version <= ?
+				ORDER BY "characterId" DESC, version DESC
+			)
+			SELECT
+				l."characterId",
+				l."imagePath",
+				l.label
+			FROM latest l
+			LEFT JOIN chuni_static_opts cso ON l.opt = cso.id
+			WHERE (?::boolean OR cso."isEnable" = true OR cso.name IS NULL)
+			ORDER BY l."characterId" DESC`,
+			[version, allowed]
+		)
+		const byId = new Map<number, StaticCharacter>()
+		for (const row of rows) byId.set(row.characterId, row)
+		return { items: rows, byId }
+	})
+
+async function getCurrentCharacter(userId: number, version: number, allowed: boolean) {
+	const [[profileRows], catalog] = await Promise.all([
+		db.execute<({ characterId: number | null } & Row)[]>(
+			`SELECT "characterId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+			[userId, version]
+		),
+		getStaticCharacterCatalog(version, allowed)
+	])
+	const characterId = profileRows[0]?.characterId
+	if (characterId == null) return null
+	const item = catalog.byId.get(characterId)
+	if (!item) return null
+
+	const [owned] = await db.execute<Row[]>(
+		`SELECT 1 FROM chuni_item_character WHERE "user" = ? AND "characterId" = ?`,
+		[userId, characterId]
 	)
-	return result
+	return {
+		characterId: item.characterId,
+		imagePath: item.imagePath,
+		label: item.label,
+		locked: owned.length === 0,
+		equipped: true
+	}
 }
 
 const routes = new Hono()
@@ -52,14 +95,14 @@ const routes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
+			const allowed = await hasWebPermission(userId)
 
-			const result = await getCurrentCharacter(userId, version)
-			// If no current character, return null to indicate "no selection" instead of 404
-			if (result.length === 0) {
-				return c.json(null)
-			}
-
-			return c.json(result[0])
+			return await cachedUserJsonResponse(
+				c,
+				`userbox:chuni_character:${userId}:${version}:${allowed}:current`,
+				USERBOX_TTL_MS,
+				() => getCurrentCharacter(userId, version, allowed)
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get current character", error)
 		}
@@ -68,7 +111,7 @@ const routes = new Hono()
 		"",
 		validateJson(
 			z.object({
-				characterId: z.number().int().positive()
+				characterId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -77,10 +120,9 @@ const routes = new Hono()
 				const version = versions.chunithm_version
 				const { characterId } = c.req.valid("json")
 
-				// Verify user owns the character
 				const [ownership] = await db.execute<Row[]>(
 					`SELECT 1 FROM chuni_item_character
-                    WHERE "user" = ? AND "characterId" = ?`,
+					WHERE "user" = ? AND "characterId" = ?`,
 					[userId, characterId]
 				)
 
@@ -90,20 +132,17 @@ const routes = new Hono()
 					})
 				}
 
-				// Update profile
 				await db.execute<ResultHeader>(
 					`UPDATE chuni_profile_data
-                    SET "characterId" = ?
-                    WHERE "user" = ? AND version = ?`,
+					SET "characterId" = ?
+					WHERE "user" = ? AND version = ?`,
 					[characterId, userId, version]
 				)
 
-				// Get updated character data
-				const result = await getCurrentCharacter(userId, version)
-				if (result.length === 0) {
-					return c.json(null)
-				}
-				return c.json(result[0])
+				invalidateUserResponsePrefix(`userbox:chuni_character:${userId}:`)
+				const allowed = await hasWebPermission(userId)
+				const result = await getCurrentCharacter(userId, version, allowed)
+				return c.json(result)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to update character", error)
 			}
@@ -122,63 +161,54 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
+				const allowed = await hasWebPermission(userId)
 				const { filter } = c.req.valid("json")
 				const { locked } = filter
 
-				let whereClause = "WHERE dsn.version <= ?"
-				const params = [version]
+				return await cachedUserJsonResponse(
+					c,
+					`userbox:chuni_character:${userId}:${version}:${allowed}:search:${locked}`,
+					USERBOX_TTL_MS,
+					async () => {
+						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
+							getStaticCharacterCatalog(version, allowed),
+							db.execute<({ characterId: number } & Row)[]>(
+								`SELECT "characterId" FROM chuni_item_character WHERE "user" = ?`,
+								[userId]
+							),
+							db.execute<({ characterId: number | null } & Row)[]>(
+								`SELECT "characterId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+								[userId, version]
+							)
+						])
 
-				if (locked === true) {
-					whereClause += " AND cic.user IS NULL"
-				} else if (locked === false) {
-					whereClause += " AND cic.user IS NOT NULL"
-				}
+						const owned = new Set<number>()
+						for (const r of ownedRows) owned.add(r.characterId)
+						const equippedId = profileRows[0]?.characterId ?? null
 
-				const query = `
-                SELECT
-                    dsn."characterId",
-                    dsn."imagePath",
-                    dsn.name AS label,
-                    CASE
-                        WHEN cic."user" IS NULL THEN 1
-                        ELSE 0
-                    END AS locked,
-                    CASE
-                        WHEN cpd."characterId" = dsn."characterId"
-                        AND cpd."user" = ?
-                        AND cpd.version = ? THEN 1
-                        ELSE 0
-                    END AS equipped,
-                    COUNT(*) OVER() AS total_count
-                FROM cozynet_static_chuni_character dsn
-                LEFT JOIN chuni_item_character cic
-                    ON cic."characterId" = dsn."characterId"
-                    AND cic."user" = ?
-                LEFT JOIN chuni_profile_data cpd
-                    ON cpd."characterId" = dsn."characterId"
-                    AND cpd."user" = ?
-                    AND cpd.version = ?
-                LEFT JOIN chuni_static_opts cso
-                    ON dsn.opt = cso.id
-                LEFT JOIN cozynet_web_permissions dwp
-                    ON dwp."user" = ?
-                ${whereClause}
-                    AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)
-                ORDER BY
-                    locked DESC,
-                    dsn."characterId" DESC
-                `
+						const lockedItems = []
+						const unlockedItems = []
 
-				params.unshift(userId, version, userId, userId, version, userId)
-				const [items] = await db.execute<(CharacterItem & { total_count: number } & Row)[]>(query, params)
-				const totalCount = items.length > 0 ? items[0].total_count : 0
+						for (const item of catalog.items) {
+							const isLocked = !owned.has(item.characterId)
+							if (locked === true && !isLocked) continue
+							if (locked === false && isLocked) continue
 
-				const result = {
-					items: items.map(({ total_count, ...item }) => item),
-					total: totalCount
-				}
+							const entry = {
+								characterId: item.characterId,
+								imagePath: item.imagePath,
+								label: item.label,
+								locked: isLocked,
+								equipped: equippedId === item.characterId
+							}
+							if (isLocked) lockedItems.push(entry)
+							else unlockedItems.push(entry)
+						}
 
-				return c.json(result)
+						const items = lockedItems.concat(unlockedItems)
+						return { items, total: items.length }
+					}
+				)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to search characters", error)
 			}
@@ -186,20 +216,29 @@ const routes = new Hono()
 	)
 	.patch(
 		"unlock/:characterId",
-		validateParams(z.object({ characterId: z.string().regex(/^\d+$/).transform(Number) })),
+		validateParams(z.object({ characterId: boundedIdParam })),
 		async c => {
 			try {
-				const { userId } = c.payload
-				const { characterId } = c.req.param()
+				const { userId, versions } = c.payload
+				const version = versions.chunithm_version
+				const { characterId } = c.req.valid("param")
 
-				// Add character to user's inventory
+				const allowed = await hasWebPermission(userId)
+				const catalog = await getStaticCharacterCatalog(version, allowed)
+				if (!catalog.byId.has(characterId)) {
+					throw new HTTPException(404, {
+						message: "Character not found"
+					})
+				}
+
 				await db.execute<ResultHeader>(
 					`INSERT INTO chuni_item_character
-                    ("user", "characterId", level, "isValid", "assignIllust")
-                    VALUES (?, ?, 1, true, ?) ON CONFLICT DO NOTHING`,
+					("user", "characterId", level, "isValid", "assignIllust")
+					VALUES (?, ?, 1, true, ?) ON CONFLICT DO NOTHING`,
 					[userId, characterId, characterId]
 				)
 
+				invalidateUserResponsePrefix(`userbox:chuni_character:${userId}:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock character", error)

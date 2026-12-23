@@ -1,11 +1,14 @@
 import React, { useRef, useState } from "react"
 
 import { Turnstile, TurnstileInstance } from "@marsidev/react-turnstile"
+import { ArrowLeftIcon } from "@phosphor-icons/react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
+import { Input } from "@/app/shared/components/ui/input"
+import { Label } from "@/app/shared/components/ui/label"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { turnstile } from "@/app/shared/utils/constants"
 
@@ -38,32 +41,43 @@ export const LoginContent = () => {
 	}
 
 	return (
-		<div className="bg-card border-border mx-4 w-full max-w-md rounded-sm border p-8 shadow-sm">
-			<h1 className="text-foreground mb-8 text-center text-4xl font-bold">Welcome Back</h1>
-			<form className="space-y-6" onSubmit={handleSubmit}>
-				<div>
-					<label htmlFor="username" className="text-foreground block text-sm font-medium">
+		<div className="bg-surface-container-low w-full max-w-md rounded-[32px] p-7 sm:p-9">
+			<div className="mb-7">
+				<Button asChild variant="tonal" size="sm" className="mb-5">
+					<Link to="/">
+						<ArrowLeftIcon className="size-4" />
+						Back
+					</Link>
+				</Button>
+				<h1 className="m3-headline-small text-on-surface">Sign in to Cozynet</h1>
+				<p className="text-on-surface-variant mt-2 text-sm">
+					Enter your credentials to access your arcade profile.
+				</p>
+			</div>
+
+			<form className="space-y-4" onSubmit={handleSubmit}>
+				<div className="space-y-1.5">
+					<Label htmlFor="username" className="text-on-surface-variant text-xs font-semibold">
 						Username
-					</label>
-					<input
+					</Label>
+					<Input
 						type="text"
 						id="username"
-						className="text-foreground placeholder:text-muted-foreground bg-background border-border focus-visible:ring-primary focus-visible:ring-offset-background mt-1 block w-full rounded-sm border px-4 py-3 transition duration-300 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-						placeholder="Username"
+						placeholder="Enter your username"
 						autoComplete="username"
 						value={username}
 						onChange={e => setUsername(e.target.value)}
 						disabled={isLoading}
 					/>
 				</div>
-				<div>
-					<label htmlFor="password" className="text-foreground block text-sm font-medium">
+
+				<div className="space-y-1.5">
+					<Label htmlFor="password" className="text-on-surface-variant text-xs font-semibold">
 						Password
-					</label>
-					<input
+					</Label>
+					<Input
 						type="password"
 						id="password"
-						className="text-foreground placeholder:text-muted-foreground bg-background border-border focus-visible:ring-primary focus-visible:ring-offset-background mt-1 block w-full rounded-sm border px-4 py-3 transition duration-300 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
 						placeholder="••••••••"
 						autoComplete="current-password"
 						value={password}
@@ -71,39 +85,47 @@ export const LoginContent = () => {
 						disabled={isLoading}
 					/>
 				</div>
+
 				{turnstile && (
-					<Turnstile
-						id="turnstile-1"
-						ref={refTurnstile}
-						siteKey={turnstile}
-						onSuccess={token => {
-							setTurnstileToken(token)
-							setCanSubmit(true)
-						}}
-						onExpire={() => {
-							setTurnstileToken("")
-							setCanSubmit(false)
-						}}
-						onError={() => {
-							setTurnstileToken("")
-							setCanSubmit(false)
-						}}
-					/>
+					<div className="pt-1">
+						<Turnstile
+							id="turnstile-1"
+							ref={refTurnstile}
+							siteKey={turnstile}
+							onSuccess={token => {
+								setTurnstileToken(token)
+								setCanSubmit(true)
+							}}
+							onExpire={() => {
+								setTurnstileToken("")
+								setCanSubmit(false)
+							}}
+							onError={() => {
+								setTurnstileToken("")
+								setCanSubmit(false)
+							}}
+						/>
+					</div>
 				)}
-				<Button
-					disabled={!canSubmit || !username.trim() || !password.trim() || isLoading}
-					variant="outline"
-					size="sm"
-					className="w-full"
-				>
-					{isLoading ? <Spinner size={24} /> : "Login"}
-				</Button>
-				<Link to="/">
-					<Button variant="outline" size="sm" className="w-full">
-						Back
+
+				<div className="pt-2">
+					<Button
+						type="submit"
+						size="lg"
+						disabled={!canSubmit || !username.trim() || !password.trim() || isLoading}
+						className="w-full"
+					>
+						{isLoading ? <Spinner size={18} color="currentColor" /> : "Sign in"}
 					</Button>
-				</Link>
+				</div>
 			</form>
+
+			<p className="text-on-surface-variant mt-7 text-center text-sm">
+				Need an account?{" "}
+				<Link to="/signup" className="text-primary font-semibold hover:underline">
+					Create one with an access code
+				</Link>
+			</p>
 		</div>
 	)
 }

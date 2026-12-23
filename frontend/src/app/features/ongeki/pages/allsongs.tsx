@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { useLocation, useNavigate } from "react-router-dom"
+import { GearSixIcon, MusicNoteIcon } from "@phosphor-icons/react"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import { SongInfoCard } from "@/app/features/ongeki/components/song-info-card"
 import { songFilters, useOngekiSongs, useOngekiVersion } from "@/app/features/ongeki/hooks"
@@ -9,17 +10,27 @@ import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
+import { Button } from "@/app/shared/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
-import { STANDARD_PAGE_SIZE } from "@/app/shared/constants/pagination"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
-import { Body, CardGrid, Container } from "@/app/shared/pages/layout/layout"
+import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { DB, FilterValues, OngekiStaticMusic } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
 import { CDN } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
-import { getDifficultyFromOngekiChart, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
+import { ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 
 const ONGEKI_ALLSONGS_VIEW_KEY = "ongeki-allsongs-view"
+
+const ONGEKI_SHORT_DIFF: Record<number, string> = {
+	0: "BAS",
+	1: "ADV",
+	2: "EXP",
+	3: "MAS",
+	10: "LUN"
+}
 
 export function OngekiAllSongs() {
 	const [searchQuery, setSearchQuery] = useState("")
@@ -38,6 +49,11 @@ export function OngekiAllSongs() {
 	const version = useOngekiVersion()
 	const { data: songs, isLoading } = useOngekiSongs()
 	const filtered = useFiltering(songs || [], songFilters, searchQuery, filterValues)
+
+	const viewport = useViewportContent({
+		grid: { minWidth: 320, minHeight: 196, gap: 14, minCols: 2, maxCols: 4, minRows: 2, maxRows: 5, fallback: 12 },
+		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+	})
 
 	const grouped = useMemo(() => {
 		const map = new Map<number, OngekiStaticMusic>()
@@ -59,16 +75,18 @@ export function OngekiAllSongs() {
 	}, [filtered])
 
 	const searchItems = useMemo(
-		() => grouped.reduce((acc: { id: number; title: string }[], song) => {
-			if (song.songId) {
-				acc.push({ id: song.songId as number, title: song.title || "" })
-			}
-			return acc
-		}, []),
+		() =>
+			grouped.reduce((acc: { id: number; title: string }[], song) => {
+				if (song.songId) {
+					acc.push({ id: song.songId as number, title: song.title || "" })
+				}
+				return acc
+			}, []),
 		[grouped]
 	)
 
-	const { page, setPage, totalPages, paged } = usePagination(grouped, STANDARD_PAGE_SIZE, [searchQuery, filterValues])
+	const pageSize = viewMode === "list" ? viewport.listPageSize : viewport.gridPageSize
+	const { page, setPage, totalPages, paged } = usePagination(grouped, pageSize, [searchQuery, filterValues, viewMode])
 
 	useEffect(() => {
 		if (location.search) {
@@ -95,7 +113,17 @@ export function OngekiAllSongs() {
 			<Container>
 				<Header title="All Songs" />
 				<Body>
-					<div className="text-muted-foreground py-20 text-center">Set your version in settings first</div>
+					<EmptyState
+						icon={<GearSixIcon className="h-5 w-5" />}
+						title="Game version not configured"
+						description="Select your active ONGEKI version in settings to browse the song catalog."
+						action={
+							<Button asChild size="sm">
+								<Link to="/ongeki/settings">Open Settings</Link>
+							</Button>
+						}
+						className="flex-1"
+					/>
 				</Body>
 			</Container>
 		)
@@ -106,8 +134,8 @@ export function OngekiAllSongs() {
 			<Container>
 				<Header title="All Songs" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={28} />
 					</div>
 				</Body>
 			</Container>
@@ -121,96 +149,110 @@ export function OngekiAllSongs() {
 				searchProps={{
 					items: searchItems,
 					onSelect: setSearchQuery,
-					placeholder: "Search...",
-					emptyMessage: "No songs.",
+					placeholder: "Search songs...",
+					emptyMessage: "No songs found.",
 					groupLabel: "Songs"
 				}}
 			/>
 
-			<Body>
-				<div className="mb-4 flex flex-col gap-4">
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<div className="flex items-center gap-2">
-							{/* Placeholder for potential future buttons */}
-						</div>
-					</div>
-
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<InlineFilters
-							filters={songFilters}
-							filterValues={filterValues}
-							onFilterChange={handleFilterChange}
-							onClearAll={handleClearAll}
-							labelOverrides={{ chartType: "Difficulty" }}
-						/>
-						<DensityToggle density={viewMode} onChange={setViewMode} />
-					</div>
+			<Body className="gap-3.5">
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+					<InlineFilters
+						filters={songFilters}
+						filterValues={filterValues}
+						onFilterChange={handleFilterChange}
+						onClearAll={handleClearAll}
+						labelOverrides={{ chartType: "Difficulty" }}
+					/>
+					<DensityToggle density={viewMode} onChange={setViewMode} />
 				</div>
 
-				{grouped.length === 0 ? (
-					<div className="text-muted-foreground py-20 text-center">No songs found</div>
-				) : viewMode === "list" ? (
-					<>
-						<div className="bg-card overflow-hidden rounded-lg border">
-							<Table className="min-w-[800px] w-full">
-								<colgroup>
-									<col className="w-16" />
-									<col className="w-[30%]" />
-									<col className="w-[18%]" />
-									<col className="w-[48%]" />
-								</colgroup>
+				<div ref={viewport.containerRef} className="flex min-h-0 flex-1 flex-col">
+					{grouped.length === 0 ? (
+						<EmptyState
+							icon={<MusicNoteIcon className="h-5 w-5" />}
+							title="No songs found"
+							description="Try adjusting your search query or clearing active filters."
+							className="flex-1"
+						/>
+					) : viewMode === "list" ? (
+						<Table className="min-w-[680px]">
+							<TableHeader>
+								<TableRow>
+									<TableHead>Song</TableHead>
+									<TableHead className="w-44">Genre</TableHead>
+									<TableHead>Charts</TableHead>
+								</TableRow>
+							</TableHeader>
 
-								<TableHeader className="[&_tr]:bg-muted/35">
-									<TableRow>
-										<TableHead>Jacket</TableHead>
-										<TableHead>Song</TableHead>
-										<TableHead>Genre</TableHead>
-										<TableHead>Charts</TableHead>
-									</TableRow>
-								</TableHeader>
-
-								<TableBody>
-									{paged.map(song => (
-										<TableRow key={song.songId}>
-											<TableCell className="h-16">
+							<TableBody>
+								{paged.map(song => (
+									<TableRow key={song.songId}>
+										<TableCell className="max-w-80">
+											<div className="flex items-center gap-3">
 												<img
 													src={`${CDN}/ongeki/jacket/${song.jacketPath}`}
 													alt={song.title || "Song jacket"}
-													width={44}
-													height={44}
-													className="block size-11 shrink-0 rounded-sm object-cover"
+													width={40}
+													height={40}
+													className="block size-10 shrink-0 rounded-[10px] object-cover"
 												/>
-											</TableCell>
+												<div className="min-w-0">
+													<div
+														title={song.title || undefined}
+														className="font-display text-on-surface truncate text-sm leading-tight font-semibold"
+													>
+														{song.title || "Unknown"}
+													</div>
+													{song.artist && (
+														<div
+															title={song.artist}
+															className="text-on-surface-variant mt-0.5 truncate text-xs leading-tight"
+														>
+															{song.artist}
+														</div>
+													)}
+												</div>
+											</div>
+										</TableCell>
 
-											<TableCell className="h-16 max-w-80 truncate text-sm font-semibold leading-none">
-												{song.title || "Unknown"}
-											</TableCell>
+										<TableCell className="text-on-surface-variant text-xs">{song.genre || "-"}</TableCell>
 
-											<TableCell className="text-muted-foreground h-16 leading-none">
-												{song.genre || "—"}
-											</TableCell>
-
-											<TableCell className="text-muted-foreground h-16 max-w-120 truncate leading-none">
+										<TableCell>
+											<div className="flex flex-wrap gap-1.5">
 												{(song.charts || [])
+													.slice()
 													.sort((a, b) => (a.chartId ?? 0) - (b.chartId ?? 0))
-													.map(chart => `${getDifficultyFromOngekiChart(chart.chartId ?? 0)} ${formatLevel(chart.level)}`)
-													.join(" / ")}
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
+													.map(chart => {
+														const diffCode = chart.chartId != null ? ONGEKI_SHORT_DIFF[chart.chartId] : undefined
 
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				) : (
-					<>
-						<CardGrid className="auto-rows-fr">
+														return (
+															<span
+																key={`${song.songId}-${chart.chartId}`}
+																className={cn(
+																	"inline-flex h-5.5 items-center gap-1 rounded-md px-2 text-[11px] leading-none font-bold tabular-nums",
+																	ongekiBadgeColors(chart.chartId ?? 0)
+																)}
+															>
+																{diffCode && <span className="opacity-80">{diffCode}</span>}
+																{formatLevel(chart.level)}
+															</span>
+														)
+													})}
+											</div>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					) : (
+						<div
+							style={viewport.gridStyle}
+							className={cn(
+								"grid min-h-0 flex-1 gap-3.5",
+								!viewport.gridStyle && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+							)}
+						>
 							{paged.map(song => (
 								<SongInfoCard
 									key={song.songId}
@@ -219,15 +261,13 @@ export function OngekiAllSongs() {
 									jacketArt="ongeki/jacket"
 								/>
 							))}
-						</CardGrid>
+						</div>
+					)}
+				</div>
 
-						{totalPages > 1 && (
-							<div className="mt-4">
-								<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-							</div>
-						)}
-					</>
-				)}
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

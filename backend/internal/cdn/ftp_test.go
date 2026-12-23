@@ -274,6 +274,24 @@ func TestBadPassword(t *testing.T) {
 	}
 }
 
+func TestRejectsCommandInjection(t *testing.T) {
+	srv := newFakeFTP(t, false)
+	c, err := Dial(Options{Host: "127.0.0.1", Port: srv.port(), User: "zone", Password: "secret", Timeout: 5 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.List("/dir\r\nDELE /victim"); err == nil {
+		t.Fatal("expected CRLF injection in List to fail")
+	}
+	if err := c.MkdirAll("/dir\nQUIT"); err == nil {
+		t.Fatal("expected LF injection in MkdirAll to fail")
+	}
+	if err := c.Store("/file\r\nQUIT", strings.NewReader("x")); err == nil {
+		t.Fatal("expected CRLF injection in Store to fail")
+	}
+}
+
 func TestParseListLine(t *testing.T) {
 	for line, want := range map[string]string{
 		"-rwxrwxrwx    2 2003     2003         2964 Sep 28  2025 000680285abb4648844e25efc63b6cf2.webp": "000680285abb4648844e25efc63b6cf2.webp",

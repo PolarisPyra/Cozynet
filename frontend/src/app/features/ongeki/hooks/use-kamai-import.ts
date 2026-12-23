@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, ChangeEvent } from "react"
 import { toast } from "sonner"
-import { DateTime } from "luxon"
 import type { DB, OngekiPlaylog } from "@/app/shared/types"
+import { parseJstTimestampToMillis } from "@/app/shared/utils/datetime"
 import type { KamaiPbScore, KamaiChartDefinition, KamaiFileFormat } from "@/app/shared/types/kamai"
 import { useOngekiSongs, useOngekiScoreImporter } from "@/app/features/ongeki/hooks"
 import type { OngekiKamaiImportScore } from "./use-score-importer"
@@ -55,8 +55,10 @@ const getPreviewRowId = (
 	index: number
 ) => `${getGeneralScoreKey(score)}:${score.timeAchieved ?? 0}:${index}`
 
-const getExistingPlaylogKey = (score: OngekiPlaylog) =>
-	`${score.musicId ?? 0}:${score.chartId ?? score.level ?? -1}:${score.techScore ?? 0}${score.userPlayDate ? `:${DateTime.fromSQL(score.userPlayDate, { zone: "Asia/Tokyo" }).toMillis()}` : ""}`
+const getExistingPlaylogKey = (score: OngekiPlaylog) => {
+	const timestamp = parseJstTimestampToMillis(score.userPlayDate)
+	return `${score.musicId ?? 0}:${score.chartId ?? score.level ?? -1}:${score.techScore ?? 0}${timestamp ? `:${timestamp}` : ""}`
+}
 
 export const isImportableStatus = (status: ImportedScorePreview["status"]) =>
 	status === "ready" || status === "best-update"

@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
 import { DateTime } from "luxon"
 import { z } from "zod"
 
@@ -7,6 +8,7 @@ import { calculateOngekiGekForceRating, calculateOngekiRating } from "@/app/shar
 import { db } from "@/server/db"
 import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
+import { hasWebPermission, invalidatePlaylogCache, invalidateUserResponsePrefix } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { jstSqlToMillis } from "@/server/utils/time"
 
@@ -171,44 +173,126 @@ const normalizeOptionalJudgements = (value: unknown) => {
 	return requiredKeys.every(key => typeof judgementRecord[key] === "number") ? judgementRecord : undefined
 }
 
-const ImportScoreSchema = z.object({
-	songId: z.number().int().nonnegative(),
-	level: z.union([z.number().int().min(0).max(3), z.literal(10)]),
-	score: z.number().int().min(0).max(1010000),
-	noteLamp: z.enum(["LOSS", "CLEAR", "FULL COMBO", "ALL BREAK", "ALL BREAK+"]),
-	bellLamp: z.enum(["NONE", "FULL BELL"]),
-	platinumScore: z.number().int().min(0).nullable().optional(),
-	platinumScoreMax: z.number().int().min(0).nullable().optional(),
-	platinumStars: z.number().int().min(0).nullable().optional(),
-	// Kamai can emit null here; normalize it away so the field stays truly optional.
-	timeAchieved: z.preprocess(normalizeNullableNumber, z.number().int().nonnegative().optional()),
-	judgements: z.preprocess(
-		normalizeOptionalJudgements,
-		z
-			.object({
-				cbreak: z.number().int().min(0),
-				break: z.number().int().min(0),
-				hit: z.number().int().min(0),
-				miss: z.number().int().min(0)
+const INT32_MAX = 2_147_483_647
+const MAX_IMPORT_SCORES = 5000
+const MIN_SCORE_TIMESTAMP_MS = Date.UTC(2015, 0, 1)
+const FUTURE_TIMESTAMP_SKEW_MS = 86_400_000
+
+const ImportScoreSchema = z
+	.object({
+		songId: z.number().int().min(0).max(INT32_MAX),
+		level: z.union([z.number().int().min(0).max(3), z.literal(10)]),
+		score: z.number().int().min(0).max(1_010_000),
+		noteLamp: z.enum(["LOSS", "CLEAR", "FULL COMBO", "ALL BREAK", "ALL BREAK+"]),
+		bellLamp: z.enum(["NONE", "FULL BELL"]),
+		platinumScore: z.number().int().min(0).max(INT32_MAX).nullable().optional(),
+		platinumScoreMax: z.number().int().min(0).max(INT32_MAX).nullable().optional(),
+		platinumStars: z.number().int().min(0).max(10).nullable().optional(),
+		// Kamai can emit null here; normalize it away so the field stays truly optional.
+		timeAchieved: z.preprocess(
+			normalizeNullableNumber,
+			z
+				.number()
+				.int()
+				.refine(ts => ts >= MIN_SCORE_TIMESTAMP_MS && ts <= Date.now() + FUTURE_TIMESTAMP_SKEW_MS, {
+					message: "timeAchieved must be within valid range"
+				})
+				.optional()
+		),
+		judgements: z.preprocess(
+			normalizeOptionalJudgements,
+			z
+				.object({
+					cbreak: z.number().int().min(0).max(INT32_MAX),
+					break: z.number().int().min(0).max(INT32_MAX),
+					hit: z.number().int().min(0).max(INT32_MAX),
+					miss: z.number().int().min(0).max(INT32_MAX)
+				})
+				.optional()
+		),
+		maxCombo: z.number().int().min(0).max(INT32_MAX).optional(),
+		damage: z.number().int().min(0).max(INT32_MAX).nullable().optional(),
+		bellCount: z.number().int().min(0).max(INT32_MAX).nullable().optional(),
+		totalBellCount: z.number().int().min(0).max(INT32_MAX).nullable().optional()
+	})
+	.superRefine((data, ctx) => {
+		if (data.noteLamp === "ALL BREAK+") {
+			if (data.score < 1_010_000) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["score"],
+					message: "ALL BREAK+ requires maximum score"
+				})
+			}
+			if (data.judgements && (data.judgements.break > 0 || data.judgements.hit > 0 || data.judgements.miss > 0)) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["judgements"],
+					message: "ALL BREAK+ cannot have break, hit, or miss judgements"
+				})
+			}
+		} else if (data.noteLamp === "ALL BREAK") {
+			if (data.judgements && (data.judgements.hit > 0 || data.judgements.miss > 0)) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["judgements"],
+					message: "ALL BREAK cannot have hit or miss judgements"
+				})
+			}
+		} else if (data.noteLamp === "FULL COMBO") {
+			if (data.judgements && data.judgements.miss > 0) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["judgements"],
+					message: "FULL COMBO cannot have miss judgements"
+				})
+			}
+		}
+
+		if (data.bellCount != null && data.totalBellCount != null) {
+			if (data.bellCount > data.totalBellCount) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["bellCount"],
+					message: "bellCount cannot exceed totalBellCount"
+				})
+			} else if (data.bellLamp === "FULL BELL" && data.totalBellCount > 0 && data.bellCount < data.totalBellCount) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["bellLamp"],
+					message: "FULL BELL requires bellCount to equal totalBellCount"
+				})
+			}
+		}
+
+		if (
+			data.platinumScore != null &&
+			data.platinumScoreMax != null &&
+			data.platinumScoreMax > 0 &&
+			data.platinumScore > data.platinumScoreMax
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["platinumScore"],
+				message: "platinumScore cannot exceed platinumScoreMax"
 			})
-			.optional()
-	),
-	maxCombo: z.number().int().min(0).optional(),
-	damage: z.number().int().min(0).nullable().optional(),
-	bellCount: z.number().int().min(0).nullable().optional(),
-	totalBellCount: z.number().int().min(0).nullable().optional()
-})
+		}
+	})
 
 const ImportRequestSchema = z.object({
-	scores: z.array(ImportScoreSchema).min(1)
+	scores: z.array(ImportScoreSchema).min(1).max(MAX_IMPORT_SCORES)
 })
 
 const getImportedPlayDate = (timeAchieved?: number) => {
-	if (!timeAchieved) {
+	if (timeAchieved === undefined) {
 		return DateTime.now().setZone("Asia/Tokyo").toFormat("yyyy-LL-dd HH:mm:ss")
 	}
 
-	return DateTime.fromMillis(timeAchieved, { zone: "utc" }).setZone("Asia/Tokyo").toFormat("yyyy-LL-dd HH:mm:ss")
+	const dt = DateTime.fromMillis(timeAchieved, { zone: "utc" }).setZone("Asia/Tokyo")
+	if (!dt.isValid) {
+		throw new HTTPException(400, { message: "Invalid timeAchieved timestamp" })
+	}
+	return dt.toFormat("yyyy-LL-dd HH:mm:ss")
 }
 
 // Keeps multi-row inserts under MySQL's prepared statement placeholder limit
@@ -449,12 +533,17 @@ const OngekiKamaitachiRoutes = new Hono()
 				return c.json({ importedCount: 0, duplicateCount: 0, missingSongCount: 0, skippedCount: 0 })
 			}
 
+			const allowed = await hasWebPermission(userId)
+
 			const [staticRows] = await db.execute<(DB.OngekiStaticMusic & Row)[]>(
-				`SELECT "songId", "chartId", MAX(level) as "chartLevel"
-				FROM ongeki_static_music
-				WHERE "songId" IN (${songIds.map(() => "?").join(",")})
-				GROUP BY "songId", "chartId"`,
-				songIds
+				`SELECT m."songId", m."chartId", MAX(m.level) as "chartLevel"
+				FROM ongeki_static_music m
+				LEFT JOIN ongeki_static_opt o ON m.opt = o.id
+				WHERE m."songId" = ANY(?::int[])
+					AND m.version <= ?
+					AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)
+				GROUP BY m."songId", m."chartId"`,
+				[songIds, version, allowed]
 			)
 
 			const songLevelsMap = new Map<string, { chartLevel: number }>(
@@ -468,9 +557,9 @@ const OngekiKamaitachiRoutes = new Hono()
 					"techScore"
 				FROM ongeki_score_playlog
 				WHERE "user" = ?
-					AND "musicId" IN (${songIds.map(() => "?").join(",")})
-					AND level IN (${chartIds.map(() => "?").join(",")})`,
-				[userId, ...songIds, ...chartIds]
+					AND "musicId" = ANY(?::int[])
+					AND level = ANY(?::int[])`,
+				[userId, songIds, chartIds]
 			)
 
 			const existingKeys = new Set(existingRows.map(getExistingScoreKey))
@@ -489,9 +578,9 @@ const OngekiKamaitachiRoutes = new Hono()
 					"platinumScoreStar"
 				FROM ongeki_score_best
 				WHERE "user" = ?
-					AND "musicId" IN (${songIds.map(() => "?").join(",")})
-					AND level IN (${chartIds.map(() => "?").join(",")})`,
-				[userId, ...songIds, ...chartIds]
+					AND "musicId" = ANY(?::int[])
+					AND level = ANY(?::int[])`,
+				[userId, songIds, chartIds]
 			)
 
 			const existingBestMap = new Map(existingBestRows.map(row => [`${row.musicId}:${row.level}`, row]))
@@ -697,6 +786,8 @@ const OngekiKamaitachiRoutes = new Hono()
 			}
 
 			await conn.commit()
+			invalidatePlaylogCache("ongeki_score_playlog", userId)
+			invalidateUserResponsePrefix(`ongeki_rating:${userId}:`)
 
 			return c.json({
 				importedCount,

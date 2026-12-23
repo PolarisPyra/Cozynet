@@ -4,16 +4,27 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson, validateParams } from "@/server/middleware/validator"
+import {
+	STATIC_TTL_MS,
+	cached,
+	cachedUserJsonResponse,
+	hasWebPermission,
+	invalidateUserResponsePrefix
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
-interface TrophyItem {
+interface StaticTrophy {
 	trophyId: number
 	label: string
-	imagePath: string
-	locked: boolean
-	slot: "main" | "sub1" | "sub2"
+	imagePath: string | null
 	trophyRareType: number
+	version: number
+}
+
+interface StaticTrophyCatalog {
+	items: StaticTrophy[]
+	byId: Map<number, StaticTrophy>
 }
 
 const defaultTrophy = {
@@ -25,46 +36,96 @@ const defaultTrophy = {
 	trophyRareType: 9
 }
 
+const INT32_MAX = 2_147_483_647
+const boundedIdParam = z
+	.string()
+	.regex(/^\d{1,10}$/)
+	.transform(Number)
+	.refine(n => Number.isSafeInteger(n) && n >= 0 && n <= INT32_MAX, {
+		message: "Invalid trophy ID"
+	})
+
+const USERBOX_TTL_MS = 60 * 1000
+
+const getStaticTrophyCatalog = (version: number, allowed: boolean): Promise<StaticTrophyCatalog> =>
+	cached(`static_chuni_trophy:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(StaticTrophy & Row)[]>(
+			`WITH latest AS (
+				SELECT DISTINCT ON ("trophyId")
+					"trophyId",
+					name AS label,
+					"imagePath",
+					"rareType" AS "trophyRareType",
+					version,
+					opt
+				FROM cozynet_static_chuni_trophy
+				WHERE version <= ?
+				ORDER BY "trophyId" DESC, version DESC
+			)
+			SELECT
+				l."trophyId",
+				l.label,
+				l."imagePath",
+				l."trophyRareType",
+				l.version
+			FROM latest l
+			LEFT JOIN chuni_static_opts cso ON l.opt = cso.id
+			WHERE (?::boolean OR cso."isEnable" = true OR cso.name IS NULL)
+			ORDER BY l."trophyId" DESC`,
+			[version, allowed]
+		)
+		const byId = new Map<number, StaticTrophy>()
+		for (const row of rows) {
+			byId.set(row.trophyId, row)
+		}
+		return { items: rows, byId }
+	})
+
 const routes = new Hono()
 	.get("", async c => {
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
+			const allowed = await hasWebPermission(userId)
 
-			const [result] = await db.execute<Row[]>(
-				`
-                SELECT DISTINCT
-                    dst."trophyId",
-                    dst.name as label,
-                    dst."imagePath",
-                    dst."rareType" AS "trophyRareType",
-					CASE
-						WHEN dst."trophyId" = cpd."trophyId" THEN 'main'
-						WHEN dst."trophyId" = cpd."trophyIdSub1" THEN 'sub1'
-						WHEN dst."trophyId" = cpd."trophyIdSub2" THEN 'sub2'
-						ELSE null
-					END as slot,
-					FALSE as locked
-                FROM cozynet_static_chuni_trophy dst
-                INNER JOIN chuni_profile_data cpd ON cpd."user" = ? AND (
-						cpd."trophyId" = dst."trophyId"
-					OR  cpd."trophyIdSub1" = dst."trophyId"
-					OR  cpd."trophyIdSub2" = dst."trophyId"
-				)
-                LEFT JOIN chuni_static_opts cso ON dst.opt = cso.id
-                LEFT JOIN cozynet_web_permissions dwp ON dwp."user" = ?
-                WHERE cpd.version = ?
-				  AND dst.version <= ?
-				  AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)
-                `,
-				[userId, userId, version, version]
+			return await cachedUserJsonResponse(
+				c,
+				`userbox:chuni_trophy:${userId}:${version}:${allowed}:current`,
+				USERBOX_TTL_MS,
+				async () => {
+					const [[profileRows], catalog] = await Promise.all([
+						db.execute<
+							({ trophyId: number | null; trophyIdSub1: number | null; trophyIdSub2: number | null } & Row)[]
+						>(
+							`SELECT "trophyId", "trophyIdSub1", "trophyIdSub2"
+							FROM chuni_profile_data
+							WHERE "user" = ? AND version = ?`,
+							[userId, version]
+						),
+						getStaticTrophyCatalog(version, allowed)
+					])
+
+					const profile = profileRows[0]
+					const resolveSlot = (id: number | null | undefined, slot: "main" | "sub1" | "sub2") => {
+						const item = id != null ? catalog.byId.get(id) : undefined
+						if (!item) return { ...defaultTrophy, slot }
+						return {
+							trophyId: item.trophyId,
+							label: item.label,
+							imagePath: item.imagePath,
+							trophyRareType: item.trophyRareType,
+							slot,
+							locked: false
+						}
+					}
+
+					return [
+						resolveSlot(profile?.trophyId, "main"),
+						resolveSlot(profile?.trophyIdSub1, "sub1"),
+						resolveSlot(profile?.trophyIdSub2, "sub2")
+					]
+				}
 			)
-
-			return c.json([
-				result.find(r => r.slot === "main") ?? { ...defaultTrophy, slot: "main" },
-				result.find(r => r.slot === "sub1") ?? { ...defaultTrophy, slot: "sub1" },
-				result.find(r => r.slot === "sub2") ?? { ...defaultTrophy, slot: "sub2" }
-			])
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get current trophy", error)
 		}
@@ -74,7 +135,7 @@ const routes = new Hono()
 		"",
 		validateJson(
 			z.object({
-				trophyId: z.number().int().min(0),
+				trophyId: z.number().int().min(0).max(INT32_MAX),
 				slot: z.enum(["main", "sub1", "sub2"])
 			})
 		),
@@ -87,10 +148,8 @@ const routes = new Hono()
 				// Check if user owns this trophy (trophy ID 0 is always owned - means no trophy)
 				if (trophyId !== 0) {
 					const [ownership] = await db.execute<Row[]>(
-						`
-                        SELECT 1 FROM chuni_item_item
-                        WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 3
-                    `,
+						`SELECT 1 FROM chuni_item_item
+						WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 3`,
 						[userId, trophyId]
 					)
 
@@ -101,33 +160,30 @@ const routes = new Hono()
 					}
 				}
 
-				let equipColumn = "trophyId"
-				switch (slot) {
-					case "sub1":
-						equipColumn = "trophyIdSub1"
-						break
-					case "sub2":
-						equipColumn = "trophyIdSub2"
-						break
-					default:
-						break
+				if (slot === "sub1") {
+					await db.execute<ResultHeader>(
+						`UPDATE chuni_profile_data
+						SET "trophyIdSub1" = (CASE WHEN "trophyIdSub1" = ? THEN null ELSE ?::int END)
+						WHERE "user" = ? AND version = ?`,
+						[trophyId, trophyId, userId, version]
+					)
+				} else if (slot === "sub2") {
+					await db.execute<ResultHeader>(
+						`UPDATE chuni_profile_data
+						SET "trophyIdSub2" = (CASE WHEN "trophyIdSub2" = ? THEN null ELSE ?::int END)
+						WHERE "user" = ? AND version = ?`,
+						[trophyId, trophyId, userId, version]
+					)
+				} else {
+					await db.execute<ResultHeader>(
+						`UPDATE chuni_profile_data
+						SET "trophyId" = (CASE WHEN "trophyId" = ? THEN null ELSE ?::int END)
+						WHERE "user" = ? AND version = ?`,
+						[trophyId, trophyId, userId, version]
+					)
 				}
-				// Update profile
-				await db.execute<ResultHeader>(
-					`
-                    UPDATE chuni_profile_data
-                    SET ${equipColumn} =
-						(
-							CASE
-								WHEN ${equipColumn} = ? THEN null
-								ELSE ?::int
-							END
-						)
-                    WHERE "user" = ? AND version = ?
-                `,
-					[trophyId, trophyId, userId, version]
-				)
 
+				invalidateUserResponsePrefix(`userbox:chuni_trophy:${userId}:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to update trophy", error)
@@ -141,7 +197,7 @@ const routes = new Hono()
 			z.object({
 				filter: z.object({
 					locked: z.boolean().nullable(),
-					rareType: z.number().nullable()
+					rareType: z.number().int().min(0).max(99).nullable()
 				})
 			})
 		),
@@ -149,84 +205,84 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
-
+				const allowed = await hasWebPermission(userId)
 				const { filter } = c.req.valid("json")
 				const { locked, rareType } = filter
 
-				let additionalWhere = ""
-				const params = [userId, userId, version, userId, version]
+				return await cachedUserJsonResponse(
+					c,
+					`userbox:chuni_trophy:${userId}:${version}:${allowed}:search:${locked}:${rareType}`,
+					USERBOX_TTL_MS,
+					async () => {
+						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
+							getStaticTrophyCatalog(version, allowed),
+							db.execute<({ itemId: number } & Row)[]>(
+								`SELECT "itemId" FROM chuni_item_item WHERE "user" = ? AND "itemKind" = 3`,
+								[userId]
+							),
+							db.execute<({ trophyId: number | null } & Row)[]>(
+								`SELECT "trophyId" FROM chuni_profile_data WHERE "user" = ? AND version = ?`,
+								[userId, version]
+							)
+						])
 
-				if (locked === true) {
-					additionalWhere = " AND cii.user IS NULL AND dst.trophyId != 0"
-				} else if (locked === false) {
-					additionalWhere = " AND (cii.user IS NOT NULL OR dst.trophyId = 0)"
-				}
+						const owned = new Set<number>()
+						for (const r of ownedRows) owned.add(r.itemId)
+						const equippedId = profileRows[0]?.trophyId ?? null
 
-				if (rareType !== null) {
-					additionalWhere += " AND dst.rareType = ?"
-					params.push(rareType)
-				}
+						const unlockedItems = []
+						const lockedItems = []
 
-				const query = `
-                    SELECT
-                        dst."trophyId",
-                        dst.name AS label,
-                        dst."imagePath",
-                        dst."rareType" AS "trophyRareType",
-                        dst.version,
-                        CASE
-                            WHEN cii."user" IS NULL AND dst."trophyId" != 0 THEN 1
-                            ELSE 0
-                        END AS locked,
-                        CASE
-                            WHEN cpd."trophyId" = dst."trophyId" THEN 1
-                            ELSE 0
-                        END AS equipped,
-                        COUNT(*) OVER() AS total_count
-                    FROM cozynet_static_chuni_trophy dst
-                    LEFT JOIN chuni_item_item cii
-                        ON cii."itemId" = dst."trophyId"
-                        AND cii."user" = ?
-                        AND cii."itemKind" = 3
-                    LEFT JOIN chuni_profile_data cpd
-                        ON cpd."user" = ?
-                        AND cpd.version = ?
-                        AND cpd."trophyId" = dst."trophyId"
-                    LEFT JOIN chuni_static_opts cso ON dst.opt = cso.id
-                    LEFT JOIN cozynet_web_permissions dwp ON dwp."user" = ?
-                WHERE dst.version <= ?
-                        AND (dwp.status = 1 OR cso."isEnable" = true OR cso.name IS NULL)${additionalWhere}
-                    ORDER BY
-                        locked ASC,
-                        dst."trophyId" DESC
-                `
+						for (const item of catalog.items) {
+							if (rareType !== null && item.trophyRareType !== rareType) continue
+							const isLocked = item.trophyId !== 0 && !owned.has(item.trophyId)
+							if (locked === true && !isLocked) continue
+							if (locked === false && isLocked) continue
 
-				const [items] = await db.execute<(TrophyItem & { total_count: number } & Row)[]>(query, params)
+							const entry = {
+								trophyId: item.trophyId,
+								label: item.label,
+								imagePath: item.imagePath,
+								trophyRareType: item.trophyRareType,
+								version: item.version,
+								locked: isLocked,
+								equipped: equippedId === item.trophyId
+							}
+							if (isLocked) lockedItems.push(entry)
+							else unlockedItems.push(entry)
+						}
 
-				const totalCount = items.length > 0 ? items[0].total_count : 0
-
-				return c.json({
-					items: items.map(({ total_count, ...item }) => item),
-					total: totalCount
-				})
+						const items = unlockedItems.concat(lockedItems)
+						return { items, total: items.length }
+					}
+				)
 			} catch (error) {
 				throw rethrowWithMessage("Failed to search trophies", error)
 			}
 		}
 	)
 
-	.patch("unlock/:id", validateParams(z.object({ id: z.string().regex(/^\d+$/).transform(Number) })), async c => {
+	.patch("unlock/:id", validateParams(z.object({ id: boundedIdParam })), async c => {
 		try {
-			const { userId } = c.payload
-			const { id } = c.req.param()
+			const { userId, versions } = c.payload
+			const version = versions.chunithm_version
+			const { id } = c.req.valid("param")
 
-			// Add trophy to user's inventory
+			const allowed = await hasWebPermission(userId)
+			const catalog = await getStaticTrophyCatalog(version, allowed)
+			if (!catalog.byId.has(id)) {
+				throw new HTTPException(404, {
+					message: "Trophy not found"
+				})
+			}
+
 			await db.execute<ResultHeader>(
 				`INSERT INTO chuni_item_item ("user", "itemId", "itemKind", stock, "isValid")
-                VALUES (?, ?, 3, 1, true) ON CONFLICT DO NOTHING`,
+				VALUES (?, ?, 3, 1, true) ON CONFLICT DO NOTHING`,
 				[userId, id]
 			)
 
+			invalidateUserResponsePrefix(`userbox:chuni_trophy:${userId}:`)
 			return c.json({ success: true })
 		} catch (error) {
 			throw rethrowWithMessage("Failed to unlock trophy", error)

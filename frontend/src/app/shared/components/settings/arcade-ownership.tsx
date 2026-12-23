@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { ChevronsUpDown } from "lucide-react"
+import { CaretUpDownIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
@@ -60,7 +60,7 @@ const ArcadeOwnership = () => {
 							{selectedArcade
 								? arcades?.find(a => `${a.arcade}` === selectedArcade)?.name || `Arcade #${selectedArcade}`
 								: "Select Arcade..."}
-							<ChevronsUpDown className="opacity-50" />
+							<CaretUpDownIcon weight="bold" className="size-4 opacity-50" />
 						</Button>
 					</PopoverTrigger>
 					<PopoverContent className="w-80 p-0">
@@ -106,7 +106,7 @@ const ArcadeOwnership = () => {
 							{selectedUser
 								? users?.find(u => `${u.id}` === selectedUser)?.username || `User #${selectedUser}`
 								: "Select User..."}
-							<ChevronsUpDown className="opacity-50" />
+							<CaretUpDownIcon weight="bold" className="size-4 opacity-50" />
 						</Button>
 					</PopoverTrigger>
 					<PopoverContent className="w-80 p-0">

@@ -4,26 +4,33 @@ import { z } from "zod"
 import { DB, DaphnisUserOptionKey } from "@/app/shared/types"
 import { db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
+import { STATIC_TTL_MS, cached, cachedJsonResponse, cachedPlaylogResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
+const getPopnLatestMusicList = (): Promise<(DB.PopnStaticMusic & Row)[]> =>
+	cached("popn_static_music_rows", STATIC_TTL_MS, async () => {
+		const [results] = await db.execute<(DB.PopnStaticMusic & Row)[]>(`
+			SELECT DISTINCT ON ("songId", "chartId") *
+			FROM popn_static_music
+			ORDER BY "songId", "chartId", version DESC
+		`)
+		return results
+	})
+
+const getPopnLatestMusicMap = (): Promise<Map<string, DB.PopnStaticMusic & Row>> =>
+	cached("popn_static_music_map", STATIC_TTL_MS, async () => {
+		const rows = await getPopnLatestMusicList()
+		const map = new Map<string, DB.PopnStaticMusic & Row>()
+		for (const row of rows) {
+			map.set(`${row.songId}:${row.chartId}`, row)
+		}
+		return map
+	})
+
 const PopnStaticMusic = new Hono().get("music", async c => {
 	try {
-		const [results] = await db.execute<(DB.PopnStaticMusic & Row)[]>(`
-			SELECT m.*
-			FROM popn_static_music m
-			INNER JOIN (
-				SELECT "songId", "chartId", MAX(version) AS "maxVersion"
-				FROM popn_static_music
-				GROUP BY "songId", "chartId"
-			) latest
-				ON latest."songId" = m."songId"
-				AND latest."chartId" = m."chartId"
-				AND latest."maxVersion" = m.version
-			ORDER BY m."songId", m."chartId"
-		`)
-
-		return c.json(results)
+		return await cachedJsonResponse(c, "popn_static_music", STATIC_TTL_MS, getPopnLatestMusicList)
 	} catch (error) {
 		throw rethrowWithMessage("Failed to get Pop'n static music", error)
 	}
@@ -32,36 +39,31 @@ const PopnStaticMusic = new Hono().get("music", async c => {
 const PopnProfileRoutes = new Hono().get("playlog", async c => {
 	try {
 		const { userId } = c.payload
-		const [results] = await db.execute<(DB.PopnPlaylog & Row)[]>(
-			`
-			SELECT
-				p.*,
-				1 AS cnt,
-				m.title,
-				m.artist,
-				m.genre,
-				m.category,
-				m.difficulty,
-				m."chartId"
-			FROM popn_playlog p
-			LEFT JOIN (
-				SELECT "songId", "chartId", MAX(version) AS "maxVersion"
-				FROM popn_static_music
-				GROUP BY "songId", "chartId"
-			) latest
-				ON latest."songId" = p.music_num
-				AND latest."chartId" = p.sheet_num
-			LEFT JOIN popn_static_music m
-				ON m."songId" = latest."songId"
-				AND m."chartId" = latest."chartId"
-				AND m.version = latest."maxVersion"
-			WHERE p.user_id = ?
-			ORDER BY p.playdate DESC, p.id DESC
-		`,
-			[userId]
-		)
+		return await cachedPlaylogResponse(c, "popn_playlog", userId, "", async () => {
+			const [[rows], musicMap] = await Promise.all([
+				db.execute<(DB.PopnPlaylog & Row)[]>(
+					`SELECT p.*, 1 AS cnt
+					FROM popn_playlog p
+					WHERE p.user_id = ?
+					ORDER BY p.playdate DESC, p.id DESC`,
+					[userId]
+				),
+				getPopnLatestMusicMap()
+			])
 
-		return c.json(results)
+			return rows.map(row => {
+				const m = musicMap.get(`${row.music_num}:${row.sheet_num}`)
+				return {
+					...row,
+					title: m?.title ?? null,
+					artist: m?.artist ?? null,
+					genre: m?.genre ?? null,
+					category: m?.category ?? null,
+					difficulty: m?.difficulty ?? null,
+					chartId: m?.chartId ?? null
+				}
+			})
+		})
 	} catch (error) {
 		throw rethrowWithMessage("Failed to get Pop'n playlog", error)
 	}
@@ -145,18 +147,12 @@ const PopnSettingsRoutes = new Hono()
 			for (const [name, value] of settingEntries) {
 				const definition = popnSettings[name]
 				const storedValue = typeof value === "boolean" ? (value ? 1 : 0) : value
-				const [update] = await db.execute<ResultHeader>(
-					`UPDATE cozynet_user_option SET value = ? WHERE "user" = ? AND key = ?`,
-					[storedValue, userId, definition.key]
+				await db.execute<ResultHeader>(
+					`INSERT INTO cozynet_user_option ("user", "key", value)
+					VALUES (?, ?, ?)
+					ON CONFLICT ("user", "key") DO UPDATE SET value = EXCLUDED.value`,
+					[userId, definition.key, storedValue]
 				)
-
-				if (update.affectedRows === 0) {
-					await db.execute<ResultHeader>(`INSERT INTO cozynet_user_option ("user", key, value) VALUES (?, ?, ?)`, [
-						userId,
-						definition.key,
-						storedValue
-					])
-				}
 			}
 
 			return c.json(settings)
@@ -182,18 +178,12 @@ const PopnSettingsRoutes = new Hono()
 			const { userId } = c.payload
 			const { enabled } = c.req.valid("json")
 			const value = enabled ? 1 : 0
-			const [update] = await db.execute<ResultHeader>(
-				`UPDATE cozynet_user_option SET value = ? WHERE "user" = ? AND key = ?`,
-				[value, userId, DaphnisUserOptionKey.PopnForceUnlockSongs]
+			await db.execute<ResultHeader>(
+				`INSERT INTO cozynet_user_option ("user", "key", value)
+				VALUES (?, ?, ?)
+				ON CONFLICT ("user", "key") DO UPDATE SET value = EXCLUDED.value`,
+				[userId, DaphnisUserOptionKey.PopnForceUnlockSongs, value]
 			)
-
-			if (update.affectedRows === 0) {
-				await db.execute<ResultHeader>(`INSERT INTO cozynet_user_option ("user", key, value) VALUES (?, ?, ?)`, [
-					userId,
-					DaphnisUserOptionKey.PopnForceUnlockSongs,
-					value
-				])
-			}
 
 			return c.json({ forceUnlockSongs: enabled })
 		} catch (error) {

@@ -1,13 +1,13 @@
-import { FileArchive, FileKey, HardDriveDownload, type LucideIcon } from "lucide-react"
+import { FileLockIcon, FileZipIcon, HardDriveIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react"
 
 import { RunStats, ToolMode } from "../types"
 import { VhdNtfsSource } from "./vhd"
 
 export const MODES = [
-	{ mode: "container", label: "Base", icon: FileArchive },
-	{ mode: "option", label: "Option", icon: FileKey },
-	{ mode: "vhd", label: "Merge", icon: HardDriveDownload }
-] as const satisfies ReadonlyArray<{ mode: ToolMode; label: string; icon: LucideIcon }>
+	{ mode: "container", label: "Base", icon: FileZipIcon },
+	{ mode: "option", label: "Option", icon: FileLockIcon },
+	{ mode: "vhd", label: "Merge", icon: HardDriveIcon }
+] as const satisfies ReadonlyArray<{ mode: ToolMode; label: string; icon: PhosphorIcon }>
 
 export function formatBytes(bytes: number) {
 	const units = ["B", "KB", "MB", "GB", "TB"]
@@ -27,10 +27,16 @@ export function stripExtension(name: string) {
 }
 
 export function sanitizePathSegment(name: string) {
-	return Array.from(name, character => {
+	const sanitized = Array.from(name, character => {
 		const code = character.charCodeAt(0)
 		return code < 32 || '<>:"/\\|?*'.includes(character) ? "_" : character
-	}).join("")
+	})
+		.join("")
+		.replace(/[. ]+$/, "")
+	if (!sanitized || sanitized === "." || sanitized === "..") {
+		return "_"
+	}
+	return sanitized
 }
 
 export function modeLabel(mode: ToolMode) {

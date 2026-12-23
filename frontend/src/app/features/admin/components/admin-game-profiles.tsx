@@ -1,14 +1,19 @@
-import { useState, useMemo } from "react"
+import { useMemo, useState } from "react"
 
-import { Gamepad2, Save, X, Search } from "lucide-react"
+import { FloppyDiskIcon, GameControllerIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react"
 
-import { useAdminUserProfiles, useUpdateAdminUserProfile, type AdminGameProfile } from "@/app/features/admin/hooks/use-admin-profiles"
+import {
+	type AdminGameProfile,
+	useAdminUserProfiles,
+	useUpdateAdminUserProfile
+} from "@/app/features/admin/hooks/use-admin-profiles"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
 import { Input } from "@/app/shared/components/ui/input"
 import { Label } from "@/app/shared/components/ui/label"
 import { ScrollArea } from "@/app/shared/components/ui/scroll-area"
+import { EmptyState } from "@/app/shared/pages/layout/layout"
 import { ChunithmVersions } from "@/app/shared/utils/chunithm"
 import { MaimaiDxVersions } from "@/app/shared/utils/maimai"
 import { OngekiVersions } from "@/app/shared/utils/ongeki"
@@ -55,51 +60,51 @@ function ProfileEditor({
 	const versionName = versions[Number(profile.version)] || `Version ${profile.version}`
 
 	return (
-		<div className="bg-muted/50 rounded-md p-4 space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-4">
-				<div className="font-semibold">{versionName}</div>
-				<div className="flex flex-1 min-w-[200px] items-center gap-2">
-					<div className="relative flex-1">
-						<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+		<div className="bg-surface-container space-y-4 rounded-[24px] p-4 sm:p-5">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<span className="font-display text-on-surface text-sm font-semibold">{versionName}</span>
+				<div className="flex min-w-[200px] flex-1 items-center gap-2 sm:justify-end">
+					<div className="relative flex-1 sm:max-w-xs">
+						<MagnifyingGlassIcon className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
 						<Input
-							placeholder="Search fields (e.g. rating, playCount)..."
-							className="pl-9 h-9"
+							placeholder="Filter fields..."
+							className="h-9 rounded-full pl-9 text-xs"
 							value={searchQuery}
 							onChange={e => setSearchQuery(e.target.value)}
 						/>
 					</div>
-					<div className="flex gap-2">
-						<Button size="sm" variant="outline" onClick={onCancel}>
-							<X className="mr-1 size-3" /> Cancel
-						</Button>
-						<Button size="sm" onClick={() => onSave(formData)}>
-							<Save className="mr-1 size-3" /> Save
-						</Button>
-					</div>
+					<Button size="sm" variant="tonal" onClick={onCancel}>
+						<XIcon className="size-4" />
+						Cancel
+					</Button>
+					<Button size="sm" onClick={() => onSave(formData)}>
+						<FloppyDiskIcon className="size-4" />
+						Save
+					</Button>
 				</div>
 			</div>
-			<div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+
+			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
 				{filteredFields.map(([key, value]) => {
 					const isNumber = typeof profile[key] === "number" || profile[key] === null
 					return (
-							<div key={key} className="space-y-1">
-								<Label className="text-xs text-muted-foreground truncate" title={key}>
-									{key}
-								</Label>
-								<Input
-									type={isNumber ? "number" : "text"}
-									value={(value as string | number) ?? ""}
-									onChange={e => handleChange(key, e.target.value)}
-									className="h-8 text-xs"
-								/>
-							</div>
-						)
-					})}
+						<div key={key} className="space-y-1">
+							<Label className="text-on-surface-variant block truncate font-mono text-[11px]" title={key}>
+								{key}
+							</Label>
+							<Input
+								type={isNumber ? "number" : "text"}
+								value={(value as string | number) ?? ""}
+								onChange={e => handleChange(key, e.target.value)}
+								className="h-9 font-mono text-xs"
+							/>
+						</div>
+					)
+				})}
 			</div>
+
 			{filteredFields.length === 0 && (
-				<div className="text-center py-4 text-sm text-muted-foreground">
-					No fields matching "{searchQuery}"
-				</div>
+				<p className="text-on-surface-variant py-4 text-center text-xs">No fields matching &ldquo;{searchQuery}&rdquo;</p>
 			)}
 		</div>
 	)
@@ -113,7 +118,7 @@ export function AdminGameProfiles({ userId }: Props) {
 	if (isLoading) {
 		return (
 			<div className="flex items-center justify-center py-12">
-				<Spinner />
+				<Spinner size={28} />
 			</div>
 		)
 	}
@@ -125,31 +130,33 @@ export function AdminGameProfiles({ userId }: Props) {
 
 	if (!hasAnyProfile) {
 		return (
-			<div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-				<Gamepad2 className="mb-2 size-8 opacity-50" />
-				<p>No game profiles found for this user.</p>
-			</div>
+			<EmptyState
+				icon={<GameControllerIcon className="h-5 w-5" />}
+				title="No game profiles found"
+				description="This user has not created any arcade game profiles yet."
+				className="py-10"
+			/>
 		)
 	}
 
 	return (
-		<ScrollArea className="h-[60vh] pr-4">
-			<div className="space-y-6">
+		<ScrollArea className="h-[58vh] pr-3">
+			<div className="space-y-5">
 				{GAMES.map(game => {
 					const profiles = data[game.key as keyof typeof data] || []
 					if (profiles.length === 0) return null
 
 					return (
-						<div key={game.key} className="space-y-3">
-							<div className="flex items-center gap-2 border-b pb-2">
-								<div className={`h-3 w-3 rounded-full ${game.color}`} />
-								<h3 className="font-semibold">{game.name}</h3>
-								<Badge variant="secondary" className="ml-2">
-									{profiles.length} profile{profiles.length !== 1 && "s"}
+						<div key={game.key} className="space-y-2.5">
+							<div className="flex items-center gap-2 px-1">
+								<span className={`h-2.5 w-2.5 rounded-full ${game.color}`} aria-hidden="true" />
+								<h3 className="font-display text-on-surface text-sm font-semibold">{game.name}</h3>
+								<Badge variant="secondary" className="text-[11px] tabular-nums">
+									{profiles.length}
 								</Badge>
 							</div>
 
-							<div className="space-y-3">
+							<div className="space-y-2">
 								{profiles.map((profile: AdminGameProfile) => {
 									const isEditing = editingItem?.game === game.key && editingItem?.version === profile.version
 
@@ -178,29 +185,34 @@ export function AdminGameProfiles({ userId }: Props) {
 									return (
 										<div
 											key={profile.version}
-											className="bg-muted/30 flex items-center justify-between rounded-md p-3 hover:bg-muted/50 transition-colors"
+											className="bg-surface-container hover:bg-surface-container-highest m3-effects-fast flex items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-colors"
 										>
-											<div className="space-y-1.5">
-												<div className="font-semibold text-base tracking-tight">{versionName}</div>
-												<div className="text-muted-foreground text-sm flex flex-wrap gap-x-4 gap-y-1">
+											<div className="min-w-0 space-y-1">
+												<div className="font-display text-on-surface truncate text-sm font-semibold">{versionName}</div>
+												<div className="text-on-surface-variant flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums">
 													{profile.userName && (
 														<span>
-															Name: <span className="text-foreground font-medium">{profile.userName}</span>
+															Name: <span className="text-on-surface font-mono font-medium">{profile.userName}</span>
 														</span>
 													)}
 													{profile.level !== undefined && (
 														<span>
-															Level: <span className="text-foreground font-medium">{profile.level}</span>
+															Level: <span className="text-on-surface font-medium">{profile.level}</span>
 														</span>
 													)}
 													{profile.playerRating !== undefined && (
 														<span>
-															Rating: <span className="text-foreground font-medium">{profile.playerRating}</span>
+															Rating: <span className="text-on-surface font-medium">{profile.playerRating}</span>
 														</span>
 													)}
 												</div>
 											</div>
-											<Button variant="secondary" size="sm" onClick={() => setEditingItem({ game: game.key, version: profile.version })}>
+											<Button
+												variant="tonal"
+												size="sm"
+												className="shrink-0"
+												onClick={() => setEditingItem({ game: game.key, version: profile.version })}
+											>
 												Edit
 											</Button>
 										</div>

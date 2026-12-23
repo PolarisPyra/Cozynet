@@ -3,7 +3,9 @@ package mai2
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -251,6 +253,23 @@ func pathJoin(parts ...string) string {
 	return out
 }
 
+func parseNonNegInt(v any, maxVal int64) (int64, bool) {
+	s := strings.TrimSpace(jsonx.ToStr(v))
+	if s == "" {
+		return 0, false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n < 0 || n > maxVal {
+		return 0, false
+	}
+	return n, true
+}
+
 // HandleGetGameMusicScoreApiRequest is handle_get_game_music_score_api_request.
 func (v *Prism) HandleGetGameMusicScoreApiRequest(ctx context.Context, data *jsonx.Obj) any {
 	resp := func(score string) any {
@@ -264,8 +283,14 @@ func (v *Prism) HandleGetGameMusicScoreApiRequest(ctx context.Context, data *jso
 	if !v.Cfg.ChartsEnable() || v.Cfg.ChartsChartFolder() == "" {
 		return resp("")
 	}
-	musicID := zfill(jsonx.ToStr(need(data, "musicId")), 6)
-	levelID := zfill(jsonx.ToStr(need(data, "level")), 2)
+	musicNum, ok1 := parseNonNegInt(need(data, "musicId"), 99999999)
+	levelNum, ok2 := parseNonNegInt(need(data, "level"), 99)
+	if !ok1 || !ok2 {
+		v.Log.Warnf("Invalid musicId or level in GetGameMusicScoreApi request")
+		return resp("")
+	}
+	musicID := fmt.Sprintf("%06d", musicNum)
+	levelID := fmt.Sprintf("%02d", levelNum)
 	folder := "music" + musicID
 
 	var target string
@@ -280,7 +305,13 @@ func (v *Prism) HandleGetGameMusicScoreApiRequest(ctx context.Context, data *jso
 		v.Log.Errorf("Invalid MusicScore type!")
 		return resp("")
 	}
-	chartPath := pathJoin(v.Cfg.ChartsChartFolder(), strconv.Itoa(v.Version), folder, target)
+	baseDir := filepath.Clean(v.Cfg.ChartsChartFolder())
+	chartPath := filepath.Clean(filepath.Join(baseDir, strconv.Itoa(v.Version), folder, target))
+	rel, err := filepath.Rel(baseDir, chartPath)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		v.Log.Warnf("Rejected chart path outside chart folder: %s", target)
+		return resp("")
+	}
 	if st, err := os.Stat(chartPath); err == nil && st.Mode().IsRegular() {
 		b, err := os.ReadFile(chartPath)
 		if err != nil {

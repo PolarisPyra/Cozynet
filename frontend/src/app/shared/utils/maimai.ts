@@ -91,11 +91,11 @@ const DIFFICULTY_NAMES = {
 } as const
 
 const DIFFICULTY_COLORS = {
-	[MaimaiDxDifficulty.Basic]: "border border-green-600 text-primary",
-	[MaimaiDxDifficulty.Advanced]: "border border-orange-500 text-primary",
-	[MaimaiDxDifficulty.Expert]: "border border-red-600 text-primary",
-	[MaimaiDxDifficulty.Master]: "border border-purple-600 text-primary",
-	[MaimaiDxDifficulty.ReMaster]: "border border-pink-600 text-primary"
+	[MaimaiDxDifficulty.Basic]: "bg-emerald-500/16 text-emerald-700 dark:bg-emerald-400/18 dark:text-emerald-300",
+	[MaimaiDxDifficulty.Advanced]: "bg-amber-500/16 text-amber-700 dark:bg-amber-400/18 dark:text-amber-300",
+	[MaimaiDxDifficulty.Expert]: "bg-rose-500/16 text-rose-700 dark:bg-rose-400/18 dark:text-rose-300",
+	[MaimaiDxDifficulty.Master]: "bg-violet-500/16 text-violet-700 dark:bg-violet-400/18 dark:text-violet-300",
+	[MaimaiDxDifficulty.ReMaster]: "bg-fuchsia-500/16 text-fuchsia-700 dark:bg-fuchsia-400/18 dark:text-fuchsia-300"
 } as const
 
 const ACHIEVEMENT_GRADE_THRESHOLDS = [
@@ -138,7 +138,7 @@ export const getDifficultyFromMaimaiDxChart = (chartId: number): string => {
 }
 
 export const maimaiDxBadgeColors = (chartId?: number): string => {
-	return DIFFICULTY_COLORS[chartId as MaimaiDxDifficulty] ?? "border border-gray-700 text-primary"
+	return DIFFICULTY_COLORS[chartId as MaimaiDxDifficulty] ?? "bg-surface-container-high text-on-surface-variant"
 }
 
 export const getMaimaiDxGrade = (achievement: number): MaimaiDxGradeLevel => {

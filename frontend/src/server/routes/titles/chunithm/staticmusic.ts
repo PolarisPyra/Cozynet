@@ -3,8 +3,72 @@ import { Hono } from "hono"
 import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
-import { STATIC_TTL_MS, cached, hasWebPermission } from "@/server/utils/cache"
+import { STATIC_TTL_MS, cached, cachedJsonResponse, hasWebPermission } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
+
+export interface ChuniPlaylogMusicMeta {
+	songId: number
+	chartId: number
+	title: string | null
+	level: number | null
+	genre: string | null
+	jacketPath: string | null
+	artist: string | null
+	songVersion: number
+}
+
+export interface ChuniPlaylogSkillMeta {
+	skillId: number
+	name: string | null
+	categoryName: string | null
+}
+
+export const getChuniLatestMusicMap = (): Promise<Map<string, ChuniPlaylogMusicMeta>> =>
+	cached("chuni_playlog_music_map", STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(ChuniPlaylogMusicMeta & Row)[]>(
+			`WITH sv AS (
+				SELECT "songId", "chartId", MAX(version) AS latest_version, MIN(version) AS earliest_version
+				FROM chuni_static_music
+				GROUP BY "songId", "chartId"
+			)
+			SELECT
+				m."songId",
+				m."chartId",
+				m.title,
+				m.level,
+				m.genre,
+				m."jacketPath",
+				m.artist,
+				sv.earliest_version AS "songVersion"
+			FROM sv
+			INNER JOIN chuni_static_music m
+				ON m."songId" = sv."songId"
+				AND m."chartId" = sv."chartId"
+				AND m.version = sv.latest_version`
+		)
+		const map = new Map<string, ChuniPlaylogMusicMeta>()
+		for (const row of rows) {
+			map.set(`${row.songId}:${row.chartId}`, row)
+		}
+		return map
+	})
+
+export const getChuniLatestSkillMap = (): Promise<Map<number, ChuniPlaylogSkillMeta>> =>
+	cached("chuni_playlog_skill_map", STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<(ChuniPlaylogSkillMeta & Row)[]>(
+			`SELECT DISTINCT ON ("skillId")
+				"skillId",
+				name,
+				"categoryName"
+			FROM cozynet_static_chuni_skill
+			ORDER BY "skillId", version DESC`
+		)
+		const map = new Map<number, ChuniPlaylogSkillMeta>()
+		for (const row of rows) {
+			map.set(row.skillId, row)
+		}
+		return map
+	})
 
 const ChunithmStaticMusic = new Hono().get("chuni_static_music", async c => {
 	try {
@@ -82,12 +146,10 @@ const ChunithmStaticMusic = new Hono().get("chuni_static_music", async c => {
 			ULTIMA_MINIMUM_VERSION
 		]
 
-		const rows = await cached(`chuni_static_music:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+		return await cachedJsonResponse(c, `chuni_static_music:${version}:${allowed}`, STATIC_TTL_MS, async () => {
 			const [results] = await db.execute<(DB.ChuniStaticMusic & Row)[]>(query, params)
 			return results
 		})
-
-		return c.json(rows)
 	} catch (error) {
 		throw rethrowWithMessage("Failed to get static music", error)
 	}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react"
 
-import { ChevronsUpDown, CircleAlert } from "lucide-react"
+import { CaretUpDownIcon, WarningCircleIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
+import { Alert, AlertDescription, AlertTitle } from "@/app/shared/components/ui/alert"
 import { Button } from "@/app/shared/components/ui/button"
 import {
 	Command,
@@ -13,8 +14,11 @@ import {
 	CommandItem,
 	CommandList
 } from "@/app/shared/components/ui/command"
+import { Label } from "@/app/shared/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
+import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
 import { useCurrentArcade, useUpdateArcadeLocation } from "@/app/shared/hooks/users"
+import { cn } from "@/app/shared/utils"
 import localeData from "@/app/shared/utils/locale.json"
 
 type State = {
@@ -75,7 +79,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 				regionId: selectedStateObj.regionId
 			},
 			{
-				onSuccess: () => toast.success("Arcade location updated successfully!"),
+				onSuccess: () => toast.success("Arcade location updated successfully"),
 				onError: error => {
 					console.error("Failed to update arcade location:", error)
 					toast.error("Failed to update arcade location")
@@ -94,86 +98,86 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 		currentArcade.length > 0
 
 	return (
-		<div>
+		<div className="space-y-4">
 			{!hideHeader && (
-				<div className="mb-6">
-					<h2 className="text-primary mb-2 text-xl font-semibold">Change Arcade Location</h2>
+				<div className="space-y-1">
+					<h2 className="font-display text-on-surface text-base font-bold">Arcade Location</h2>
 					{isLoading ? (
-						<div className="text-primary-muted flex items-center gap-2 text-sm">
-							<Spinner size={16} /> Loading arcades...
+						<div className="text-on-surface-variant flex items-center gap-2 text-sm">
+							<Spinner size={16} />
+							<span>Loading arcades...</span>
 						</div>
 					) : selectedArcade ? (
-						<p className="text-primary-muted text-sm">
-							Configure location for <span className="font-medium">{selectedArcade.name}</span>
+						<p className="text-on-surface-variant text-sm">
+							Configure location for <span className="text-on-surface font-semibold">{selectedArcade.name}</span>.
 						</p>
 					) : currentArcade && currentArcade.length > 0 ? (
-						<p className="text-primary-muted text-sm">Select an arcade to configure its location</p>
+						<p className="text-on-surface-variant text-sm">Select an arcade to configure its location.</p>
 					) : null}
 				</div>
 			)}
 
 			{!isLoading && (!currentArcade || currentArcade.length === 0) ? (
-				<div className="rounded-sm border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-					<div className="flex items-start gap-3">
-						<div className="mt-0.5 text-amber-600 dark:text-amber-400">
-							<CircleAlert />
-						</div>
-						<div className="text-sm text-amber-800 dark:text-amber-200">
-							<p className="mb-1 font-medium">No Arcade Assigned</p>
-							<p>
-								You currently have no arcade tied to your account. Please contact{" "}
-								<span className="bg-primary text-primary-foreground rounded px-1.5 py-0.5 text-xs font-medium">
-									@PolarisPyra
-								</span>{" "}
-								or{" "}
-								<span className="bg-primary text-primary-foreground rounded px-1.5 py-0.5 text-xs font-medium">
-									@azui.573
-								</span>{" "}
-								to get your assigned arcade back.
-							</p>
-						</div>
-					</div>
-				</div>
+				<Alert>
+					<WarningCircleIcon className="size-[18px]" />
+					<AlertTitle>No arcade assigned</AlertTitle>
+					<AlertDescription>
+						You currently have no arcade tied to your account. Contact{" "}
+						<code className="bg-surface-container-lowest/80 text-on-surface rounded-full px-2 py-0.5 font-mono text-xs">
+							@PolarisPyra
+						</code>{" "}
+						or{" "}
+						<code className="bg-surface-container-lowest/80 text-on-surface rounded-full px-2 py-0.5 font-mono text-xs">
+							@azui.573
+						</code>{" "}
+						to restore your arcade assignment.
+					</AlertDescription>
+				</Alert>
 			) : (
-				<div>
-					<div className="mb-4">
-						<label className="text-primary block pb-2 text-sm font-medium">Select Arcade</label>
+				<div className="max-w-md space-y-4">
+					<div className="space-y-1.5">
+						<Label className="text-on-surface-variant text-xs font-semibold">Arcade</Label>
 						<Popover open={openArcade} onOpenChange={setOpenArcade}>
 							<PopoverTrigger asChild>
 								<Button
-									variant="outline"
+									variant="tonal"
 									role="combobox"
 									aria-expanded={openArcade}
-									className={`inline-flex w-80 items-center justify-between gap-2 hover:cursor-pointer`}
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
 								>
-									{selectedArcade ? selectedArcade.name : "Choose an arcade"}
-									<ChevronsUpDown className="flex-shrink-0 opacity-50" />
+									<span className="truncate">{selectedArcade ? selectedArcade.name : "Choose an arcade"}</span>
+									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent className="w-80 rounded-sm p-0">
-								<Command className="w-full">
+							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+								<Command className="bg-transparent">
 									<CommandInput placeholder="Search arcades..." />
-
 									<CommandList>
-										<CommandEmpty className="text-muted">No arcade found.</CommandEmpty>
+										<CommandEmpty>No arcade found.</CommandEmpty>
 										<CommandGroup>
-											{currentArcade?.map((arcade, index) => (
-												<CommandItem
-													key={arcade.id}
-													value={`${arcade.name} ${arcade.serial}`}
-													className="w-full cursor-pointer justify-between"
-													onSelect={() => {
-														setSelectedArcadeIndex(index)
-														setOpenArcade(false)
-													}}
-												>
-													<div>
-														<span className="text-primary font-medium">
-															{arcade.name} {arcade.serial}
+											{currentArcade?.map((arcade, index) => {
+												const isSelected = selectedArcadeIndex === index
+												return (
+													<CommandItem
+														key={arcade.id}
+														value={`${arcade.name} ${arcade.serial}`}
+														className={cn(
+															"group/menu-item data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container cursor-pointer justify-between gap-2 rounded-full px-3 py-2",
+															isSelected && "font-semibold"
+														)}
+														onSelect={() => {
+															setSelectedArcadeIndex(index)
+															setOpenArcade(false)
+														}}
+													>
+														<span className="truncate font-medium">
+															{arcade.name}{" "}
+															<span className="text-on-surface-variant font-mono text-xs">{arcade.serial}</span>
 														</span>
-													</div>
-												</CommandItem>
-											))}
+														<MenuRadioIndicator selected={isSelected} />
+													</CommandItem>
+												)
+											})}
 										</CommandGroup>
 									</CommandList>
 								</Command>
@@ -181,43 +185,48 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 						</Popover>
 					</div>
 
-					<div className="mb-4">
-						<label className="text-primary block pb-2 text-sm font-medium">Country</label>
+					<div className="space-y-1.5">
+						<Label className="text-on-surface-variant text-xs font-semibold">Country</Label>
 						<Popover open={openCountry} onOpenChange={setOpenCountry}>
 							<PopoverTrigger asChild>
 								<Button
-									variant="outline"
+									variant="tonal"
 									role="combobox"
 									aria-expanded={openCountry}
 									disabled={!selectedArcade}
-									className={`inline-flex w-80 items-center justify-between gap-2 hover:cursor-pointer`}
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
 								>
-									{selectedCountry || "Select Country"}
-									<ChevronsUpDown className="flex-shrink-0 opacity-50" />
+									<span className="truncate">{selectedCountry || "Select country"}</span>
+									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent className="w-80 rounded-sm p-0">
-								<Command className="w-full">
+							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+								<Command className="bg-transparent">
 									<CommandInput placeholder="Search countries..." />
 									<CommandList>
 										<CommandEmpty>No country found.</CommandEmpty>
 										<CommandGroup>
-											{countries.map(country => (
-												<CommandItem
-													key={country}
-													value={country}
-													onSelect={(val: string) => {
-														setSelectedCountry(val)
-														setSelectedState("")
-														setOpenCountry(false)
-													}}
-													className="w-full cursor-pointer justify-between"
-												>
-													<div className="flex items-center justify-between">
-														<span className="text-primary">{country}</span>
-													</div>
-												</CommandItem>
-											))}
+											{countries.map(country => {
+												const isSelected = selectedCountry === country
+												return (
+													<CommandItem
+														key={country}
+														value={country}
+														onSelect={(val: string) => {
+															setSelectedCountry(val)
+															setSelectedState("")
+															setOpenCountry(false)
+														}}
+														className={cn(
+															"group/menu-item data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container cursor-pointer justify-between gap-2 rounded-full px-3 py-2",
+															isSelected && "font-semibold"
+														)}
+													>
+														<span className="truncate">{country}</span>
+														<MenuRadioIndicator selected={isSelected} />
+													</CommandItem>
+												)
+											})}
 										</CommandGroup>
 									</CommandList>
 								</Command>
@@ -225,42 +234,47 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 						</Popover>
 					</div>
 
-					<div className="mb-4">
-						<label className="text-primary block pb-2 text-sm font-medium">State / Region</label>
+					<div className="space-y-1.5">
+						<Label className="text-on-surface-variant text-xs font-semibold">State / Region</Label>
 						<Popover open={openState} onOpenChange={setOpenState}>
 							<PopoverTrigger asChild>
 								<Button
-									variant="outline"
+									variant="tonal"
 									role="combobox"
 									aria-expanded={openState}
 									disabled={!selectedCountry}
-									className={`inline-flex w-80 items-center justify-between gap-2 hover:cursor-pointer`}
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
 								>
-									{selectedState || "Select State / Region"}
-									<ChevronsUpDown className="opacity-50" />
+									<span className="truncate">{selectedState || "Select state or region"}</span>
+									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent className="w-80 p-0">
-								<Command>
+							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+								<Command className="bg-transparent">
 									<CommandInput placeholder="Search states..." />
 									<CommandList>
 										<CommandEmpty>No state found.</CommandEmpty>
 										<CommandGroup>
-											{states.map(state => (
-												<CommandItem
-													key={state.regionId}
-													value={state.state}
-													className="w-full cursor-pointer justify-between"
-													onSelect={(val: string) => {
-														setSelectedState(val)
-														setOpenState(false)
-													}}
-												>
-													<div className="flex items-center justify-between">
-														<span className="text-primary">{state.state}</span>
-													</div>
-												</CommandItem>
-											))}
+											{states.map(state => {
+												const isSelected = selectedState === state.state
+												return (
+													<CommandItem
+														key={state.regionId}
+														value={state.state}
+														className={cn(
+															"group/menu-item data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container cursor-pointer justify-between gap-2 rounded-full px-3 py-2",
+															isSelected && "font-semibold"
+														)}
+														onSelect={(val: string) => {
+															setSelectedState(val)
+															setOpenState(false)
+														}}
+													>
+														<span className="truncate">{state.state}</span>
+														<MenuRadioIndicator selected={isSelected} />
+													</CommandItem>
+												)
+											})}
 										</CommandGroup>
 									</CommandList>
 								</Command>
@@ -268,16 +282,10 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 						</Popover>
 					</div>
 
-					<div className="pt-2">
-						<Button variant="outline" size="sm" onClick={handleSubmit} disabled={!isFormValid || isPending}>
-							{isPending ? (
-								<>
-									<Spinner size={16} className="mr-2 h-4 w-4" />
-									Updating Location...
-								</>
-							) : (
-								"Update"
-							)}
+					<div className="pt-1">
+						<Button onClick={handleSubmit} disabled={!isFormValid || isPending}>
+							{isPending && <Spinner size={16} color="currentColor" />}
+							{isPending ? "Updating..." : "Update Location"}
 						</Button>
 					</div>
 				</div>

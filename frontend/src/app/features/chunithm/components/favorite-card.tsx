@@ -1,7 +1,9 @@
-import { Heart } from "lucide-react"
+import { HeartIcon } from "@phosphor-icons/react"
 
-import { CDN } from "@/app/shared/utils/constants"
+import { Button } from "@/app/shared/components/ui/button"
 import type { DB } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
+import { CDN } from "@/app/shared/utils/constants"
 
 type FavoriteSong = DB.ChuniStaticMusic & {
 	songId: number
@@ -23,31 +25,53 @@ export interface FavoriteCardProps {
 	density?: "list" | "grid"
 }
 
-export const FavoriteCard = function ({ score, onToggleFavorite, favoriteSongIds = [], density = "list" }: FavoriteCardProps) {
+export const FavoriteCard = function ({
+	score,
+	onToggleFavorite,
+	favoriteSongIds = [],
+	density = "list"
+}: FavoriteCardProps) {
 	const isFavorited = favoriteSongIds.some(fav => fav.favId === score.songId)
 	const isGrid = density === "grid"
 
 	return (
 		<div
-			className={`bg-card flex items-center justify-between rounded-sm border p-4 transition-colors ${
-				isGrid ? "min-h-32" : "min-h-28"
-			}`}
+			className={cn(
+				"bg-surface-container-low flex items-center justify-between gap-3 rounded-[24px] p-4",
+				isGrid ? "min-h-24" : "min-h-20"
+			)}
 		>
-			<div className="flex min-w-0 flex-1 items-center gap-4">
+			<div className="flex min-w-0 flex-1 items-center gap-3.5">
 				<img
-					width={isGrid ? 80 : 72}
-					height={isGrid ? 80 : 72}
+					width={isGrid ? 64 : 56}
+					height={isGrid ? 64 : 56}
 					src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
 					alt={score.title}
-					className={`flex-shrink-0 rounded-sm object-cover ${isGrid ? "h-20 w-20" : "h-[4.5rem] w-[4.5rem]"}`}
+					className={cn("shrink-0 rounded-[14px] object-cover", isGrid ? "size-16" : "size-14")}
 				/>
-				<span className="text-foreground line-clamp-2 text-base leading-tight font-bold">{score.title}</span>
+				<div className="min-w-0">
+					<div className="font-display text-on-surface line-clamp-2 text-sm leading-snug font-semibold">
+						{score.title}
+					</div>
+					<div className="text-on-surface-variant mt-0.5 font-mono text-xs tabular-nums">#{score.songId}</div>
+				</div>
 			</div>
-			<Heart
-				fill={isFavorited ? "currentColor" : "none"}
-				className={`h-6 w-6 flex-shrink-0 cursor-pointer transition-colors ${isFavorited ? "text-red-500 hover:text-red-600" : "text-muted-foreground hover:text-red-500"}`}
+			<Button
+				variant={isFavorited ? "tonal" : "ghost"}
+				size="icon-sm"
 				onClick={() => onToggleFavorite(score.songId)}
-			/>
+				aria-label={isFavorited ? `Remove ${score.title} from favorites` : `Add ${score.title} to favorites`}
+				aria-pressed={isFavorited}
+				className={cn(
+					"shrink-0",
+					isFavorited && "bg-error-container text-on-error-container hover:bg-error-container/85"
+				)}
+			>
+				<HeartIcon
+					weight={isFavorited ? "fill" : "duotone"}
+					className={cn("size-[18px] transition-colors", !isFavorited && "text-on-surface-variant hover:text-error")}
+				/>
+			</Button>
 		</div>
 	)
 }

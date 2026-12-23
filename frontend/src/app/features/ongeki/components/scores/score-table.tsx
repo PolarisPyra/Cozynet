@@ -1,13 +1,19 @@
+import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
+import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+import type { OngekiPlaylog } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
 import { CDN } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
-import {
-	formatOngekiScorePlaylogDate,
-	getDifficultyFromOngekiChart,
-	getOngekiGrade
-} from "@/app/shared/utils/ongeki"
-import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
-import type { OngekiPlaylog } from "@/app/shared/types"
+import { formatOngekiScorePlaylogDate, getOngekiGrade, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
+
+const ONGEKI_SHORT_DIFF: Record<number, string> = {
+	0: "BAS",
+	1: "ADV",
+	2: "EXP",
+	3: "MAS",
+	10: "LUN"
+}
 
 interface OngekiScoreTableProps {
 	scores: OngekiPlaylog[]
@@ -27,7 +33,7 @@ const PlatinumStars = ({ count }: { count: number }) => {
 					<img
 						key={i}
 						aria-hidden
-						className="inline-block h-3 w-3 object-contain"
+						className="inline-block size-3.5 object-contain"
 						src={starUrl(filled)}
 						alt={filled ? "Filled Star" : "Empty Star"}
 					/>
@@ -48,106 +54,106 @@ const normalizePlayerRating = (rating: number | null | undefined) => {
 
 export function OngekiScoreTable({ scores, version }: OngekiScoreTableProps) {
 	return (
-		<div className="bg-card overflow-hidden rounded-lg border">
-			<div className="w-full overflow-x-auto">
-				<Table className="w-full min-w-[1200px] table-fixed">
-					<colgroup>
-						<col className="w-[64px]" />
-						<col className="w-[30%]" />
-						<col className="w-[12%]" />
-						<col className="w-[8%]" />
-						<col className="w-[12%]" />
-						<col className="w-[8%]" />
-						<col className="w-[10%]" />
-						<col className="w-[8%]" />
-						<col className="w-[12%]" />
-					</colgroup>
+		<Table className="min-w-[920px]">
+			<TableHeader>
+				<TableRow>
+					<TableHead>Song</TableHead>
+					<TableHead className="w-28">Chart</TableHead>
+					<TableHead className="w-32">Badges</TableHead>
+					<TableHead className="w-36 text-right">Score</TableHead>
+					<TableHead className="w-28 text-center">Stars</TableHead>
+					<TableHead className="w-24 text-right">Rating</TableHead>
+					<TableHead className="w-40 text-right">Date</TableHead>
+				</TableRow>
+			</TableHeader>
 
-					<TableHeader className="[&_tr]:bg-muted/35">
-						<TableRow>
-							<TableHead className="px-3">Jacket</TableHead>
-							<TableHead className="px-3">Song</TableHead>
-							<TableHead className="px-3">Difficulty</TableHead>
-							<TableHead className="px-3">Level</TableHead>
-							<TableHead className="px-3 text-right">Score</TableHead>
-							<TableHead className="px-3 text-center">Grade</TableHead>
-							<TableHead className="px-3 text-center">Stars</TableHead>
-							<TableHead className="px-3 text-right">Rating</TableHead>
-							<TableHead className="px-3 text-right">Date</TableHead>
-						</TableRow>
-					</TableHeader>
+			<TableBody>
+				{scores.map(score => {
+					const dateParts = formatOngekiScorePlaylogDate(score.userPlayDate)
+					const playerRating = normalizePlayerRating(score.playerRating)
+					const diffCode = score.chartId != null ? ONGEKI_SHORT_DIFF[score.chartId] : undefined
 
-					<TableBody>
-						{scores.map(score => {
-							const dateParts = formatOngekiScorePlaylogDate(score.userPlayDate)
-							const playerRating = normalizePlayerRating(score.playerRating)
-
-							return (
-								<TableRow key={score.id} className="h-16">
-									<TableCell className="px-3 py-2 align-middle">
-										<img
-											src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
-											alt={score.title || "Song jacket"}
-											width={44}
-											height={44}
-											className="block size-11 shrink-0 rounded-sm object-cover"
-										/>
-									</TableCell>
-
-									<TableCell className="px-3 py-2 align-middle">
-										<div className="min-w-0">
-											<div className="truncate text-sm font-semibold leading-tight">
-												{score.title || "Unknown"}
-											</div>
-											{score.artist ? (
-												<div className="text-muted-foreground mt-1 truncate text-xs leading-tight">
-													{score.artist}
-												</div>
-											) : null}
+					return (
+						<TableRow key={score.id}>
+							<TableCell className="max-w-80">
+								<div className="flex items-center gap-3">
+									<img
+										src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
+										alt={score.title || "Song jacket"}
+										width={40}
+										height={40}
+										className="block size-10 shrink-0 rounded-[10px] object-cover"
+									/>
+									<div className="min-w-0">
+										<div
+											title={score.title || undefined}
+											className="font-display text-on-surface truncate text-sm leading-tight font-semibold"
+										>
+											{score.title || "Unknown"}
 										</div>
-									</TableCell>
+										{score.artist ? (
+											<div
+												title={score.artist}
+												className="text-on-surface-variant mt-0.5 truncate text-xs leading-tight"
+											>
+												{score.artist}
+											</div>
+										) : null}
+									</div>
+								</div>
+							</TableCell>
 
-									<TableCell className="text-muted-foreground px-3 py-2 align-middle text-sm">
-										{getDifficultyFromOngekiChart(score.chartId ?? 0)}
-									</TableCell>
+							<TableCell>
+								<span
+									className={cn(
+										"inline-flex h-5.5 items-center gap-1 rounded-md px-2 text-[11px] leading-none font-bold tabular-nums",
+										ongekiBadgeColors(score.chartId ?? 0)
+									)}
+								>
+									{diffCode && <span className="opacity-80">{diffCode}</span>}
+									{formatLevel(score.level)}
+								</span>
+							</TableCell>
 
-									<TableCell className="px-3 py-2 align-middle font-medium tabular-nums">
-										{formatLevel(score.level)}
-									</TableCell>
+							<TableCell>
+								<OngekiAchievementBadges
+									isFullCombo={score.isFullCombo ?? 0}
+									isAllBreak={score.isAllBreak ?? 0}
+									isFullBell={score.isFullBell ?? 0}
+									techScore={score.techScore ?? 0}
+								/>
+							</TableCell>
 
-									<TableCell className="px-3 py-2 text-right align-middle font-semibold tabular-nums">
+							<TableCell className="text-right">
+								<div className="flex items-baseline justify-end gap-2 tabular-nums">
+									<span className="font-display text-on-surface text-[15px] font-bold tracking-tight">
 										{(score.techScore ?? 0).toLocaleString()}
-									</TableCell>
-
-									<TableCell className="px-3 py-2 text-center align-middle font-medium">
+									</span>
+									<span className="text-on-surface-variant w-8 text-left text-xs font-bold">
 										{getOngekiGrade(score.techScore ?? 0)}
-									</TableCell>
+									</span>
+								</div>
+							</TableCell>
 
-									<TableCell className="px-3 py-2 text-center align-middle">
-										<PlatinumStars count={score.platinumScoreStar ?? 0} />
-									</TableCell>
+							<TableCell className="text-center">
+								<PlatinumStars count={score.platinumScoreStar ?? 0} />
+							</TableCell>
 
-									<TableCell className="px-3 py-2 text-right align-middle font-medium tabular-nums">
-										{playerRating == null ? (
-											"—"
-										) : (
-											<OngekiRatingColors
-												rating={playerRating}
-												version={version}
-												decimals={3}
-											/>
-										)}
-									</TableCell>
+							<TableCell className="font-display text-right text-sm font-bold tabular-nums">
+								{playerRating == null ? (
+									<span className="text-on-surface-variant">-</span>
+								) : (
+									<OngekiRatingColors rating={playerRating} version={version} decimals={3} />
+								)}
+							</TableCell>
 
-									<TableCell className="text-muted-foreground px-3 py-2 text-right align-middle text-sm tabular-nums">
-										{dateParts.date === "—" ? "—" : `${dateParts.date} ${dateParts.time}`}
-									</TableCell>
-								</TableRow>
-							)
-						})}
-					</TableBody>
-				</Table>
-			</div>
-		</div>
+							<TableCell className="text-on-surface-variant text-right text-xs tabular-nums">
+								{dateParts.date === "—" ? "-" : `${dateParts.date} · ${dateParts.time}`}
+							</TableCell>
+						</TableRow>
+					)
+				})}
+			</TableBody>
+		</Table>
 	)
 }

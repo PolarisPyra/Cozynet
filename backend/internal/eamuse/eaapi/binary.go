@@ -38,6 +38,10 @@ func (e Encoding) XMLName() string {
 // ErrDecode is wrapped by every decode failure.
 var ErrDecode = errors.New("eaapi: decode error")
 
+// maxXMLDepth caps XML nesting depth during decode and encode so crafted
+// packets cannot exhaust the call stack.
+const maxXMLDepth = 64
+
 func decErr(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrDecode, fmt.Sprintf(format, a...))
 }
@@ -216,7 +220,10 @@ type schema struct {
 	kids  []*schema
 }
 
-func (d *decoder) metadata(typ byte) (*schema, error) {
+func (d *decoder) metadata(typ byte, depth int) (*schema, error) {
+	if depth > maxXMLDepth {
+		return nil, decErr("xml nesting exceeds maximum depth %d", maxXMLDepth)
+	}
 	t := TypeByID(typ)
 	if t == nil {
 		return nil, decErr("unknown node type %d", typ)
@@ -245,7 +252,7 @@ func (d *decoder) metadata(typ byte) (*schema, error) {
 			s.items = append(s.items, schemaItem{attr: a})
 			continue
 		}
-		k, err := d.metadata(c)
+		k, err := d.metadata(c, depth+1)
 		if err != nil {
 			return nil, err
 		}
@@ -340,14 +347,17 @@ func (d *decoder) value(n *Node) error {
 	return nil
 }
 
-func (d *decoder) body(s *schema) error {
+func (d *decoder) body(s *schema, depth int) error {
+	if depth > maxXMLDepth {
+		return decErr("xml nesting exceeds maximum depth %d", maxXMLDepth)
+	}
 	if err := d.value(s.node); err != nil {
 		return err
 	}
 	k := 0
 	for _, it := range s.items {
 		if it.node != nil {
-			if err := d.body(s.kids[k]); err != nil {
+			if err := d.body(s.kids[k], depth+1); err != nil {
 				return err
 			}
 			s.node.Children = append(s.node.Children, it.node)
@@ -418,7 +428,7 @@ func Decode(packet []byte) (*Node, Encoding, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	s, err := d.metadata(typ)
+	s, err := d.metadata(typ, 1)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -439,7 +449,7 @@ func Decode(packet []byte) (*Node, Encoding, error) {
 	}
 	start = d.pos
 	d.p = newPacker(start)
-	if err := d.body(s); err != nil {
+	if err := d.body(s, 1); err != nil {
 		return nil, 0, err
 	}
 	d.pos = d.p.alloc(0)
@@ -493,7 +503,10 @@ func (e *encoder) align() {
 	}
 }
 
-func canCompress(n *Node) bool {
+func canCompress(n *Node, depth int) bool {
+	if depth > maxXMLDepth {
+		return false
+	}
 	ok := func(s string) bool {
 		if len(s) > nameMaxCompressed {
 			return false
@@ -514,7 +527,7 @@ func canCompress(n *Node) bool {
 		}
 	}
 	for _, c := range n.Children {
-		if !canCompress(c) {
+		if !canCompress(c, depth+1) {
 			return false
 		}
 	}
@@ -547,7 +560,13 @@ func (e *encoder) name(s string) {
 	e.write(packBits(idx, 6)...)
 }
 
-func (e *encoder) metadata(n *Node) {
+func (e *encoder) metadata(n *Node, depth int) {
+	if depth > maxXMLDepth {
+		if e.err == nil {
+			e.err = decErr("xml nesting exceeds maximum depth %d", maxXMLDepth)
+		}
+		return
+	}
 	id := n.Type.ID
 	if n.Array {
 		id |= arrayBit
@@ -559,7 +578,7 @@ func (e *encoder) metadata(n *Node) {
 		e.name(a.Name)
 	}
 	for _, c := range n.Children {
-		e.metadata(c)
+		e.metadata(c, depth+1)
 	}
 	e.write(endNode)
 }
@@ -656,13 +675,19 @@ func (e *encoder) value(n *Node) {
 	e.write(b...)
 }
 
-func (e *encoder) body(n *Node) {
+func (e *encoder) body(n *Node, depth int) {
+	if depth > maxXMLDepth {
+		if e.err == nil {
+			e.err = decErr("xml nesting exceeds maximum depth %d", maxXMLDepth)
+		}
+		return
+	}
 	e.value(n)
 	for _, a := range n.Attrs {
 		e.strVal(a.Value)
 	}
 	for _, c := range n.Children {
-		e.body(c)
+		e.body(c, depth+1)
 	}
 }
 
@@ -672,7 +697,7 @@ func Encode(n *Node, enc Encoding) ([]byte, error) {
 	if enc == 0 {
 		enc = EncShiftJIS
 	}
-	e := &encoder{enc: enc, compressed: canCompress(n)}
+	e := &encoder{enc: enc, compressed: canCompress(n, 1)}
 	contents := byte(contentASCIIFull)
 	if e.compressed {
 		contents = contentCompFull
@@ -685,7 +710,7 @@ func Encode(n *Node, enc Encoding) ([]byte, error) {
 
 	schemaStart := e.pos
 	e.u32(0)
-	e.metadata(n)
+	e.metadata(n, 1)
 	e.write(endDoc)
 	e.align()
 	schemaEnd := e.pos
@@ -693,7 +718,7 @@ func Encode(n *Node, enc Encoding) ([]byte, error) {
 
 	e.u32(0)
 	e.p = newPacker(e.pos)
-	e.body(n)
+	e.body(n, 1)
 	end := e.p.alloc(0)
 	if end < len(e.buf) {
 		end = len(e.buf)

@@ -1,14 +1,20 @@
-import { DateTime } from "luxon"
-
 import { MaimaiAchievementBadges } from "@/app/features/maimaidx/components/achievement-badges"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Separator } from "@/app/shared/components/ui/separator"
 import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
-import { CDN } from "@/app/shared/utils/constants"
 import { Mai2Playlog } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
+import { CDN } from "@/app/shared/utils/constants"
+import { formatJstDateTimeShort } from "@/app/shared/utils/datetime"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import { getMaimaiDxGrade, maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
+
+const MAIMAI_SHORT_DIFF: Record<number, string> = {
+	0: "BAS",
+	1: "ADV",
+	2: "EXP",
+	3: "MAS",
+	4: "Re:M"
+}
 
 export type MaimaiDxScoreInfoCardProps = {
 	score: Mai2Playlog
@@ -19,92 +25,79 @@ export type MaimaiDxScoreInfoCardProps = {
 export function MaimaiDxScoreInfoCard({ score, className = "" }: MaimaiDxScoreInfoCardProps) {
 	const { imageLoaded, onImageLoad } = useImageLoading()
 	const grade = getMaimaiDxGrade(score.achievement ?? 0)
+	const diffCode = score.level != null ? MAIMAI_SHORT_DIFF[score.level] : undefined
+	const playTimestamp = formatJstDateTimeShort(score.userPlayDate)
 
 	return (
 		<div
-			className={`bg-card border-border flex h-full w-full flex-col rounded-lg border p-3 shadow-sm transition-all hover:shadow-md ${className}`}
+			className={cn(
+				"bg-surface-container-low flex h-full w-full flex-col gap-3.5 rounded-[20px] p-4",
+				className
+			)}
 		>
-			{/* Top Section: Image, Title, Score */}
-			<div className="flex items-start gap-3 mb-2">
-				{/* Album Art */}
-				<div className="flex-shrink-0">
-					<div className="relative h-16 w-16">
-						{!imageLoaded && <Skeleton className="absolute inset-0 rounded-md" />}
-						<img
-							width={64}
-							height={64}
-							src={`${CDN}/maimaidx/jackets/${score.musicId}.jpg`}
-							className="h-16 w-16 rounded-md object-cover"
-							onLoad={onImageLoad}
-							style={{ display: imageLoaded ? "block" : "none" }}
-						/>
-					</div>
+			<div className="flex h-14 items-center gap-3">
+				<div className="relative size-14 shrink-0">
+					{!imageLoaded && <Skeleton className="absolute inset-0 rounded-[12px]" />}
+					<img
+						width={56}
+						height={56}
+						src={`${CDN}/maimaidx/jackets/${score.musicId}.jpg`}
+						alt={score.title ?? ""}
+						className="size-14 rounded-[12px] object-cover"
+						onLoad={onImageLoad}
+						style={{ display: imageLoaded ? "block" : "none" }}
+					/>
 				</div>
 
-				{/* Title and Info */}
-				<div className="flex-1 min-w-0 flex flex-col gap-1.5">
-					<h3 className="text-foreground text-base font-semibold leading-snug break-words line-clamp-2">
+				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+					<h3
+						title={score.title ?? undefined}
+						className="font-display text-on-surface truncate text-[15px] leading-5 font-semibold tracking-[-0.01em]"
+					>
 						{score.title}
 					</h3>
 					<div className="flex items-center gap-2">
 						<span
-							className={`inline-flex h-6 items-center rounded-md border-2 px-2.5 py-0.5 text-xs font-bold ${maimaiDxBadgeColors(score.level ?? 0)}`}
+							className={cn(
+								"inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] leading-none font-bold tabular-nums",
+								maimaiDxBadgeColors(score.level ?? 0)
+							)}
 						>
+							{diffCode && <span className="opacity-80">{diffCode}</span>}
 							{formatLevel(score.difficulty)}
 						</span>
 					</div>
 				</div>
-
-				{/* Score and Rating */}
-				<div className="flex flex-col items-end gap-2.5 flex-shrink-0 text-right">
-					<div>
-						<div className="text-muted-foreground text-[10px] font-medium uppercase tracking-wider mb-1">
-							Achievement
-						</div>
-						<div className="flex items-baseline gap-1.5">
-							<span className="text-foreground text-lg font-bold tabular-nums">
-								{((score.achievement ?? 0) / 10000).toFixed(4)}%
-							</span>
-							<span className="text-foreground text-xs font-semibold">{grade}</span>
-						</div>
-					</div>
-					{score.deluxscore !== null && score.deluxscore !== undefined && (
-						<div>
-							<div className="text-muted-foreground text-[10px] font-medium uppercase tracking-wider mb-1">
-								DX Score
-							</div>
-							<span className="text-foreground text-base font-semibold tabular-nums">
-								{(score.deluxscore ?? 0).toLocaleString()}
-							</span>
-						</div>
-					)}
-				</div>
 			</div>
 
-			{/* Achievement Badges */}
-			<div className="flex items-center gap-2 mb-2">
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+				<div className="min-w-0">
+					<div className="text-on-surface-variant mb-1.5 text-[11px] leading-none font-medium">Achievement</div>
+					<div className="flex items-baseline gap-2">
+						<span className="font-display text-on-surface text-[22px] leading-none font-bold tracking-tight tabular-nums">
+							{((score.achievement ?? 0) / 10000).toFixed(4)}%
+						</span>
+						<span className="text-on-surface-variant text-xs leading-none font-bold">{grade}</span>
+					</div>
+				</div>
+				{score.deluxscore !== null && score.deluxscore !== undefined && (
+					<div className="text-right">
+						<div className="text-on-surface-variant mb-1.5 text-[11px] leading-none font-medium">DX Score</div>
+						<div className="font-display text-on-surface text-[22px] leading-none font-bold tracking-tight tabular-nums">
+							{(score.deluxscore ?? 0).toLocaleString()}
+						</div>
+					</div>
+				)}
+			</div>
+
+			<div className="flex h-6 items-center gap-2">
 				<MaimaiAchievementBadges comboStatus={score.comboStatus ?? 0} syncStatus={score.syncStatus ?? 0} />
 			</div>
 
-			{score.userPlayDate && (
-				<>
-					<Separator className="my-1.5" />
-					<div className="flex flex-col gap-1.5 min-w-0 w-full">
-						{/* Row 1: Date and Time */}
-						<div className="flex items-center gap-1.5 flex-wrap">
-							<Badge variant="secondary" className="h-5 rounded-md text-xs px-1.5 flex-shrink-0 whitespace-nowrap">
-								{DateTime.fromSQL(score.userPlayDate, { zone: "Asia/Tokyo" })
-									.toLocal()
-									.toLocaleString(DateTime.DATE_SHORT)}
-							</Badge>
-							<Badge variant="secondary" className="h-5 rounded-md text-xs px-1.5 flex-shrink-0 whitespace-nowrap">
-								{DateTime.fromSQL(score.userPlayDate, { zone: "Asia/Tokyo" })
-									.toLocal()
-									.toLocaleString(DateTime.TIME_SIMPLE)}
-							</Badge>
-						</div>
-					</div>
-				</>
+			{playTimestamp && (
+				<div className="text-on-surface-variant mt-auto flex h-6 items-center text-xs leading-none tabular-nums">
+					{playTimestamp}
+				</div>
 			)}
 		</div>
 	)

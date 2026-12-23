@@ -75,7 +75,7 @@ func (u *UserData) FindUserByEmail(ctx context.Context, email string) db.Row {
 
 // FindUserByUsername is UserData.find_user_by_username (LIKE %name%).
 func (u *UserData) FindUserByUsername(ctx context.Context, username string) []db.Row {
-	return u.DB.All(ctx, `SELECT * FROM aime_user WHERE username LIKE $1`, "%"+username+"%")
+	return u.DB.All(ctx, `SELECT * FROM aime_user WHERE username LIKE $1 ESCAPE '\'`, "%"+escapeLike(username)+"%")
 }
 
 // ChangePassword is UserData.change_password (new_passwd is the hash).

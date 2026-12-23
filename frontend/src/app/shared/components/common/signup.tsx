@@ -1,11 +1,15 @@
 import { ChangeEvent, FormEvent, useRef, useState } from "react"
 
 import { Turnstile, TurnstileInstance } from "@marsidev/react-turnstile"
+import { ArrowLeftIcon } from "@phosphor-icons/react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import Spinner from "@/app/shared/components/common/spinner"
 import { Button } from "@/app/shared/components/ui/button"
+import { Input } from "@/app/shared/components/ui/input"
+import { Label } from "@/app/shared/components/ui/label"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { signupSchema } from "@/app/shared/types/validation/auth"
 import { turnstile } from "@/app/shared/utils/constants"
@@ -44,13 +48,11 @@ export function SignUpContent() {
 		setErrors(newErrors)
 
 		if (Object.keys(newErrors).length === 0) {
-			// Form is valid, proceed with submission
 			try {
 				if (turnstile && !turnstileToken) {
 					throw new Error("Turnstile verification is required")
 				}
 
-				// Use validated values from schema
 				const validated = signupSchema.parse(formData)
 				await signup(validated.username, validated.password, validated.accessCode, turnstileToken || undefined)
 				toast.success("Account created successfully!")
@@ -71,109 +73,136 @@ export function SignUpContent() {
 		const { name, value } = e.target
 		const updatedFormData = { ...formData, [name]: value }
 		setFormData(updatedFormData)
-		// Validate form on each change
-		const newErrors = validateForm(updatedFormData)
-		setErrors(newErrors)
+		setErrors(validateForm(updatedFormData))
 	}
 
 	return (
-		<div className="bg-card border-border mx-4 w-full max-w-md rounded-sm border p-8 shadow-sm">
-			<h1 className="text-foreground mb-8 text-center text-4xl font-bold">Create Account</h1>
-			<form className="space-y-6" onSubmit={handleSubmit}>
-				<div>
-					<label htmlFor="username" className="text-foreground block text-sm font-medium">
+		<div className="bg-surface-container-low w-full max-w-md rounded-[32px] p-7 sm:p-9">
+			<div className="mb-7">
+				<Button asChild variant="tonal" size="sm" className="mb-5">
+					<Link to="/">
+						<ArrowLeftIcon className="size-4" />
+						Back
+					</Link>
+				</Button>
+				<h1 className="m3-headline-small text-on-surface">Create your account</h1>
+				<p className="text-on-surface-variant mt-2 text-sm">
+					Register using your card access code to link your arcade data.
+				</p>
+			</div>
+
+			<form className="space-y-4" onSubmit={handleSubmit}>
+				<div className="space-y-1.5">
+					<Label htmlFor="username" className="text-on-surface-variant text-xs font-semibold">
 						Username
-					</label>
-					<input
+					</Label>
+					<Input
 						type="text"
 						name="username"
 						id="username"
-						className="text-foreground placeholder:text-muted-foreground bg-background border-border focus-visible:ring-primary focus-visible:ring-offset-background mt-1 block w-full rounded-sm border px-4 py-3 transition duration-300 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-						placeholder="Username"
+						placeholder="Choose a username"
+						autoComplete="username"
 						value={formData.username}
 						onChange={handleChange}
+						aria-invalid={Boolean(errors.username?.length)}
+						disabled={isLoading}
 					/>
 					{errors.username && errors.username.length > 0 && (
-						<span className="text-destructive mt-1 block text-sm">{errors.username[0]}</span>
+						<p className="text-error text-xs font-medium">{errors.username[0]}</p>
 					)}
 				</div>
 
-				<div>
-					<label htmlFor="password" className="text-foreground block text-sm font-medium">
+				<div className="space-y-1.5">
+					<Label htmlFor="password" className="text-on-surface-variant text-xs font-semibold">
 						Password
-					</label>
-					<input
+					</Label>
+					<Input
 						type="password"
 						name="password"
 						id="password"
-						className="text-foreground placeholder:text-muted-foreground bg-background border-border focus-visible:ring-primary focus-visible:ring-offset-background mt-1 block w-full rounded-sm border px-4 py-3 transition duration-300 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
 						placeholder="••••••••"
+						autoComplete="new-password"
 						value={formData.password}
 						onChange={handleChange}
+						aria-invalid={Boolean(errors.password?.length)}
+						disabled={isLoading}
 					/>
 					{errors.password && errors.password.length > 0 && (
-						<span className="text-destructive mt-1 block text-sm">{errors.password[0]}</span>
+						<p className="text-error text-xs font-medium">{errors.password[0]}</p>
 					)}
 				</div>
 
-				<div>
-					<label htmlFor="accessCode" className="text-foreground block text-sm font-medium">
+				<div className="space-y-1.5">
+					<Label htmlFor="accessCode" className="text-on-surface-variant text-xs font-semibold">
 						Access Code
-					</label>
-					<input
+					</Label>
+					<Input
 						type="text"
 						name="accessCode"
 						id="accessCode"
-						className="text-foreground placeholder:text-muted-foreground bg-background border-border focus-visible:ring-primary focus-visible:ring-offset-background mt-1 block w-full rounded-sm border px-4 py-3 transition duration-300 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-						placeholder="Enter your access code"
+						placeholder="20-digit card access code"
+						className="font-mono tabular-nums"
 						value={formData.accessCode}
 						onChange={handleChange}
+						aria-invalid={Boolean(errors.accessCode?.length)}
+						disabled={isLoading}
 					/>
 					{errors.accessCode && errors.accessCode.length > 0 && (
-						<span className="text-destructive mt-1 block text-sm">{errors.accessCode[0]}</span>
+						<p className="text-error text-xs font-medium">{errors.accessCode[0]}</p>
 					)}
 				</div>
 
 				{turnstile && (
-					<Turnstile
-						id="turnstile-1"
-						ref={refTurnstile}
-						siteKey={turnstile}
-						onSuccess={token => {
-							setTurnstileToken(token)
-							setCanSubmit(true)
-						}}
-						onExpire={() => {
-							setTurnstileToken("")
-							setCanSubmit(false)
-						}}
-						onError={() => {
-							setTurnstileToken("")
-							setCanSubmit(false)
-						}}
-					/>
+					<div className="pt-1">
+						<Turnstile
+							id="turnstile-1"
+							ref={refTurnstile}
+							siteKey={turnstile}
+							onSuccess={token => {
+								setTurnstileToken(token)
+								setCanSubmit(true)
+							}}
+							onExpire={() => {
+								setTurnstileToken("")
+								setCanSubmit(false)
+							}}
+							onError={() => {
+								setTurnstileToken("")
+								setCanSubmit(false)
+							}}
+						/>
+					</div>
 				)}
 
-				<Button
-					type="submit"
-					disabled={
-						!canSubmit ||
-						isLoading ||
-						!formData.username.trim() ||
-						!formData.password.trim() ||
-						!formData.accessCode.trim()
-					}
-					variant="outline"
-					size="sm"
-					className="block w-full transform text-center transition duration-300 hover:scale-105 hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-				>
-					{isLoading ? "Creating Account..." : "Create Account"}
-				</Button>
+				<div className="pt-2">
+					<Button
+						type="submit"
+						size="lg"
+						disabled={
+							!canSubmit ||
+							isLoading ||
+							!formData.username.trim() ||
+							!formData.password.trim() ||
+							!formData.accessCode.trim()
+						}
+						className="w-full"
+					>
+						{isLoading ? (
+							<>
+								<Spinner size={18} color="currentColor" />
+								<span>Creating account...</span>
+							</>
+						) : (
+							"Create account"
+						)}
+					</Button>
+				</div>
 			</form>
-			<p className="text-muted-foreground mt-6 text-center text-sm">
+
+			<p className="text-on-surface-variant mt-7 text-center text-sm">
 				Already have an account?{" "}
-				<Link to="/login" className="text-primary hover:opacity-90">
-					Log in
+				<Link to="/login" className="text-primary font-semibold hover:underline">
+					Sign in
 				</Link>
 			</p>
 		</div>

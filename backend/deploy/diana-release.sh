@@ -13,12 +13,12 @@
 # the one inside a release.
 #
 # install:
-#   1. checks the tarball (owned by the calling user, only bin/, data/ and
-#      deploy/ entries, no links, no "..") and unpacks it to
-#      /opt/diana/releases/<release-id>
+#   1. checks the tarball (under /tmp, owned by the calling user, only bin/ and
+#      data/ entries, no links, no ".."), copies it to a root-only staging dir,
+#      and unpacks it to /opt/diana/releases/<release-id>
 #   2. backs up the database (diana-backup.service, pg_dump) and stops if
 #      the backup fails
-#   3. switches /opt/diana/{bin,data,deploy} to the new release and runs
+#   3. switches /opt/diana/{bin,data} to the new release and runs
 #      diana-db migrate as the diana user
 #   4. restarts Diana and waits for 200 on http://127.0.0.1/
 #   5. if migrate or the health check fails, switches back to the previous
@@ -37,7 +37,7 @@ current() { basename "$(dirname "$(readlink -f $base/bin)")"; }
 
 switch() {
 	local d
-	for d in bin data deploy; do ln -sfn "$releases/$1/$d" "$base/$d.new" && mv -T "$base/$d.new" "$base/$d"; done
+	for d in bin data; do ln -sfn "$releases/$1/$d" "$base/$d.new" && mv -T "$base/$d.new" "$base/$d"; done
 }
 
 healthy() {
@@ -84,18 +84,32 @@ rel=${3:-}
 keep=${4:-5}
 [[ $rel =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7,40}$ ]] || die "bad release id: $rel"
 [[ $keep =~ ^[1-9][0-9]?$ ]] || die "bad keep: $keep"
+[[ $tarball == /tmp/* ]] && [[ ! $tarball =~ (^|/)\.\.(/|$) ]] || die "tarball must be an absolute path under /tmp"
 [ -f "$tarball" ] && [ ! -L "$tarball" ] || die "no tarball at $tarball"
 caller=${SUDO_USER:-root}
 owner=$(stat -c %U "$tarball")
 [ "$owner" = "$caller" ] || die "tarball is owned by $owner, not $caller"
 [ ! -e "$releases/$rel" ] || die "release $rel already exists"
 
-# Only regular files and directories under bin/, data/ and deploy/.
-long=$(tar tvzf "$tarball") || die "can't read $tarball"
-names=$(tar tzf "$tarball")
+stage=$(mktemp -d "$base/.stage.XXXXXX")
+chown root:root "$stage"
+chmod 700 "$stage"
+trap 'rm -rf -- "$stage"' EXIT
+
+staged="$stage/release.tgz"
+cp --no-dereference --preserve=ownership -- "$tarball" "$staged"
+[ -f "$staged" ] && [ ! -L "$staged" ] || die "staged tarball is not a regular file"
+staged_owner=$(stat -c %U "$staged")
+[ "$staged_owner" = "$caller" ] || die "staged tarball is owned by $staged_owner, not $caller"
+chown root:root "$staged"
+chmod 600 "$staged"
+
+# Only regular files and directories under bin/ and data/.
+long=$(tar --force-local -tvzf "$staged") || die "can't read $tarball"
+names=$(tar --force-local -tzf "$staged")
 bad=$(awk '$1 !~ /^[-d]/' <<<"$long")
 [ -z "$bad" ] || die "tarball has links or special files: $(head -n3 <<<"$bad")"
-bad=$(grep -Ev '^(bin/(diana|diana-db|diana-read)|(data|deploy)(/.*)?)$' <<<"$names" || true)
+bad=$(grep -Ev '^(bin/(diana|diana-db|diana-read)|data(/.*)?)$' <<<"$names" || true)
 [ -z "$bad" ] || die "unexpected paths in tarball: $(head -n3 <<<"$bad")"
 if grep -Eq '(^|/)\.\.(/|$)' <<<"$names"; then die "tarball has .. in a path"; fi
 for f in bin/diana bin/diana-db bin/diana-read; do
@@ -105,7 +119,7 @@ done
 cur=$(current)
 echo "Unpacking $rel"
 install -d -m 755 "$releases/$rel"
-tar xzf "$tarball" --no-same-owner --no-same-permissions -C "$releases/$rel"
+tar --force-local -xzf "$staged" --no-same-owner --no-same-permissions -C "$releases/$rel"
 rm -f -- "$tarball"
 chown -R root:root "$releases/$rel"
 chmod -R u+rwX,go+rX,go-w "$releases/$rel"

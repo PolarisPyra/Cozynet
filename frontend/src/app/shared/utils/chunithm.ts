@@ -1,5 +1,4 @@
-import { DateTime } from "luxon"
-
+import { type DateParts, formatJstToLocalParts } from "./datetime"
 import { TrophyRareType } from "./enums"
 
 /**
@@ -94,14 +93,12 @@ const DIFFICULTY_NAMES = {
 } as const
 
 const DIFFICULTY_COLORS = {
-	[ChunithmDifficulty.Basic]: "border-green-600 text-primary",
-	[ChunithmDifficulty.Advanced]: "border-orange-500 text-primary",
-	[ChunithmDifficulty.Expert]: "border-red-600 text-primary",
-	[ChunithmDifficulty.Master]: "border-purple-600 text-primary",
-	[ChunithmDifficulty.Ultima]:
-		"text-primary border-2 border-black border-t-red-500 border-r-red-900 border-b-red-500 border-l-red-900",
-	[ChunithmDifficulty.WorldsEnd]:
-		"text-primary border-red-500 border-t-red-500 border-r-orange-500 border-b-yellow-500 border-l-green-500"
+	[ChunithmDifficulty.Basic]: "bg-emerald-500/16 text-emerald-700 dark:bg-emerald-400/18 dark:text-emerald-300",
+	[ChunithmDifficulty.Advanced]: "bg-amber-500/16 text-amber-700 dark:bg-amber-400/18 dark:text-amber-300",
+	[ChunithmDifficulty.Expert]: "bg-rose-500/16 text-rose-700 dark:bg-rose-400/18 dark:text-rose-300",
+	[ChunithmDifficulty.Master]: "bg-violet-500/16 text-violet-700 dark:bg-violet-400/18 dark:text-violet-300",
+	[ChunithmDifficulty.Ultima]: "bg-red-600/20 text-red-700 dark:bg-red-500/24 dark:text-red-300",
+	[ChunithmDifficulty.WorldsEnd]: "bg-fuchsia-500/16 text-fuchsia-700 dark:bg-fuchsia-400/18 dark:text-fuchsia-300"
 } as const
 
 const SCORE_GRADE_THRESHOLDS = [
@@ -177,7 +174,7 @@ export const getDifficultyFromChunithmChart = (chartId: number): string => {
 }
 
 export const chunithmBadgeColors = (chartId?: number): string => {
-	return DIFFICULTY_COLORS[chartId as ChunithmDifficulty] ?? "border-gray-700 text-gray-700"
+	return DIFFICULTY_COLORS[chartId as ChunithmDifficulty] ?? "bg-surface-container-high text-on-surface-variant"
 }
 
 export const getChunithmClearStatus = (isClear: number): ChunithmClearStatus => {
@@ -238,29 +235,8 @@ export const calculateChunithmRating = (level: number, score: number): number =>
  * Pure functions for temporal transformations
  */
 
-interface DateParts {
-	date: string
-	time: string
-}
-
-const DEFAULT_DATE_PARTS: DateParts = { date: "—", time: "—" }
-
-export const formatSqlDateToLocalParts = (sqlDate: string | null | undefined): DateParts => {
-	if (!sqlDate) return DEFAULT_DATE_PARTS
-
-	try {
-		const dt = DateTime.fromSQL(sqlDate, { zone: "Asia/Tokyo" }).toLocal()
-
-		if (!dt.isValid) return DEFAULT_DATE_PARTS
-
-		return {
-			date: dt.toFormat("MM/dd/yyyy"),
-			time: dt.toFormat("h:mm a")
-		}
-	} catch {
-		return DEFAULT_DATE_PARTS
-	}
-}
+export const formatSqlDateToLocalParts = (sqlDate: string | null | undefined): DateParts =>
+	formatJstToLocalParts(sqlDate)
 
 /**
  * Convert CHUNITHM level to number of stars

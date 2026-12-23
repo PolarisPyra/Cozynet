@@ -1,5 +1,6 @@
 import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
+import { cn } from "@/app/shared/utils"
 
 interface CardImageProps {
 	src: string
@@ -13,16 +14,15 @@ export function CardImage({ src, alt, width = 64, height = 64, className = "" }:
 	const { imageLoaded, onImageLoad } = useImageLoading()
 
 	return (
-		<div className={`relative h-16 w-16 flex-shrink-0 ${className}`}>
-			{!imageLoaded && <Skeleton className="absolute inset-0 rounded-sm" />}
+		<div className={cn("bg-surface relative h-16 w-16 shrink-0 overflow-hidden rounded-md", className)}>
+			{!imageLoaded && <Skeleton className="absolute inset-0 rounded-md" />}
 			<img
 				width={width}
 				height={height}
 				src={src}
 				alt={alt}
-				className="h-16 w-16 flex-shrink-0 rounded-sm object-cover"
+				className={cn("h-full w-full object-cover", !imageLoaded && "opacity-0")}
 				onLoad={onImageLoad}
-				style={{ display: imageLoaded ? "block" : "none" }}
 			/>
 		</div>
 	)

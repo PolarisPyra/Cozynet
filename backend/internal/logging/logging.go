@@ -86,8 +86,8 @@ func openFile(path string) *os.File {
 	if f, ok := files[path]; ok {
 		return f
 	}
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	_ = os.MkdirAll(filepath.Dir(path), 0o750)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "cannot open log file %s: %v\n", path, err)
 		return nil

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -251,14 +253,14 @@ func (s *Servlet) HandlePoweron(w http.ResponseWriter, r *http.Request) {
 		arcadeID, machineID = arcade.Int("id"), machine.Int("id")
 		if s.Cfg.Server.CheckArcadeIP() {
 			arcIP := arcade.Get("ip")
-			if jsonx.Truthy(arcIP) && jsonx.ToStr(arcIP) != req.ip {
-				msg := fmt.Sprintf("%s attempted allnet auth from bad IP %s (expected %s).", req.serial, req.ip, jsonx.ToStr(arcIP))
+			if jsonx.Truthy(arcIP) && jsonx.ToStr(arcIP) != requestIP {
+				msg := fmt.Sprintf("%s attempted allnet auth from bad IP %s (expected %s).", req.serial, requestIP, jsonx.ToStr(arcIP))
 				s.Data.Base.LogEvent(ctx, "allnet", "ALLNET_AUTH_BAD_IP", sevError, msg, jsonx.New(), 0, arcadeID, machineID, requestIP, req.gameID, req.ver)
 				s.Log.Warnf("%s", msg)
 				plain(statBadShop)
 				return
 			} else if !jsonx.Truthy(arcIP) && s.Cfg.Server.StrictIPChecking() {
-				msg := fmt.Sprintf("%s attempted allnet auth from bad IP %s, but arcade %d has no IP set! (strict checking enabled).", req.serial, req.ip, arcadeID)
+				msg := fmt.Sprintf("%s attempted allnet auth from bad IP %s, but arcade %d has no IP set! (strict checking enabled).", req.serial, requestIP, arcadeID)
 				s.Data.Base.LogEvent(ctx, "allnet", "ALLNET_AUTH_NO_SHOP_IP", sevError, msg, jsonx.New(), 0, arcadeID, machineID, requestIP, req.gameID, req.ver)
 				s.Log.Warnf("%s", msg)
 				plain(statBadShop)
@@ -380,6 +382,24 @@ func withoutNil(o *jsonx.Obj) *jsonx.Obj {
 
 func validUTF8(b []byte) bool { return decodeReplace(b) == string(b) }
 
+var (
+	otaParamRe   = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	otaIniFileRe = regexp.MustCompile(`^[A-Za-z0-9._-]+\.ini$`)
+)
+
+func confinedPath(baseDir, name string) (string, bool) {
+	if baseDir == "" || name == "" || strings.Contains(name, "..") {
+		return "", false
+	}
+	cleanBase := filepath.Clean(baseDir)
+	p := filepath.Clean(filepath.Join(cleanBase, name))
+	rel, err := filepath.Rel(cleanBase, p)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	return p, true
+}
+
 // HandleDlorder is AllnetServlet.handle_dlorder (/sys/servlet/DownloadOrder
 // and /net/delivery/instruction).
 func (s *Servlet) HandleDlorder(w http.ResponseWriter, r *http.Request) {
@@ -407,7 +427,9 @@ func (s *Servlet) HandleDlorder(w http.ResponseWriter, r *http.Request) {
 	}
 	d := reqToDict(reqURLEncode)[0]
 	gameID, ver, serial := getOr(d, "game_id", ""), getOr(d, "ver", ""), getOr(d, "serial", "")
-	if gameID == "" || ver == "" || serial == "" {
+	if gameID == "" || ver == "" || serial == "" ||
+		!otaParamRe.MatchString(gameID) || strings.Contains(gameID, "..") ||
+		!otaParamRe.MatchString(ver) || strings.Contains(ver, "..") {
 		s.Log.Errorf("Bad download request params from %s - {'game_id': %s, 'ver': %s, 'serial': %s, 'encode': %s}",
 			requestIP, pyRepr(gameID), pyRepr(ver), pyRepr(serial), pyRepr(getOr(d, "encode", "")))
 		text(w, "")
@@ -446,10 +468,10 @@ func (s *Servlet) HandleDlorder(w http.ResponseWriter, r *http.Request) {
 	base := fmt.Sprintf("%s-%s", gameID, strings.ReplaceAll(ver, ".", ""))
 	hostPort := fmt.Sprintf("%s:%d", s.Cfg.Server.Hostname(), s.Cfg.Server.Port())
 	uri := ""
-	if exists(fmt.Sprintf("%s/%s-app.ini", folder, base)) {
+	if p, ok := confinedPath(folder, base+"-app.ini"); ok && exists(p) {
 		uri = fmt.Sprintf("http://%s/dl/ini/%s-app.ini", hostPort, base)
 	}
-	if exists(fmt.Sprintf("%s/%s-opt.ini", folder, base)) {
+	if p, ok := confinedPath(folder, base+"-opt.ini"); ok && exists(p) {
 		uri += fmt.Sprintf("|http://%s/dl/ini/%s-opt.ini", hostPort, base)
 	}
 	resp.Set("uri", uri)
@@ -468,19 +490,24 @@ func (s *Servlet) HandleDlorder(w http.ResponseWriter, r *http.Request) {
 }
 
 func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
+	st, err := os.Stat(p)
+	return err == nil && st.Mode().IsRegular()
 }
 
 // HandleDlorderIni is AllnetServlet.handle_dlorder_ini (/dl/ini/{file:str}).
 func (s *Servlet) HandleDlorderIni(w http.ResponseWriter, r *http.Request) {
 	reqFile := strings.ReplaceAll(strings.ReplaceAll(r.PathValue("file"), "%0A", ""), "\n", "")
 	requestIP := httpx.ClientIP(r)
-	if reqFile == "" {
+	folder := s.Cfg.Allnet.UpdateCfgFolder()
+	if folder == "" || reqFile == "" || !otaIniFileRe.MatchString(reqFile) || strings.Contains(reqFile, "..") {
 		httpx.Text(w, http.StatusNotFound, "")
 		return
 	}
-	p := fmt.Sprintf("%s/%s", s.Cfg.Allnet.UpdateCfgFolder(), reqFile)
+	p, ok := confinedPath(folder, reqFile)
+	if !ok {
+		httpx.Text(w, http.StatusNotFound, "")
+		return
+	}
 	if exists(p) {
 		s.Log.Infof("Request for DL INI file %s from %s successful", reqFile, requestIP)
 		s.Data.Base.LogEvent(r.Context(), "allnet", "DLORDER_INI_SENT", sevInfo,

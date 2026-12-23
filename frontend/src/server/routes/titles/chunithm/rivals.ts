@@ -7,13 +7,16 @@ import { validateJson } from "@/server/middleware/validator"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
+const INT32_MAX = 2_147_483_647
+const MAX_RIVALS = 20
+
 const RivalsRoutes = new Hono()
 
 	.post(
 		"add",
 		validateJson(
 			z.object({
-				favId: z.number().int().positive()
+				favId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -23,20 +26,40 @@ const RivalsRoutes = new Hono()
 
 				const { favId } = c.req.valid("json")
 
+				if (favId === userId) {
+					throw new HTTPException(400, { message: "Cannot add yourself as a rival" })
+				}
+
+				const [targetProfile] = await db.execute<Row[]>(
+					`SELECT 1 FROM chuni_profile_data WHERE "user" = ? AND version = ? LIMIT 1`,
+					[favId, version]
+				)
+				if (targetProfile.length === 0) {
+					throw new HTTPException(404, { message: "Rival not found" })
+				}
+
+				const [countRows] = await db.execute<({ count: number } & Row)[]>(
+					`SELECT COUNT(*) AS count
+					FROM chuni_item_favorite
+					WHERE "user" = ? AND version = ? AND "favKind" = 2`,
+					[userId, version]
+				)
+				if ((countRows[0]?.count ?? 0) >= MAX_RIVALS) {
+					throw new HTTPException(400, { message: `Maximum of ${MAX_RIVALS} rivals reached` })
+				}
+
 				const [results] = await db.execute<ResultHeader>(
 					`
 						INSERT INTO chuni_item_favorite ("user", version, "favId", "favKind")
        					VALUES (?, ?, ?, 2)
+						ON CONFLICT DO NOTHING
 					`,
 					[userId, version, favId]
 				)
 
-				if (results.affectedRows === 0) {
-					throw new HTTPException(500, { message: "Insert failed" })
-				}
 				return c.json(results)
 			} catch (error) {
-				throw rethrowWithMessage("Failed to add favorite", error)
+				throw rethrowWithMessage("Failed to add rival", error)
 			}
 		}
 	)
@@ -45,7 +68,7 @@ const RivalsRoutes = new Hono()
 		"remove",
 		validateJson(
 			z.object({
-				favId: z.number().int().positive()
+				favId: z.number().int().positive().max(INT32_MAX)
 			})
 		),
 		async c => {
@@ -66,12 +89,9 @@ const RivalsRoutes = new Hono()
 					[userId, version, favId]
 				)
 
-				if (results.affectedRows === 0) {
-					throw new HTTPException(500, { message: "Delete failed" })
-				}
 				return c.json(results)
 			} catch (error) {
-				throw rethrowWithMessage("Failed to remove favorite", error)
+				throw rethrowWithMessage("Failed to remove rival", error)
 			}
 		}
 	)
@@ -151,6 +171,8 @@ const RivalsRoutes = new Hono()
 					FROM chuni_profile_data
 					WHERE version = ?
 					AND "user" != ?
+					ORDER BY "user" ASC
+					LIMIT 500
 				`,
 				[version, userId]
 			)

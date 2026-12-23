@@ -1,4 +1,4 @@
-import { Handshake, Skull, UserMinus, UserPlus } from "lucide-react"
+import { HandshakeIcon, SkullIcon, UserMinusIcon, UserPlusIcon } from "@phosphor-icons/react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/app/shared/components/ui/avatar"
 import { Badge } from "@/app/shared/components/ui/badge"
@@ -28,47 +28,49 @@ export function RivalInfoCard({ user, isRival, onAddRival, onRemoveRival, rivalC
 	}
 
 	return (
-		<div className="bg-card border-border flex flex-col gap-3 rounded-sm border p-4 shadow-sm transition-shadow hover:shadow-md">
-			<div className="flex items-start gap-3">
-				<Avatar className="h-12 w-12 flex-shrink-0">
+		<div className="bg-surface-container-low flex flex-col justify-between gap-4 rounded-[24px] p-5">
+			<div className="flex items-start gap-3.5">
+				<Avatar className="size-11 shrink-0 rounded-full">
 					<AvatarImage src="" alt={user.username} />
-					<AvatarFallback className="text-base font-bold">{user.username.charAt(0).toUpperCase()}</AvatarFallback>
+					<AvatarFallback className="bg-primary-container text-on-primary-container font-display rounded-full text-sm font-bold">
+						{user.username.charAt(0).toUpperCase()}
+					</AvatarFallback>
 				</Avatar>
 
 				<div className="min-w-0 flex-1">
-					<h3 className="text-foreground mb-2 truncate text-base leading-tight font-bold">{user.username}</h3>
-					<div className="flex min-h-[24px] flex-wrap items-center gap-2">
+					<h3 className="font-display text-on-surface truncate text-base leading-tight font-bold">{user.username}</h3>
+					<div className="mt-2 flex min-h-6 flex-wrap items-center gap-1.5">
 						{user.isMutual && (
-							<Badge variant="secondary" className="h-6 rounded-sm">
-								<Handshake className="mr-1 h-3.5 w-3.5" />
-								<span className="text-xs">Mutual</span>
+							<Badge variant="tertiary" className="gap-1">
+								<HandshakeIcon className="size-3.5" />
+								<span>Mutual</span>
 							</Badge>
 						)}
 						{isRival && (
-							<Badge variant="secondary" className="h-6 rounded-sm">
-								<Skull className="mr-1 h-3.5 w-3.5" />
-								<span className="text-xs">Rival</span>
+							<Badge variant="secondary" className="gap-1">
+								<SkullIcon className="size-3.5" />
+								<span>Rival</span>
 							</Badge>
 						)}
 					</div>
 				</div>
 			</div>
-			<div className="border-border/50 flex justify-end border-t pt-3">
+			<div className="flex justify-end">
 				<Button
 					size="sm"
-					variant={isRival ? "destructive" : "default"}
+					variant={isRival ? "tonal" : "default"}
 					onClick={handleAction}
-					className="min-w-[100px] cursor-pointer text-sm"
+					className={isRival ? "bg-error-container text-on-error-container hover:bg-error-container/85" : undefined}
 					disabled={!isRival && rivalCount >= 3}
 				>
 					{isRival ? (
 						<>
-							<UserMinus className="mr-1.5 h-4 w-4" />
+							<UserMinusIcon className="size-4" />
 							<span>Remove</span>
 						</>
 					) : (
 						<>
-							<UserPlus className="mr-1.5 h-4 w-4" />
+							<UserPlusIcon className="size-4" />
 							<span>Add Rival</span>
 						</>
 					)}

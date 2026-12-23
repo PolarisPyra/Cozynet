@@ -327,6 +327,11 @@ export async function openFscryptSource(
 			`Expected ${describeContainerType(expectedContainerType)} container, got ${describeContainerType(bootId.containerType)}`
 		)
 	}
+	if (bootId.blockCount < bootId.headerBlockCount) {
+		throw new Error(
+			`Invalid bootid: blockCount (${bootId.blockCount}) is smaller than headerBlockCount (${bootId.headerBlockCount})`
+		)
+	}
 	const dataOffset = bootId.headerBlockCount * bootId.blockSize
 	const outputSize = (bootId.blockCount - bootId.headerBlockCount) * bootId.blockSize
 	const dataOffsetNumber = checkedNumber(dataOffset, "Data offset")

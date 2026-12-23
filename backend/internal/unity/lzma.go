@@ -162,6 +162,9 @@ func lzmaDecode(props byte, src []byte, size int64) ([]byte, error) {
 	if err := r.init(); err != nil {
 		return nil, err
 	}
+	if size > maxUnityAlloc {
+		return nil, errLZMA
+	}
 	var out []byte
 	if size >= 0 {
 		out = make([]byte, 0, size)
@@ -222,6 +225,9 @@ func lzmaDecode(props byte, src []byte, size int64) ([]byte, error) {
 			for sym < 0x100 {
 				sym = sym<<1 | r.bit(&probs[sym])
 			}
+			if len(out) >= maxUnityAlloc {
+				return nil, errLZMA
+			}
 			out = append(out, byte(sym))
 			switch {
 			case state < 4:
@@ -244,6 +250,9 @@ func lzmaDecode(props byte, src []byte, size int64) ([]byte, error) {
 						state = 9
 					} else {
 						state = 11
+					}
+					if len(out) >= maxUnityAlloc {
+						return nil, errLZMA
 					}
 					out = append(out, out[len(out)-int(rep0)-1])
 					continue
@@ -304,7 +313,7 @@ func lzmaDecode(props byte, src []byte, size int64) ([]byte, error) {
 			}
 		}
 		n := int(length + lzmaMatchMin)
-		if size >= 0 && int64(len(out)+n) > size {
+		if (size >= 0 && int64(len(out)+n) > size) || len(out)+n > maxUnityAlloc {
 			return nil, errLZMA
 		}
 		start := len(out) - int(rep0) - 1

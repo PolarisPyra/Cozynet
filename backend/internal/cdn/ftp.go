@@ -5,6 +5,7 @@ package cdn
 import (
 	"bufio"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -127,6 +128,9 @@ func (c *Client) Close() error {
 }
 
 func (c *Client) send(line string) (int, string, error) {
+	if strings.ContainsAny(line, "\r\n\x00") {
+		return 0, "", errors.New("ftp: command contains CR/LF or NUL")
+	}
 	_ = c.conn.SetDeadline(time.Now().Add(c.timeout))
 	if debug {
 		shown := line

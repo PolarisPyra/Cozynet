@@ -6,32 +6,65 @@ import { DB } from "@/app/shared/types"
 import { accessCodeSchema, eamuseAccessCodeSchema } from "@/app/shared/types/validation/auth"
 import { type ExecutableConnection, db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
+import { formatUserMetaForClient } from "@/server/utils/cookie"
 import { rethrowWithMessage } from "@/server/utils/error"
+import { getUserHideAimeCard } from "@/server/utils/user-options"
 import type { ResultHeader, Row } from "@/server/db"
 
 type CardTable = "aime_card" | "eamuse_card"
 
+type LockedCardRow = {
+	id: number
+	user: number
+	is_locked: number | boolean
+	is_banned: number | boolean
+	last_login_date: string | Date | null
+	pin?: string | null
+} & Row
+
+const isUniqueViolation = (error: unknown): boolean =>
+	typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505"
+
 const bindCard = async (connection: ExecutableConnection, table: CardTable, accessCode: string, userId: number) => {
-	const [cards] = await connection.execute<(Pick<DB.AimeCard, "id" | "user"> & Row)[]>(
-		`SELECT id, "user" FROM ${table} WHERE access_code = ?`,
-		[accessCode]
-	)
+	const [cards] =
+		table === "eamuse_card"
+			? await connection.execute<LockedCardRow[]>(
+					`SELECT id, "user", is_locked, is_banned, last_login_date, pin FROM eamuse_card WHERE access_code = ? FOR UPDATE`,
+					[accessCode]
+				)
+			: await connection.execute<LockedCardRow[]>(
+					`SELECT id, "user", is_locked, is_banned, last_login_date FROM aime_card WHERE access_code = ? FOR UPDATE`,
+					[accessCode]
+				)
 
 	const card = cards[0]
 	if (card && card.user !== userId) {
+		if (
+			card.is_locked ||
+			card.is_banned ||
+			card.last_login_date !== null ||
+			(card.pin !== null && card.pin !== undefined)
+		) {
+			throw new HTTPException(409, { message: "Card already bound to another user" })
+		}
+
 		const [users] = await connection.execute<(DB.AimeUser & Row)[]>(
 			"SELECT id FROM aime_user WHERE id = ? AND (username IS NOT NULL OR password IS NOT NULL)",
 			[card.user]
 		)
 		if (users.length > 0) throw new HTTPException(409, { message: "Card already bound to another user" })
 
-		// The access code alone is not proof of ownership, so a card that has been played on stays with its player
+		// The access code alone is not proof of ownership, so a card with any play data, balance, or arcade ownership stays with its player
 		const [played] = await connection.execute<Row[]>(
 			`SELECT 1 FROM chuni_profile_data WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM ongeki_profile_data WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM mai2_profile_detail WHERE "user" = ?
+			 UNION ALL SELECT 1 FROM popn_profile WHERE "user" = ?
+			 UNION ALL SELECT 1 FROM popn_playlog WHERE user_id = ?
+			 UNION ALL SELECT 1 FROM paseli_balance WHERE "user" = ?
+			 UNION ALL SELECT 1 FROM arcade_owner WHERE "user" = ?
 			 LIMIT 1`,
-			[card.user, card.user, card.user]
+			[card.user, card.user, card.user, card.user, card.user, card.user, card.user]
 		)
 		if (played.length > 0) throw new HTTPException(409, { message: "Card already bound to another user" })
 
@@ -51,7 +84,8 @@ const bindCard = async (connection: ExecutableConnection, table: CardTable, acce
 const UserRoutes = new Hono()
 	.post("/verify", async c => {
 		try {
-			return c.json(c.payload)
+			const hideAimeCard = c.payload.userId ? await getUserHideAimeCard(c.payload.userId) : true
+			return c.json(formatUserMetaForClient(c.payload, hideAimeCard))
 		} catch (error) {
 			throw rethrowWithMessage("Failed to verify user", error)
 		}
@@ -129,6 +163,9 @@ const UserRoutes = new Hono()
 
 				return c.json({ success: true })
 			} catch (error) {
+				if (isUniqueViolation(error)) {
+					throw new HTTPException(409, { message: "Card already bound to another user" })
+				}
 				if (error instanceof HTTPException) throw error
 				throw rethrowWithMessage("Failed to bind card", error)
 			}

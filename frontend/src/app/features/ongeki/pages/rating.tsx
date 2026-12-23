@@ -1,26 +1,40 @@
 import { useEffect, useState } from "react"
 
-import { OngekiRatingInfoCard } from "@/app/features/ongeki/components/rating-info-card"
+import { ChartBarIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+
+import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
+import { OngekiRatingInfoCard } from "@/app/features/ongeki/components/rating-info-card"
 import { ratingFilters, useOngekiRatingData, useOngekiVersion } from "@/app/features/ongeki/hooks"
 import { DensityToggle } from "@/app/shared/components/common/density-toggle"
 import Header from "@/app/shared/components/common/header"
 import { InlineFilters } from "@/app/shared/components/common/inline-filters"
+import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import { getDefaults, useFiltering } from "@/app/shared/hooks/use-filtering"
-import { Body, CardGrid, Container } from "@/app/shared/pages/layout/layout"
+import { usePagination } from "@/app/shared/hooks/use-pagination"
+import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { FilterValues, OngekiRating } from "@/app/shared/types"
+import { cn } from "@/app/shared/utils"
 import { CDN } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import {
 	calculateOngekiGekForceRating,
-	calculateOngekiRating,
 	calculateOngekiPlatinumRating,
-	getDifficultyFromOngekiChart,
+	calculateOngekiRating,
 	getOngekiGrade,
 	ongekiBadgeColors
 } from "@/app/shared/utils/ongeki"
+
+const ONGEKI_SHORT_DIFF: Record<number, string> = {
+	0: "BAS",
+	1: "ADV",
+	2: "EXP",
+	3: "MAS",
+	10: "LUN"
+}
 
 const PlatinumStars = function ({ count }: { count: number }) {
 	const starUrl = (filled: boolean) => `${CDN}/ongeki/badges/${filled ? "filled" : "base"}/pstar.webp`
@@ -33,7 +47,7 @@ const PlatinumStars = function ({ count }: { count: number }) {
 					<img
 						key={i}
 						aria-hidden
-						className="inline-block size-3 object-contain"
+						className="inline-block size-3.5 object-contain"
 						src={starUrl(filled)}
 						alt={filled ? "Filled Star" : "Empty Star"}
 					/>
@@ -61,6 +75,11 @@ export function OngekiRatingFrames() {
 		}
 	})
 
+	const viewport = useViewportContent({
+		grid: { minWidth: 330, minHeight: 214, gap: 14, minCols: 2, maxCols: 4, minRows: 1, maxRows: 5, fallback: 9 },
+		table: { rowHeight: 64, headerHeight: 58, minRows: 4, fallback: 10 }
+	})
+
 	const activeTab = filterValues.category || "base"
 	const isPScoreMode = activeTab === "pscore"
 	const isRefresh = (version ?? 8) >= 8
@@ -71,6 +90,13 @@ export function OngekiRatingFrames() {
 	const isLoading = getActiveLoading(activeTab)
 	const filtered = useFiltering(data || [], filters, searchQuery, filterValues)
 
+	const pageSize = density === "list" ? viewport.listPageSize : viewport.gridPageSize
+	const { page, setPage, totalPages, paged } = usePagination(filtered, pageSize, [
+		searchQuery,
+		filterValues,
+		density
+	])
+
 	useEffect(() => {
 		localStorage.setItem(ONGEKI_RATING_DENSITY_KEY, density)
 	}, [density])
@@ -80,7 +106,12 @@ export function OngekiRatingFrames() {
 			<Container>
 				<Header title="Rating" />
 				<Body>
-					<div className="text-muted-foreground py-20 text-center">Set your version in settings first</div>
+					<EmptyState
+						icon={<SlidersHorizontalIcon className="h-5 w-5" />}
+						title="Set your game version first"
+						description="Choose an O.N.G.E.K.I. version in settings to view your rating frames."
+						className="flex-1"
+					/>
 				</Body>
 			</Container>
 		)
@@ -91,8 +122,8 @@ export function OngekiRatingFrames() {
 			<Container>
 				<Header title="Rating" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={28} />
 					</div>
 				</Body>
 			</Container>
@@ -106,72 +137,68 @@ export function OngekiRatingFrames() {
 				searchProps={{
 					items: filtered.map((rating: OngekiRating, index: number) => ({ id: index, title: rating.title || "" })),
 					onSelect: setSearchQuery,
-					placeholder: "Search...",
-					emptyMessage: "No ratings.",
+					placeholder: "Search rating entries...",
+					emptyMessage: "No ratings found.",
 					groupLabel: "Ratings"
 				}}
 			/>
 
-			<Body>
-				<div className="mb-4 flex flex-col gap-4">
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<div className="flex items-center gap-2">
-							{/* Placeholder for potential future buttons */}
-						</div>
-					</div>
-
-					<div className="flex flex-wrap items-center justify-center gap-4 sm:justify-between">
-						<InlineFilters
-							filters={filters}
-							filterValues={filterValues}
-							onFilterChange={(id, val) => setFilterValues(prev => ({ ...prev, [id]: val }))}
-							onClearAll={() => setFilterValues(getDefaults(filters))}
-						/>
-						<DensityToggle density={density} onChange={setDensity} />
-					</div>
+			<Body className="gap-3.5">
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+					<InlineFilters
+						filters={filters}
+						filterValues={filterValues}
+						onFilterChange={(id, val) => setFilterValues(prev => ({ ...prev, [id]: val }))}
+						onClearAll={() => setFilterValues(getDefaults(filters))}
+					/>
+					<DensityToggle density={density} onChange={setDensity} />
 				</div>
 
-				{filtered.length === 0 ? (
-					<div className="text-muted-foreground py-20 text-center">No ratings found</div>
-				) : density === "list" ? (
-					<div className="bg-card overflow-hidden rounded-lg border">
-						<Table className="min-w-[800px] w-full">
-							<TableHeader className="[&_tr]:bg-muted/35">
+				<div ref={viewport.containerRef} className="flex min-h-0 flex-1 flex-col">
+					{filtered.length === 0 ? (
+						<EmptyState
+							icon={<ChartBarIcon className="h-5 w-5" />}
+							title="No ratings found"
+							description="No rating entries are available for this category yet."
+							className="flex-1"
+						/>
+					) : density === "list" ? (
+						<Table className="min-w-[740px]">
+							<TableHeader>
 								<TableRow>
-									<TableHead className="w-16">Jacket</TableHead>
 									<TableHead>Song</TableHead>
-									<TableHead className="w-32">Difficulty</TableHead>
-									<TableHead className="w-20">Level</TableHead>
+									<TableHead className="w-28">Chart</TableHead>
 									{isPScoreMode ? (
 										<>
-											<TableHead className="text-right">P-Score</TableHead>
-											<TableHead className="text-center">Stars</TableHead>
-											<TableHead className="text-right">P-Rating</TableHead>
+											<TableHead className="w-32 text-right">P-Score</TableHead>
+											<TableHead className="w-28 text-center">Stars</TableHead>
+											<TableHead className="w-28 text-right">P-Rating</TableHead>
 										</>
 									) : (
 										<>
-											<TableHead className="text-right">Score</TableHead>
-											<TableHead className="text-center">Grade</TableHead>
-											<TableHead className="text-center">Stars</TableHead>
-											<TableHead className="text-right">Rating</TableHead>
+											<TableHead className="w-32">Badges</TableHead>
+											<TableHead className="w-36 text-right">Score</TableHead>
+											<TableHead className="w-28 text-center">Stars</TableHead>
+											<TableHead className="w-24 text-right">Rating</TableHead>
 										</>
 									)}
 								</TableRow>
 							</TableHeader>
 
 							<TableBody>
-								{filtered.map((rating, index) => {
+								{paged.map((rating, index) => {
 									const score = rating.techScoreMax ?? null
+									const diffCode = rating.chartId != null ? ONGEKI_SHORT_DIFF[rating.chartId] : undefined
 									const calculatedRating =
 										rating.level != null && score != null
 											? isRefresh
 												? calculateOngekiGekForceRating(
-													rating.level,
-													score,
-													rating.isFullCombo ?? 0,
-													rating.isAllBreake ?? 0,
-													rating.isFullBell ?? 0
-												) / 1000
+														rating.level,
+														score,
+														rating.isFullCombo ?? 0,
+														rating.isAllBreake ?? 0,
+														rating.isFullBell ?? 0
+													) / 1000
 												: calculateOngekiRating(rating.level, score) / 100
 											: null
 
@@ -182,60 +209,90 @@ export function OngekiRatingFrames() {
 
 									return (
 										<TableRow key={`${rating.musicId ?? index}-${rating.chartId ?? 0}`}>
-											<TableCell className="h-16">
-												<img
-													src={`${CDN}/ongeki/jacket/${rating.jacketPath}`}
-													alt={rating.title || "Song jacket"}
-													width={44}
-													height={44}
-													className="block size-11 shrink-0 rounded-sm object-cover"
-												/>
+											<TableCell className="max-w-80">
+												<div className="flex items-center gap-3">
+													<img
+														src={`${CDN}/ongeki/jacket/${rating.jacketPath}`}
+														alt={rating.title || "Song jacket"}
+														width={40}
+														height={40}
+														className="block size-10 shrink-0 rounded-[10px] object-cover"
+													/>
+													<div
+														title={rating.title || undefined}
+														className="font-display text-on-surface min-w-0 truncate text-sm leading-tight font-semibold"
+													>
+														{rating.title || "Unknown"}
+													</div>
+												</div>
 											</TableCell>
 
-											<TableCell className="h-16 max-w-80 truncate text-sm font-semibold leading-none">
-												{rating.title || "Unknown"}
+											<TableCell>
+												<span
+													className={cn(
+														"inline-flex h-5.5 items-center gap-1 rounded-md px-2 text-[11px] leading-none font-bold tabular-nums",
+														ongekiBadgeColors(rating.chartId ?? 0)
+													)}
+												>
+													{diffCode && <span className="opacity-80">{diffCode}</span>}
+													{formatLevel(rating.level)}
+												</span>
 											</TableCell>
-
-											<TableCell className="text-muted-foreground h-16 leading-none">
-												{getDifficultyFromOngekiChart(rating.chartId ?? 0)}
-											</TableCell>
-
-											<TableCell className="h-16 font-medium leading-none">{formatLevel(rating.level)}</TableCell>
 
 											{isPScoreMode ? (
 												<>
-													<TableCell className="h-16 text-right font-semibold leading-none">
-														{rating.platinumScoreMax == null ? "—" : rating.platinumScoreMax.toLocaleString()}
+													<TableCell className="font-display text-on-surface text-right text-[15px] font-bold tracking-tight tabular-nums">
+														{rating.platinumScoreMax == null ? (
+															<span className="text-on-surface-variant">-</span>
+														) : (
+															rating.platinumScoreMax.toLocaleString()
+														)}
 													</TableCell>
-													<TableCell className="h-16 text-center leading-none">
+													<TableCell className="text-center">
 														<PlatinumStars count={rating.platinumScoreStar ?? 0} />
 													</TableCell>
-													<TableCell className="h-16 text-right font-medium leading-none">
+													<TableCell className="font-display text-right text-sm font-bold tabular-nums">
 														{calculatedPlatinumRating == null ? (
-															"—"
+															<span className="text-on-surface-variant">-</span>
 														) : (
-															<OngekiRatingColors
-																rating={calculatedPlatinumRating}
-																version={0}
-																decimals={3}
-															/>
+															<OngekiRatingColors rating={calculatedPlatinumRating} version={0} decimals={3} />
 														)}
 													</TableCell>
 												</>
 											) : (
 												<>
-													<TableCell className="h-16 text-right font-semibold leading-none">
-														{score == null ? "—" : score.toLocaleString()}
+													<TableCell>
+														{score == null ? (
+															<span className="text-on-surface-variant">-</span>
+														) : (
+															<OngekiAchievementBadges
+																isFullCombo={rating.isFullCombo ?? 0}
+																isAllBreak={rating.isAllBreake ?? 0}
+																isFullBell={rating.isFullBell ?? 0}
+																techScore={score}
+															/>
+														)}
 													</TableCell>
-													<TableCell className="h-16 text-center font-medium leading-none">
-														{score == null ? "—" : getOngekiGrade(score)}
+													<TableCell className="text-right">
+														{score == null ? (
+															<span className="text-on-surface-variant">-</span>
+														) : (
+															<div className="flex items-baseline justify-end gap-2 tabular-nums">
+																<span className="font-display text-on-surface text-[15px] font-bold tracking-tight">
+																	{score.toLocaleString()}
+																</span>
+																<span className="text-on-surface-variant w-8 text-left text-xs font-bold">
+																	{getOngekiGrade(score)}
+																</span>
+															</div>
+														)}
 													</TableCell>
-													<TableCell className="h-16 text-center leading-none">
+													<TableCell className="text-center">
 														<PlatinumStars count={rating.platinumScoreStar ?? 0} />
 													</TableCell>
-													<TableCell className="h-16 text-right font-medium leading-none">
+													<TableCell className="font-display text-right text-sm font-bold tabular-nums">
 														{calculatedRating == null ? (
-															"—"
+															<span className="text-on-surface-variant">-</span>
 														) : (
 															<OngekiRatingColors
 																rating={calculatedRating}
@@ -251,21 +308,31 @@ export function OngekiRatingFrames() {
 								})}
 							</TableBody>
 						</Table>
-					</div>
-				) : (
-					<CardGrid className="lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3">
-						{filtered.map((rating: OngekiRating, index: number) => (
-							<OngekiRatingInfoCard
-								key={index}
-								score={rating}
-								levelColorBadge={ongekiBadgeColors}
-								ongekiVersion={version}
-								isRecommend={filterValues.category === "next"}
-								activeTab={activeTab}
-							/>
-						))}
-					</CardGrid>
-				)}
+					) : (
+						<div
+							style={viewport.gridStyle}
+							className={cn(
+								"grid min-h-0 flex-1 gap-3.5",
+								!viewport.gridStyle && "grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3"
+							)}
+						>
+							{paged.map((rating: OngekiRating, index: number) => (
+								<OngekiRatingInfoCard
+									key={`${rating.musicId ?? index}-${rating.chartId ?? 0}`}
+									score={rating}
+									levelColorBadge={ongekiBadgeColors}
+									ongekiVersion={version}
+									isRecommend={filterValues.category === "next"}
+									activeTab={activeTab}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

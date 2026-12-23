@@ -13,7 +13,7 @@ export const usernameSchema = z
 	.string()
 	.trim()
 	.min(3, "Username must be at least 3 characters")
-	.max(50, "Username must be less than 50 characters")
+	.max(25, "Username must be at most 25 characters")
 	.regex(/^[a-zA-Z0-9_-]+$/, "Username can only contain letters, numbers, underscores, and hyphens")
 
 export const accessCodeSchema = z.string().trim().length(20, "Access code must be exactly 20 characters")
@@ -28,6 +28,11 @@ export const keychipSerialSchema = z
 	.trim()
 	.toUpperCase()
 	.regex(/^[A-Z0-9]{15}$/, "Keychip serial must be 15 uppercase alphanumeric characters")
+
+export const pcbidSchema = z
+	.string()
+	.trim()
+	.regex(/^0120[01][0-9A-Fa-f]{15}$/, "PCBID must match 0120[0|1][15 hex digits]")
 
 export const arcadeNameSchema = z.string().trim().min(1).max(255)
 export const arcadeNicknameSchema = z.string().trim().min(1).max(255)

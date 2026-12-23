@@ -1,20 +1,21 @@
 import { memo, useMemo, useRef } from "react"
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { Skeleton } from "@/app/shared/components/ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { useIsMobile } from "@/app/shared/hooks/use-mobile"
-import { CDN } from "@/app/shared/utils/constants"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
+import { CDN } from "@/app/shared/utils/constants"
 
-import { getCanvasStyles, getCardStyles, useCardEffects } from "./card-effects"
 import { getSkillInfo } from "../../utils/skill-utils"
+import { getCanvasStyles, getCardStyles, useCardEffects } from "./card-effects"
 
 const SSR_RARITY = 3
 
 export interface CardItemProps {
 	item: DB.OngekiUserCard & DB.OngekiStaticCards
 	onClick?: (item: DB.OngekiUserCard & DB.OngekiStaticCards) => void
+	fitted?: boolean
 }
 
 interface CardImageProps {
@@ -35,7 +36,7 @@ const CardImage = ({ imageUrl, alt }: CardImageProps) => {
 	)
 
 	if (!imageUrl) {
-		return <Skeleton className="h-full w-full" />
+		return <Skeleton className="h-full w-full rounded-[18px]" />
 	}
 
 	return (
@@ -62,7 +63,7 @@ const CardOverlay = ({ name, level, skillId }: CardOverlayProps) => {
 	return (
 		<>
 			{level && (
-				<div className="absolute top-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+				<div className="absolute top-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums backdrop-blur-xs">
 					Lv. {level}
 				</div>
 			)}
@@ -70,27 +71,32 @@ const CardOverlay = ({ name, level, skillId }: CardOverlayProps) => {
 				<div className="absolute top-2 left-2">
 					<Tooltip>
 						<TooltipTrigger asChild>
-							<div className={cn(
-								"rounded px-1.5 py-0.5 text-[8px] font-bold text-white uppercase shadow-sm",
-								skill.category === "Attack" ? "bg-red-500" :
-								skill.category === "Boost" ? "bg-blue-500" :
-								skill.category === "Guard" ? "bg-green-500" :
-								skill.category === "Support" ? "bg-purple-500" : "bg-slate-500"
-							)}>
+							<div
+								className={cn(
+									"rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase shadow-xs",
+									skill.category === "Attack"
+										? "bg-red-500"
+										: skill.category === "Boost"
+											? "bg-blue-500"
+											: skill.category === "Guard"
+												? "bg-emerald-600"
+												: skill.category === "Support"
+													? "bg-purple-600"
+													: "bg-slate-600"
+								)}
+							>
 								{skill.category}
 							</div>
 						</TooltipTrigger>
-						<TooltipContent side="right" className="max-w-[200px] p-2">
-							<div className="font-bold">{skill.name}</div>
-							<div className="mt-1 text-[10px] opacity-90 whitespace-pre-wrap">{skill.info}</div>
+						<TooltipContent side="right" className="max-w-[220px] p-2.5">
+							<div className="font-semibold">{skill.name}</div>
+							<div className="mt-1 text-[11px] whitespace-pre-wrap opacity-90">{skill.info}</div>
 						</TooltipContent>
 					</Tooltip>
 				</div>
 			)}
-			<div className="absolute right-0 bottom-0 left-0 bg-black/80 px-2 py-1">
-				<div className="text-center text-xs text-white">
-					<div className="truncate leading-tight font-semibold">{name || "Unknown"}</div>
-				</div>
+			<div className="absolute right-0 bottom-0 left-0 bg-gradient-to-t from-black/85 via-black/65 to-transparent px-2.5 pt-4 pb-2">
+				<div className="truncate text-center text-xs leading-tight font-semibold text-white">{name || "Unknown"}</div>
 			</div>
 		</>
 	)
@@ -109,13 +115,13 @@ const HolographicCanvas = ({ enabled, canvasRef }: HolographicCanvasProps) => {
 	return (
 		<canvas
 			ref={canvasRef}
-			className="pointer-events-none absolute inset-0 h-full w-full rounded-md transition-opacity duration-300"
+			className="pointer-events-none absolute inset-0 h-full w-full rounded-[18px] transition-opacity duration-300"
 			style={canvasStyles}
 		/>
 	)
 }
 
-const CardItemBase = ({ item, onClick }: CardItemProps) => {
+const CardItemBase = ({ item, onClick, fitted = false }: CardItemProps) => {
 	const cardRef = useRef<HTMLDivElement>(null)
 	const canvasRef = useRef<HTMLCanvasElement>(null)
 	const isMobile = useIsMobile()
@@ -132,8 +138,24 @@ const CardItemBase = ({ item, onClick }: CardItemProps) => {
 
 	const cardStyles = useMemo(() => getCardStyles(), [])
 
+	const resolvedStyle = useMemo(
+		() =>
+			fitted
+				? {
+						...cardStyles,
+						width: "min(100cqw, calc(100cqh * 0.75))",
+						height: "min(100cqh, calc(100cqw * 1.333333))"
+					}
+				: cardStyles,
+		[cardStyles, fitted]
+	)
+
 	return (
-		<div className="w-full">
+		<div
+			className={cn(
+				fitted ? "flex h-full min-h-0 w-full items-center justify-center [container-type:size]" : "w-full"
+			)}
+		>
 			<div
 				ref={cardRef}
 				onMouseEnter={isMobile ? undefined : handleMouseEnter}
@@ -145,26 +167,24 @@ const CardItemBase = ({ item, onClick }: CardItemProps) => {
 					e.dataTransfer.setData("application/json", JSON.stringify(item))
 					e.dataTransfer.effectAllowed = "move"
 
-					// Create a smaller drag ghost image
 					if (imageUrl) {
 						const ghost = document.createElement("img")
 						ghost.src = imageUrl
 						ghost.style.width = "64px"
 						ghost.style.height = "auto"
-						// We need to briefly add it to the DOM for it to be used
 						ghost.style.position = "absolute"
 						ghost.style.top = "-1000px"
 						document.body.appendChild(ghost)
 						e.dataTransfer.setDragImage(ghost, 32, 42)
-						// Clean up after the drag starts
 						setTimeout(() => document.body.removeChild(ghost), 0)
 					}
 				}}
 				className={cn(
-					"bg-background/30 relative aspect-[3/4] origin-center overflow-hidden rounded-md transition-all duration-150 ease-out will-change-transform",
-					onClick && "cursor-pointer hover:ring-2 hover:ring-primary/50"
+					"bg-surface-container-high relative origin-center overflow-hidden rounded-[16px] transition-all duration-150 ease-out will-change-transform",
+					!fitted && "aspect-[3/4] w-full",
+					onClick && "cursor-pointer"
 				)}
-				style={cardStyles}
+				style={resolvedStyle}
 			>
 				<CardImage imageUrl={imageUrl} alt={item.name || "Card"} />
 				<HolographicCanvas enabled={isSSR && !isMobile} canvasRef={canvasRef} />
@@ -180,6 +200,7 @@ const areItemsEqual = (prev: CardItemProps, next: CardItemProps) => {
 
 	return (
 		prev.onClick === next.onClick &&
+		prev.fitted === next.fitted &&
 		prevItem.id === nextItem.id &&
 		prevItem.imagePath === nextItem.imagePath &&
 		prevItem.name === nextItem.name &&

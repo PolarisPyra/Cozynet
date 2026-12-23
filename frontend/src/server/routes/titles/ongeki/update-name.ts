@@ -6,11 +6,19 @@ import { validateJson } from "@/server/middleware/validator"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader } from "@/server/db"
 
+// eslint-disable-next-line no-control-regex
+const NO_CONTROL_CHARS_RE = /^[^\x00-\x1F\x7F]+$/
+
 const UsernameRoutes = new Hono().post(
 	"update",
 	validateJson(
 		z.object({
-			userName: z.string().trim().min(1).max(32)
+			userName: z
+				.string()
+				.trim()
+				.min(1)
+				.max(8)
+				.regex(NO_CONTROL_CHARS_RE, "Username contains invalid characters")
 		})
 	),
 	async c => {

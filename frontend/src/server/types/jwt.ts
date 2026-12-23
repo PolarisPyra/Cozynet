@@ -16,6 +16,7 @@ export type UserMeta = {
 	permissions: number
 	versions: GameVersions
 	aimeCardId?: string
+	hideAimeCard?: boolean
 }
 
 export interface JWTPayload extends TrimmedJWT {

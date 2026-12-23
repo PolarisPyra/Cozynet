@@ -1,13 +1,17 @@
 import { useMemo, useState } from "react"
 
+import { GearSixIcon, MedalIcon } from "@phosphor-icons/react"
+import { Link } from "react-router-dom"
+
 import LeaderboardCard from "@/app/features/chunithm/components/leaderboard-card"
 import { useChunithmVersion, useLeaderboard } from "@/app/features/chunithm/hooks"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
-import { STANDARD_PAGE_SIZE } from "@/app/shared/constants/pagination"
+import { Button } from "@/app/shared/components/ui/button"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
-import { Body, CardGrid, Container } from "@/app/shared/pages/layout/layout"
+import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, CardGrid, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 
 export default function ChunithmLeaderboard() {
 	const version = useChunithmVersion()
@@ -27,14 +31,35 @@ export default function ChunithmLeaderboard() {
 		[valid, searchQuery]
 	)
 
-	const { page, setPage, totalPages, paged, hasMore } = usePagination(filtered, STANDARD_PAGE_SIZE, [searchQuery])
+	const { containerRef, pageSize, gridStyle } = useViewportGrid({
+		minWidth: 260,
+		minHeight: 86,
+		gap: 12,
+		minCols: 2,
+		maxCols: 4,
+		minRows: 3,
+		maxRows: 8,
+		fallback: 16
+	})
+
+	const { page, setPage, totalPages, paged } = usePagination(filtered, pageSize, [searchQuery])
 
 	if (!version) {
 		return (
 			<Container>
 				<Header title="Leaderboard" />
 				<Body>
-					<div className="text-muted-foreground py-20 text-center">Set your version first</div>
+					<EmptyState
+						icon={<GearSixIcon className="h-5 w-5" />}
+						title="Game version not configured"
+						description="Select your active CHUNITHM version in settings to view the leaderboard."
+						action={
+							<Button asChild size="sm">
+								<Link to="/chunithm/settings">Open Settings</Link>
+							</Button>
+						}
+						className="flex-1"
+					/>
 				</Body>
 			</Container>
 		)
@@ -45,8 +70,8 @@ export default function ChunithmLeaderboard() {
 			<Container>
 				<Header title="Leaderboard" />
 				<Body>
-					<div className="flex h-96 items-center justify-center">
-						<Spinner />
+					<div className="flex flex-1 items-center justify-center">
+						<Spinner size={24} />
 					</div>
 				</Body>
 			</Container>
@@ -60,20 +85,38 @@ export default function ChunithmLeaderboard() {
 				searchProps={{
 					items: valid.map(p => ({ id: p.rank, title: p.userName })),
 					onSelect: setSearchQuery,
-					placeholder: "Search...",
-					emptyMessage: "No players.",
+					placeholder: "Search players...",
+					emptyMessage: "No players found.",
 					groupLabel: "Players"
 				}}
 			/>
-			<Body>
-				<CardGrid>
-					{paged.map(player => (
-						<LeaderboardCard key={player.rank} score={player} />
-					))}
-				</CardGrid>
+			<Body className="gap-3.5">
+				<div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
+					{filtered.length === 0 ? (
+						<EmptyState
+							icon={<MedalIcon className="h-5 w-5" />}
+							title="No players found"
+							description="No ranked players match your current search."
+							className="flex-1"
+						/>
+					) : gridStyle ? (
+						<div style={gridStyle} className="grid min-h-0 flex-1 gap-3">
+							{paged.map(player => (
+								<LeaderboardCard key={player.rank} score={player} />
+							))}
+						</div>
+					) : (
+						<CardGrid>
+							{paged.map(player => (
+								<LeaderboardCard key={player.rank} score={player} />
+							))}
+						</CardGrid>
+					)}
+				</div>
 
-				{filtered.length === 0 && <div className="text-muted-foreground py-20 text-center">No players found</div>}
-				{hasMore && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 		</Container>
 	)

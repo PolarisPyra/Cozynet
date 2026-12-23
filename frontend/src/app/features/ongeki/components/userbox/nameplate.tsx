@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { Image } from "lucide-react"
+import { ImageIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import {
@@ -9,118 +9,102 @@ import {
 	useSearchNameplates,
 	useUnlockNameplate
 } from "@/app/features/ongeki/hooks/userbox/nameplate"
-import { Button } from "@/app/shared/components/ui/button"
-import { Tabs, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
-import { ItemSelectionDialog } from "@/app/shared/components/userbox/item-selection-dialog"
+import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
+import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
+import { UserboxSaveDock } from "@/app/shared/components/userbox/userbox-save-dock"
 import { CDN } from "@/app/shared/utils/constants"
 
 export function Nameplate() {
-	const [isDialogOpen, setIsDialogOpen] = useState(false)
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
 	const [pendingNameplate, setPendingNameplate] = useState<number | null>(null)
 
 	const { data: currentNameplate } = useCurrentNameplate()
-	const { data: searchResults } = useSearchNameplates({ locked: lockedFilter })
-	const { mutate: equipNameplate } = useEquipNameplate()
-	const { mutate: unlockNameplate } = useUnlockNameplate()
+	const { data: searchResults, isLoading } = useSearchNameplates({ locked: lockedFilter })
+	const { data: allItemsData } = useSearchNameplates({ locked: null })
+	const { mutate: equipNameplate, isPending: isSaving } = useEquipNameplate()
+	const { mutate: unlockNameplate, isPending: isUnlocking } = useUnlockNameplate()
 
-	const items = searchResults?.items ?? []
+	const items = useMemo(() => searchResults?.items ?? [], [searchResults])
+	const allItems = useMemo(() => allItemsData?.items ?? [], [allItemsData])
+
 	const displayItem = useMemo(() => {
 		if (pendingNameplate !== null) {
-			return items.find(item => item.nameplateId === pendingNameplate) ?? currentNameplate
+			return (
+				allItems.find(item => item.nameplateId === pendingNameplate) ??
+				items.find(item => item.nameplateId === pendingNameplate) ??
+				currentNameplate
+			)
 		}
 		return currentNameplate
-	}, [pendingNameplate, items, currentNameplate])
+	}, [pendingNameplate, allItems, items, currentNameplate])
+
+	const catalogItems = useMemo(
+		() =>
+			items.map(item => ({
+				id: item.nameplateId,
+				name: item.label,
+				imageUrl: `${CDN}/ongeki/nameplate/${item.imagePath}`,
+				locked: item.locked
+			})),
+		[items]
+	)
 
 	const handleSelect = (id: number) => {
-		setPendingNameplate(id)
-		setIsDialogOpen(false)
+		setPendingNameplate(currentNameplate?.nameplateId === id ? null : id)
 	}
 
 	const handleSave = () => {
-		if (pendingNameplate === null) {
-			toast.error("No changes to save")
-			return
-		}
+		if (pendingNameplate === null || isSaving) return
 
 		equipNameplate(pendingNameplate, {
 			onSuccess: () => {
-				toast.success("Nameplate equipped successfully")
+				toast.success("Nameplate equipped")
 				setPendingNameplate(null)
 			},
 			onError: () => toast.error("Failed to equip nameplate")
 		})
 	}
 
+	const handleUnlock = (id: number) => {
+		unlockNameplate(id, {
+			onSuccess: () => toast.success("Nameplate unlocked"),
+			onError: () => toast.error("Failed to unlock nameplate")
+		})
+	}
+
 	return (
 		<>
-			<div className="bg-card border-border flex flex-col overflow-hidden rounded-sm border">
-				<div className="bg-muted/50 border-border flex items-center justify-center border-b px-3 py-2">
-					<span className="text-primary text-sm font-semibold">Nameplate</span>
-				</div>
-				<div className="flex flex-1 flex-col p-2 text-center">
-					<div className="mb-1 overflow-hidden rounded-sm bg-muted/50 px-2 py-1">
-						<div className="marquee-container">
-							<span className="text-primary marquee-text whitespace-nowrap text-xs">
-								{displayItem?.label || "None"}
-							</span>
-						</div>
-					</div>
-					<div className="mb-1 flex flex-1 items-center justify-center">
-						{displayItem?.imagePath ? (
-							<img
-								src={`${CDN}/ongeki/nameplate/${displayItem.imagePath}`}
-								alt="Nameplate"
-								className="h-16 w-full max-w-[160px] rounded-sm object-cover"
-							/>
-						) : (
-							<div className="bg-muted flex h-16 w-full max-w-[160px] items-center justify-center rounded-sm">
-								<Image className="h-6 w-6 opacity-30" />
-							</div>
-						)}
-					</div>
-					<div className="mt-auto flex gap-2">
-						<Button size="sm" variant="outline" onClick={() => setIsDialogOpen(true)} className="flex-1">
-							Change
-						</Button>
-						<Button size="sm" variant="default" onClick={handleSave} disabled={pendingNameplate === null} className="flex-1">
-							Save
-						</Button>
-					</div>
-				</div>
+			<div className="flex min-h-0 flex-1 flex-col gap-3.5">
+				<UserboxHeroCard
+					eyebrow="O.N.G.E.K.I. Nameplate"
+					title={displayItem?.label || "None"}
+					imageUrl={displayItem?.imagePath ? `${CDN}/ongeki/nameplate/${displayItem.imagePath}` : null}
+					fallbackIcon={<ImageIcon className="size-8" />}
+					isModified={pendingNameplate !== null}
+					onRevert={() => setPendingNameplate(null)}
+					mediaVariant="wide"
+				/>
+
+				<UserboxCatalog
+					items={catalogItems}
+					equippedId={currentNameplate?.nameplateId ?? null}
+					previewId={pendingNameplate}
+					lockedFilter={lockedFilter}
+					onLockedFilterChange={setLockedFilter}
+					onSelect={handleSelect}
+					onUnlock={handleUnlock}
+					isUnlocking={isUnlocking}
+					isLoading={isLoading}
+					mediaVariant="wide"
+					searchPlaceholder="Search nameplates..."
+				/>
 			</div>
 
-			<ItemSelectionDialog
-				title="Select Nameplate"
-				isOpen={isDialogOpen}
-				onClose={() => setIsDialogOpen(false)}
-				items={items.map(item => ({
-					id: item.nameplateId,
-					name: item.label,
-					imageUrl: `${CDN}/ongeki/nameplate/${item.imagePath}`,
-					locked: item.locked
-				}))}
-				currentItemId={displayItem?.nameplateId}
-				onSelect={handleSelect}
-				onUnlock={id => {
-					unlockNameplate(id, {
-						onSuccess: () => toast.success("Nameplate unlocked successfully"),
-						onError: () => toast.error("Failed to unlock nameplate")
-					})
-				}}
-				imageClassName="h-16 w-full"
-				headerControls={
-					<Tabs
-						value={lockedFilter === null ? "all" : lockedFilter ? "locked" : "unlocked"}
-						onValueChange={value => setLockedFilter(value === "all" ? null : value === "locked" ? true : false)}
-					>
-						<TabsList>
-							<TabsTrigger value="all">All</TabsTrigger>
-							<TabsTrigger value="unlocked">Unlocked</TabsTrigger>
-							<TabsTrigger value="locked">Locked</TabsTrigger>
-						</TabsList>
-					</Tabs>
-				}
+			<UserboxSaveDock
+				pendingCount={pendingNameplate !== null ? 1 : 0}
+				isSaving={isSaving}
+				onSave={handleSave}
+				onDiscard={() => setPendingNameplate(null)}
 			/>
 		</>
 	)

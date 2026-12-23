@@ -18,6 +18,8 @@ import (
 	"github.com/PolarisPyra/diana/backend/internal/logging"
 	"github.com/PolarisPyra/diana/backend/internal/router"
 	"github.com/PolarisPyra/diana/backend/internal/store"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ErrKeyNotSet is returned by New when chimedb.key is empty (Python logged
@@ -144,13 +146,20 @@ func (s *Servlet) register(r *http.Request, accessCode string) int64 {
 		return userID
 	}
 	ctx := r.Context()
-	uid, ok := s.Data.User.CreateUser(ctx, nil, nil, nil, nil, 1)
-	if !ok {
-		s.Log.Errorf("Failed to register user!")
-	} else if _, ok := s.Data.Card.CreateCard(ctx, uid, accessCode); !ok {
-		s.Log.Errorf("Failed to register card!")
-	} else {
+	err := s.Data.DB.Tx(ctx, func(tx pgx.Tx) error {
+		var uid int64
+		if err := tx.QueryRow(ctx, `INSERT INTO aime_user (username, email, password, permissions) VALUES (NULL, NULL, NULL, 1) RETURNING id`).Scan(&uid); err != nil {
+			return fmt.Errorf("create user: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO aime_card ("user", access_code) VALUES ($1, $2)`, uid, accessCode); err != nil {
+			return fmt.Errorf("create card: %w", err)
+		}
 		userID = uid
+		return nil
+	})
+	if err != nil {
+		s.Log.Errorf("Failed to register card %s: %v", accessCode, err)
+		userID = -1
 	}
 	s.Log.Infof("Register access code %s -> user_id %d", accessCode, userID)
 	return userID

@@ -61,3 +61,16 @@ func TestBodyLimit(t *testing.T) {
 		t.Fatalf("small: %d %q", resp.StatusCode, body)
 	}
 }
+
+func TestNoOpenRedirectOnDoubleSlash(t *testing.T) {
+	rr := New(nil)
+	rr.Add(R("/foo/", func(w http.ResponseWriter, r *http.Request) {
+		httpx.Text(w, 200, "ok")
+	}))
+	r := httptest.NewRequest("GET", "http://example.com//evil.com/foo", nil)
+	w := httptest.NewRecorder()
+	rr.ServeHTTP(w, r)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("double-slash path: status %d location %q, want 404", w.Code, w.Header().Get("Location"))
+	}
+}

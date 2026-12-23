@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
 import { DateTime } from "luxon"
 import { z } from "zod"
 
@@ -7,6 +8,7 @@ import { calculateChunithmRating } from "@/app/shared/utils/chunithm"
 import { db } from "@/server/db"
 import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
+import { hasWebPermission, invalidatePlaylogCache } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { jstSqlToMillis } from "@/server/utils/time"
 
@@ -158,34 +160,91 @@ type ExecutableConnection = Connection & {
 	execute: <T = unknown>(sql: string, values?: unknown[]) => Promise<[T, unknown]>
 }
 
-const ImportScoreSchema = z.object({
-	songId: z.number().int().nonnegative(),
-	level: z.number().int().min(0).max(4),
-	score: z.number().int().min(0).max(1010000),
-	noteLamp: z.enum(["ALL JUSTICE CRITICAL", "ALL JUSTICE", "FULL COMBO", "NONE"]),
-	clearLamp: z.enum(["CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"]),
-	timeAchieved: z.number().int().nonnegative().optional(),
-	judgements: z
-		.object({
-			jcrit: z.number().int().min(0),
-			justice: z.number().int().min(0),
-			attack: z.number().int().min(0),
-			miss: z.number().int().min(0)
-		})
-		.optional(),
-	maxCombo: z.number().int().min(0).optional()
-})
+const INT32_MAX = 2_147_483_647
+const MAX_IMPORT_SCORES = 5000
+const MIN_SCORE_TIMESTAMP_MS = Date.UTC(2015, 0, 1)
+const FUTURE_TIMESTAMP_SKEW_MS = 86_400_000
+
+const ImportScoreSchema = z
+	.object({
+		songId: z.number().int().min(0).max(INT32_MAX),
+		level: z.number().int().min(0).max(4),
+		score: z.number().int().min(0).max(1_010_000),
+		noteLamp: z.enum(["ALL JUSTICE CRITICAL", "ALL JUSTICE", "FULL COMBO", "NONE"]),
+		clearLamp: z.enum(["CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"]),
+		timeAchieved: z
+			.number()
+			.int()
+			.refine(ts => ts >= MIN_SCORE_TIMESTAMP_MS && ts <= Date.now() + FUTURE_TIMESTAMP_SKEW_MS, {
+				message: "timeAchieved must be within valid range"
+			})
+			.optional(),
+		judgements: z
+			.object({
+				jcrit: z.number().int().min(0).max(INT32_MAX),
+				justice: z.number().int().min(0).max(INT32_MAX),
+				attack: z.number().int().min(0).max(INT32_MAX),
+				miss: z.number().int().min(0).max(INT32_MAX)
+			})
+			.optional(),
+		maxCombo: z.number().int().min(0).max(INT32_MAX).optional()
+	})
+	.superRefine((data, ctx) => {
+		if (data.noteLamp === "ALL JUSTICE CRITICAL") {
+			if (data.score < 1_010_000) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["score"],
+					message: "ALL JUSTICE CRITICAL requires maximum score"
+				})
+			}
+			if (data.judgements && (data.judgements.justice > 0 || data.judgements.attack > 0 || data.judgements.miss > 0)) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["judgements"],
+					message: "ALL JUSTICE CRITICAL cannot have justice, attack, or miss judgements"
+				})
+			}
+		} else if (data.noteLamp === "ALL JUSTICE") {
+			if (data.score < 1_000_000) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["score"],
+					message: "ALL JUSTICE requires score >= 1000000"
+				})
+			}
+			if (data.judgements && (data.judgements.attack > 0 || data.judgements.miss > 0)) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["judgements"],
+					message: "ALL JUSTICE cannot have attack or miss judgements"
+				})
+			}
+		} else if (data.noteLamp === "FULL COMBO") {
+			if (data.judgements && data.judgements.miss > 0) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["judgements"],
+					message: "FULL COMBO cannot have miss judgements"
+				})
+			}
+		}
+	})
 
 const ImportRequestSchema = z.object({
-	scores: z.array(ImportScoreSchema).min(1)
+	scores: z.array(ImportScoreSchema).min(1).max(MAX_IMPORT_SCORES)
 })
 
 const getImportedPlayDate = (timeAchieved?: number) => {
-	if (!timeAchieved) {
+	if (timeAchieved === undefined) {
 		return DateTime.now().setZone("Asia/Tokyo").toFormat("yyyy-LL-dd HH:mm:ss")
 	}
 
-	return DateTime.fromMillis(timeAchieved, { zone: "utc" }).setZone("Asia/Tokyo").toFormat("yyyy-LL-dd HH:mm:ss")
+	const dt = DateTime.fromMillis(timeAchieved, { zone: "utc" }).setZone("Asia/Tokyo")
+	if (!dt.isValid) {
+		throw new HTTPException(400, { message: "Invalid timeAchieved timestamp" })
+	}
+	return dt.toFormat("yyyy-LL-dd HH:mm:ss")
 }
 
 // Keeps multi-row inserts under MySQL's prepared statement placeholder limit
@@ -405,14 +464,18 @@ const ChunithmKamaitachiRoutes = new Hono()
 			const romVersion = VERSION_TO_ROM_VERSION[version] ?? VERSION_TO_ROM_VERSION[18]
 
 			const songIds = [...new Set(scores.map(score => score.songId))]
+			const allowed = await hasWebPermission(userId)
 
-			// Get levels for all songs to calculate ratings
+			// Get levels for all permitted songs to calculate ratings
 			const [staticRows] = await db.execute<(DB.ChuniStaticMusic & Row)[]>(
-				`SELECT "songId", "chartId", MAX(level) as "chartLevel"
-				FROM chuni_static_music
-				WHERE "songId" IN (${songIds.map(() => "?").join(",")})
-				GROUP BY "songId", "chartId"`,
-				songIds
+				`SELECT m."songId", m."chartId", MAX(m.level) as "chartLevel"
+				FROM chuni_static_music m
+				LEFT JOIN chuni_static_opts o ON m.opt = o.id
+				WHERE m."songId" = ANY(?::int[])
+					AND m.version <= ?
+					AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)
+				GROUP BY m."songId", m."chartId"`,
+				[songIds, version, allowed]
 			)
 
 			const songLevelsMap = new Map<string, { chartLevel: number }>(
@@ -427,8 +490,8 @@ const ChunithmKamaitachiRoutes = new Hono()
 					CASE WHEN "userPlayDate" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (EXTRACT(EPOCH FROM "userPlayDate"::timestamp) * 1000)::bigint END AS "timeAchieved"
 				FROM chuni_score_playlog
 				WHERE "user" = ?
-					AND "musicId" IN (${songIds.map(() => "?").join(", ")})`,
-				[userId, ...songIds]
+					AND "musicId" = ANY(?::int[])`,
+				[userId, songIds]
 			)
 
 			const existingKeys = new Set(existingRows.map(getExistingScoreKey))
@@ -602,6 +665,7 @@ const ChunithmKamaitachiRoutes = new Hono()
 			}
 
 			await conn.commit()
+			invalidatePlaylogCache("chuni_score_playlog", userId)
 
 			return c.json({
 				importedCount,

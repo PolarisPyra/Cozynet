@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { ChevronsUpDown, CircleAlertIcon } from "lucide-react"
+import { CaretUpDownIcon, WarningCircleIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
+import { Alert, AlertDescription, AlertTitle } from "@/app/shared/components/ui/alert"
 import { Button } from "@/app/shared/components/ui/button"
 import {
 	Command,
@@ -14,8 +15,11 @@ import {
 	CommandList
 } from "@/app/shared/components/ui/command"
 import { Input } from "@/app/shared/components/ui/input"
+import { Label } from "@/app/shared/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
+import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
 import { useCurrentArcade, useUpdateArcadeName } from "@/app/shared/hooks/users"
+import { cn } from "@/app/shared/utils"
 
 type Arcade = {
 	id: number
@@ -76,86 +80,86 @@ export function ArcadeName({ hideHeader = false }: { hideHeader?: boolean }) {
 	}
 
 	return (
-		<div>
+		<div className="space-y-4">
 			{!hideHeader && (
-				<div className="mb-6">
-					<h2 className="text-foreground mb-2 text-xl font-semibold">Change Arcade Name</h2>
+				<div className="space-y-1">
+					<h2 className="font-display text-on-surface text-base font-bold">Arcade Name</h2>
 					{isLoading ? (
-						<div className="flex items-center gap-2">
+						<div className="text-on-surface-variant flex items-center gap-2 text-sm">
 							<Spinner size={16} />
-							<span className="text-muted-foreground text-sm">Loading arcades...</span>
+							<span>Loading arcades...</span>
 						</div>
 					) : selectedArcade ? (
-						<p className="text-muted-foreground text-sm">
-							Update name or nickname for <span className="text-foreground font-medium">{selectedArcade.name}</span>
+						<p className="text-on-surface-variant text-sm">
+							Update name or nickname for <span className="text-on-surface font-semibold">{selectedArcade.name}</span>.
 						</p>
 					) : currentArcade && currentArcade.length > 0 ? (
-						<p className="text-muted-foreground text-sm">Select an arcade to update its name or nickname</p>
+						<p className="text-on-surface-variant text-sm">Select an arcade to update its name or nickname.</p>
 					) : null}
 				</div>
 			)}
 
 			{!isLoading && (!currentArcade || currentArcade.length === 0) ? (
-				<div className="rounded-sm border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-					<div className="flex items-start gap-3">
-						<div className="mt-0.5 text-amber-600 dark:text-amber-400">
-							<CircleAlertIcon />
-						</div>
-						<div className="text-foreground text-sm dark:text-amber-200">
-							<p className="mb-1 font-medium">No Arcade Assigned</p>
-							<p>
-								You currently have no arcade tied to your account. Please contact{" "}
-								<span className="bg-primary text-primary-foreground rounded px-1.5 py-0.5 text-xs font-medium">
-									@PolarisPyra
-								</span>{" "}
-								or{" "}
-								<span className="bg-primary text-primary-foreground rounded px-1.5 py-0.5 text-xs font-medium">
-									@azui.573
-								</span>{" "}
-								to get your assigned arcade back.
-							</p>
-						</div>
-					</div>
-				</div>
+				<Alert>
+					<WarningCircleIcon className="size-[18px]" />
+					<AlertTitle>No arcade assigned</AlertTitle>
+					<AlertDescription>
+						You currently have no arcade tied to your account. Contact{" "}
+						<code className="bg-surface-container-lowest/80 text-on-surface rounded-full px-2 py-0.5 font-mono text-xs">
+							@PolarisPyra
+						</code>{" "}
+						or{" "}
+						<code className="bg-surface-container-lowest/80 text-on-surface rounded-full px-2 py-0.5 font-mono text-xs">
+							@azui.573
+						</code>{" "}
+						to restore your arcade assignment.
+					</AlertDescription>
+				</Alert>
 			) : (
-				<div className="space-y-4">
-					<div className="mb-4">
-						<label className="text-foreground block pb-2 text-sm font-medium">Select Arcade</label>
+				<div className="max-w-md space-y-4">
+					<div className="space-y-1.5">
+						<Label className="text-on-surface-variant text-xs font-semibold">Arcade</Label>
 						<Popover open={openArcade} onOpenChange={setOpenArcade}>
 							<PopoverTrigger asChild>
 								<Button
-									variant="outline"
+									variant="tonal"
 									role="combobox"
 									aria-expanded={openArcade}
-									className={`inline-flex w-80 items-center justify-between gap-2 hover:cursor-pointer`}
+									className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-11 w-full justify-between rounded-[14px] px-4 font-normal"
 								>
-									{selectedArcade ? selectedArcade.name : "Choose an arcade"}
-									<ChevronsUpDown className="opacity-50" />
+									<span className="truncate">{selectedArcade ? selectedArcade.name : "Choose an arcade"}</span>
+									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent className="w-80 p-0">
-								<Command>
+							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+								<Command className="bg-transparent">
 									<CommandInput placeholder="Search arcades..." />
 									<CommandList>
 										<CommandEmpty>No arcade found.</CommandEmpty>
 										<CommandGroup>
-											{currentArcade?.map((arcade, index) => (
-												<CommandItem
-													key={arcade.id}
-													value={`${arcade.name} ${arcade.serial} ${arcade.nickname ?? ""}`}
-													className="w-full cursor-pointer justify-between"
-													onSelect={() => {
-														setSelectedArcadeIndex(index)
-														setOpenArcade(false)
-													}}
-												>
-													<div>
-														<span className="text-primary font-medium">
-															{arcade.name} {arcade.serial}
+											{currentArcade?.map((arcade, index) => {
+												const isSelected = selectedArcadeIndex === index
+												return (
+													<CommandItem
+														key={arcade.id}
+														value={`${arcade.name} ${arcade.serial} ${arcade.nickname ?? ""}`}
+														className={cn(
+															"group/menu-item data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container cursor-pointer justify-between gap-2 rounded-full px-3 py-2",
+															isSelected && "font-semibold"
+														)}
+														onSelect={() => {
+															setSelectedArcadeIndex(index)
+															setOpenArcade(false)
+														}}
+													>
+														<span className="truncate font-medium">
+															{arcade.name}{" "}
+															<span className="text-on-surface-variant font-mono text-xs">{arcade.serial}</span>
 														</span>
-													</div>
-												</CommandItem>
-											))}
+														<MenuRadioIndicator selected={isSelected} />
+													</CommandItem>
+												)
+											})}
 										</CommandGroup>
 									</CommandList>
 								</Command>
@@ -163,42 +167,38 @@ export function ArcadeName({ hideHeader = false }: { hideHeader?: boolean }) {
 						</Popover>
 					</div>
 
-					<div className="space-y-4">
-						<div>
-							<label className="text-foreground mb-2 block text-sm font-medium">New Name</label>
-							<Input
-								value={name}
-								onChange={e => setName(e.target.value)}
-								placeholder={selectedArcade?.name ?? "Enter new name"}
-								maxLength={255}
-								className="w-full"
-								disabled={!selectedArcade}
-							/>
-						</div>
-
-						<div>
-							<label className="text-foreground mb-2 block text-sm font-medium">New Nickname</label>
-							<Input
-								value={nickname}
-								onChange={e => setNickname(e.target.value)}
-								placeholder={selectedArcade?.nickname ?? "Enter new nickname"}
-								maxLength={255}
-								className="w-full"
-								disabled={!selectedArcade}
-							/>
-						</div>
+					<div className="space-y-1.5">
+						<Label htmlFor="arcade-new-name" className="text-on-surface-variant text-xs font-semibold">
+							New name
+						</Label>
+						<Input
+							id="arcade-new-name"
+							value={name}
+							onChange={e => setName(e.target.value)}
+							placeholder={selectedArcade?.name ?? "Enter new name"}
+							maxLength={255}
+							disabled={!selectedArcade}
+						/>
 					</div>
 
-					<div className="pt-2">
-						<Button variant="outline" size="sm" onClick={handleSubmit} disabled={!canSubmit || isPending}>
-							{isPending ? (
-								<>
-									<Spinner size={16} className="mr-2 h-4 w-4" />
-									Updating Name...
-								</>
-							) : (
-								"Update"
-							)}
+					<div className="space-y-1.5">
+						<Label htmlFor="arcade-new-nickname" className="text-on-surface-variant text-xs font-semibold">
+							New nickname
+						</Label>
+						<Input
+							id="arcade-new-nickname"
+							value={nickname}
+							onChange={e => setNickname(e.target.value)}
+							placeholder={selectedArcade?.nickname ?? "Enter new nickname"}
+							maxLength={255}
+							disabled={!selectedArcade}
+						/>
+					</div>
+
+					<div className="pt-1">
+						<Button onClick={handleSubmit} disabled={!canSubmit || isPending}>
+							{isPending && <Spinner size={16} color="currentColor" />}
+							{isPending ? "Updating..." : "Update Name"}
 						</Button>
 					</div>
 				</div>

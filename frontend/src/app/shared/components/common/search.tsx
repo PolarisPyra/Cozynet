@@ -1,10 +1,17 @@
 import * as React from "react"
 
 import { type DialogProps } from "@radix-ui/react-dialog"
-import { ArrowRight, CornerDownLeft } from "lucide-react"
+import { ArrowElbowDownLeftIcon, ArrowRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react"
 
 import { Button } from "@/app/shared/components/ui/button"
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/app/shared/components/ui/command"
+import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList
+} from "@/app/shared/components/ui/command"
 import {
 	Dialog,
 	DialogContent,
@@ -29,8 +36,10 @@ export type SearchProps = Omit<DialogProps, "open" | "onOpenChange"> & {
 	recentStorageKey?: string
 }
 
+const EMPTY_SEARCH_ITEMS: SearchItem[] = []
+
 export const Search = ({
-	items = [],
+	items = EMPTY_SEARCH_ITEMS,
 	onSelect,
 	placeholder = "Search...",
 	emptyMessage = "No results found.",
@@ -58,12 +67,12 @@ export const Search = ({
 	})
 
 	React.useEffect(() => {
-		const id = window.setTimeout(() => setDebouncedSearch(search), 180)
+		const id = window.setTimeout(() => setDebouncedSearch(search), 150)
 		return () => window.clearTimeout(id)
 	}, [search])
 
-	// Deduplicate items by title
 	const uniqueItems = React.useMemo(() => {
+		if (!open) return EMPTY_SEARCH_ITEMS
 		const seen = new Set<string>()
 		return items.filter(item => {
 			const title = item.title || ""
@@ -71,20 +80,17 @@ export const Search = ({
 			seen.add(title)
 			return true
 		})
-	}, [items])
+	}, [items, open])
 
-	// Filter items based on search query
 	const filteredItems = React.useMemo(() => {
+		if (!open) return EMPTY_SEARCH_ITEMS
 		if (!debouncedSearch) return uniqueItems
 		const searchLower = debouncedSearch.toLowerCase()
-		return uniqueItems.filter(item => {
-			const title = item.title || ""
-			return title.toLowerCase().includes(searchLower)
-		})
-	}, [uniqueItems, debouncedSearch])
+		return uniqueItems.filter(item => (item.title || "").toLowerCase().includes(searchLower))
+	}, [uniqueItems, debouncedSearch, open])
 
-	const displayedItems = filteredItems.slice(0, 10)
-	const remainingCount = filteredItems.length - 10
+	const displayedItems = filteredItems.slice(0, 12)
+	const remainingCount = filteredItems.length - displayedItems.length
 
 	const handleSelect = React.useCallback(
 		(item: SearchItem) => {
@@ -92,7 +98,11 @@ export const Search = ({
 			setSearch("")
 			setRecentItems(prev => {
 				const next = [item, ...prev.filter(it => `${it.id}` !== `${item.id}`)].slice(0, 5)
-				localStorage.setItem(storageKey, JSON.stringify(next))
+				try {
+					localStorage.setItem(storageKey, JSON.stringify(next))
+				} catch {
+					// Ignore storage errors
+				}
 				return next
 			})
 			onSelect?.(item.title, item)
@@ -100,12 +110,10 @@ export const Search = ({
 		[onSelect, storageKey]
 	)
 
-	// Reset search when dialog closes
 	React.useEffect(() => {
 		if (!open) setSearch("")
 	}, [open])
 
-	// Keyboard shortcut to open
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
 			if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || e.key === "/") {
@@ -129,28 +137,23 @@ export const Search = ({
 		<Dialog open={open} onOpenChange={setOpen} {...props}>
 			<DialogTrigger asChild>
 				<Button
-					variant="outline"
-					className={cn(
-						"relative h-9 w-full justify-start pl-3 font-medium shadow-none hover:cursor-pointer sm:h-8 sm:pr-14 md:w-full"
-					)}
+					variant="ghost"
+					className="bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface relative h-10 w-full justify-start gap-2.5 rounded-full pr-16 pl-4 text-sm font-normal"
 				>
-					<span className="hidden lg:inline-flex">{placeholder}</span>
-					<span className="inline-flex lg:hidden">Search...</span>
-					<div className="absolute top-1.5 right-1.5 hidden gap-1 sm:flex">
+					<MagnifyingGlassIcon className="size-[18px] shrink-0" />
+					<span className="truncate">{placeholder}</span>
+					<span className="pointer-events-none absolute right-2.5 hidden items-center gap-1 sm:flex">
 						<CommandMenuKbd>Ctrl</CommandMenuKbd>
 						<CommandMenuKbd>K</CommandMenuKbd>
-					</div>
+					</span>
 				</Button>
 			</DialogTrigger>
-			<DialogContent showCloseButton={false} className="ring-accent p-2 pb-11 ring-4">
+			<DialogContent showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-lg">
 				<DialogHeader className="sr-only">
 					<DialogTitle>{placeholder}</DialogTitle>
 					<DialogDescription>{placeholder}</DialogDescription>
 				</DialogHeader>
-				<Command
-					className="**:data-[slot=command-input-wrapper]:bg-input/50 **:data-[slot=command-input-wrapper]:border-input rounded-none bg-transparent **:data-[slot=command-input]:!h-9 **:data-[slot=command-input]:py-0 **:data-[slot=command-input-wrapper]:mb-1.5 **:data-[slot=command-input-wrapper]:!h-9 **:data-[slot=command-input-wrapper]:rounded-sm **:data-[slot=command-input-wrapper]:border"
-					shouldFilter={false}
-				>
+				<Command className="rounded-none bg-transparent" shouldFilter={false}>
 					<CommandInput
 						placeholder={placeholder}
 						value={search}
@@ -167,53 +170,49 @@ export const Search = ({
 							}
 						}}
 					/>
-					<CommandList className="no-scrollbar bg-background min-h-80 scroll-pt-2 scroll-pb-1.5">
+					<CommandList className="max-h-80 min-h-56 p-2">
 						{filteredItems.length === 0 && (
-							<CommandEmpty className="text-muted-foreground py-12 text-center text-sm">{emptyMessage}</CommandEmpty>
+							<CommandEmpty className="text-on-surface-variant py-10 text-center text-sm">{emptyMessage}</CommandEmpty>
 						)}
 						{!debouncedSearch && recentItems.length > 0 && (
-							<CommandGroup
-								heading="Recent"
-								className="!p-0 [&_[cmdk-group-heading]]:scroll-mt-16 [&_[cmdk-group-heading]]:!p-3 [&_[cmdk-group-heading]]:!pb-1"
-							>
+							<CommandGroup heading="Recent">
 								{recentItems.map(item => (
 									<CommandMenuItem key={`recent-${item.id}`} value={item.title || ""} onSelect={() => handleSelect(item)}>
-										<ArrowRight />
-										{item.title}
+										<ArrowRightIcon className="text-on-surface-variant size-4" />
+										<span className="truncate">{item.title}</span>
 									</CommandMenuItem>
 								))}
 							</CommandGroup>
 						)}
 						{displayedItems.length > 0 && (
-							<CommandGroup
-								heading={groupLabel}
-								className="!p-0 [&_[cmdk-group-heading]]:scroll-mt-16 [&_[cmdk-group-heading]]:!p-3 [&_[cmdk-group-heading]]:!pb-1"
-							>
+							<CommandGroup heading={groupLabel}>
 								{displayedItems.map(item => (
-									<CommandMenuItem
-										key={item.id}
-										value={item.title || ""}
-										onSelect={() => handleSelect(item)}
-									>
-										<ArrowRight />
-										<HighlightedText text={item.title} query={debouncedSearch} />
+									<CommandMenuItem key={item.id} value={item.title || ""} onSelect={() => handleSelect(item)}>
+										<ArrowRightIcon className="text-on-surface-variant size-4" />
+										<span className="truncate">
+											<HighlightedText text={item.title} query={debouncedSearch} />
+										</span>
 									</CommandMenuItem>
 								))}
 							</CommandGroup>
 						)}
 						{remainingCount > 0 && (
-							<div className="text-muted-foreground px-3 py-2 text-xs">
-								... and more
+							<div className="text-on-surface-variant px-3 py-2 text-xs tabular-nums">
+								+{remainingCount} more results
 							</div>
 						)}
 					</CommandList>
 				</Command>
-				<div className="bg-background text-muted-foreground border-bg-foreground absolute inset-x-0 bottom-0 z-20 flex h-10 items-center gap-2 rounded-b-xl border-t px-4 text-xs font-medium">
+				<div className="bg-surface-container text-on-surface-variant mt-2 flex h-12 items-center justify-between rounded-full px-3 text-xs font-medium">
 					<div className="flex items-center gap-2">
-						<CommandMenuKbd>
-							<CornerDownLeft />
-						</CommandMenuKbd>{" "}
-						Select
+						<CommandMenuKbd className="text-on-surface h-7 min-w-9 px-2.5">
+							<ArrowElbowDownLeftIcon weight="bold" className="size-4" />
+						</CommandMenuKbd>
+						<span>Select</span>
+					</div>
+					<div className="flex items-center gap-2">
+						<span>Close</span>
+						<CommandMenuKbd className="text-on-surface h-7 min-w-10 px-3 text-xs">Esc</CommandMenuKbd>
 					</div>
 				</div>
 			</DialogContent>
@@ -235,7 +234,7 @@ const HighlightedText = ({ text, query }: { text: string; query: string }) => {
 	return (
 		<>
 			{before}
-			<mark className="bg-primary/25 text-foreground rounded-sm px-0.5">{match}</mark>
+			<mark className="bg-primary-container text-on-primary-container rounded-[4px] px-0.5 font-medium">{match}</mark>
 			{after}
 		</>
 	)
@@ -245,7 +244,7 @@ const CommandMenuItem = ({ children, className, ...props }: React.ComponentProps
 	return (
 		<CommandItem
 			className={cn(
-				"data-[selected=true]:border-input data-[selected=true]:bg-input/50 hover:bg-background h-9 cursor-pointer rounded-sm border border-transparent !px-3 font-medium",
+				"data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container m3-effects-fast h-10 cursor-pointer rounded-full px-3 text-sm font-medium",
 				className
 			)}
 			{...props}
@@ -259,7 +258,7 @@ const CommandMenuKbd = ({ className, ...props }: React.ComponentProps<"kbd">) =>
 	return (
 		<kbd
 			className={cn(
-				"bg-background text-muted-foreground pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm border px-1 font-sans text-xs font-medium select-none [&_svg:not([class*='size-'])]:size-3",
+				"bg-surface-container-lowest text-on-surface-variant pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold select-none",
 				className
 			)}
 			{...props}

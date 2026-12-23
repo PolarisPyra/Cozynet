@@ -1,21 +1,42 @@
 import * as React from "react"
+
 import * as TabsPrimitive from "@radix-ui/react-tabs"
+
+import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
 import { cn } from "@/app/shared/utils"
 
 function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
-	return <TabsPrimitive.Root data-slot="tabs" className={cn("flex flex-col gap-2", className)} {...props} />
+	return <TabsPrimitive.Root data-slot="tabs" className={cn("flex flex-col gap-4", className)} {...props} />
 }
 
-function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+function TabsList({ className, children, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+	const internalRef = React.useRef<HTMLDivElement>(null)
+
+	const setRefs = React.useCallback(
+		(node: HTMLDivElement | null) => {
+			internalRef.current = node
+			if (typeof ref === "function") {
+				ref(node)
+			} else if (ref) {
+				ref.current = node
+			}
+		},
+		[ref]
+	)
+
 	return (
 		<TabsPrimitive.List
+			ref={setRefs}
 			data-slot="tabs-list"
 			className={cn(
-				"inline-flex h-10 items-center justify-center rounded-lg bg-muted/40 p-1 text-muted-foreground backdrop-blur-sm border border-border/50 w-fit",
+				"bg-surface-container-high text-on-surface-variant relative inline-flex h-11 w-fit items-center justify-center gap-1 rounded-full p-1",
 				className
 			)}
 			{...props}
-		/>
+		>
+			<SlidingIndicator containerRef={internalRef} activeSelector=':scope > [data-state="active"]' observeMutations />
+			{children}
+		</TabsPrimitive.List>
 	)
 }
 
@@ -24,7 +45,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
 		<TabsPrimitive.Trigger
 			data-slot="tabs-trigger"
 			className={cn(
-				"inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-1.5 text-sm font-semibold ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-foreground/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground hover:text-foreground cursor-pointer active:scale-95 h-full",
+				"text-on-surface-variant data-[state=inactive]:hover:text-on-surface data-[state=inactive]:hover:bg-on-surface/6 data-[state=active]:text-on-primary relative z-10 inline-flex h-full cursor-pointer items-center justify-center rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors duration-200 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45",
 				className
 			)}
 			{...props}
@@ -33,7 +54,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
 }
 
 function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
-	return <TabsPrimitive.Content data-slot="tabs-content" className={cn("flex-1 outline-none mt-4", className)} {...props} />
+	return <TabsPrimitive.Content data-slot="tabs-content" className={cn("mt-1 flex-1 outline-none", className)} {...props} />
 }
 
 export { Tabs, TabsList, TabsTrigger, TabsContent }

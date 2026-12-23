@@ -6,7 +6,7 @@ import { type SearchResponse, updateCachedSearchResponse } from "@/app/shared/ut
 
 export interface TrophyItem {
 	trophyId: number
-	imagePath: string
+	imagePath: string | null
 	trophyRareType: TrophyRareType
 	label: string
 	locked: boolean
@@ -43,7 +43,7 @@ export function useSearchTrophies(filters: { locked: boolean | null; rareType?: 
 				throw new Error("Failed to search trophies")
 			}
 
-			return (await response.json()) as SearchResponse<TrophyItem>
+			return (await response.json()) as unknown as SearchResponse<TrophyItem>
 		}
 	})
 }

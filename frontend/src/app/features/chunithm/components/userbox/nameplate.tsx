@@ -1,141 +1,87 @@
 import { useMemo, useState } from "react"
 
-import { Image as ImageIcon } from "lucide-react"
+import { ImageIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import { useUserboxPending } from "@/app/features/chunithm/components/userbox/userbox-pending-context"
 import {
 	useCurrentNameplate,
-	useEquipNameplate,
 	useSearchNameplates,
 	useUnlockNameplate
 } from "@/app/features/chunithm/hooks/userbox/nameplate"
-import { Button } from "@/app/shared/components/ui/button"
-
-import { Tabs, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
-import { ItemSelectionDialog } from "@/app/shared/components/userbox/item-selection-dialog"
+import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
+import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
 import { CDN } from "@/app/shared/utils/constants"
 
 export function Nameplate() {
-	const [isDialogOpen, setIsDialogOpen] = useState(false)
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
+
 	const { nameplate: pendingNameplate, setNameplate } = useUserboxPending()
 	const { data: currentNameplate } = useCurrentNameplate()
-	const { data: searchResults } = useSearchNameplates({ locked: lockedFilter })
-	const { mutate: equipNameplate } = useEquipNameplate()
-	const { mutate: unlockNameplate } = useUnlockNameplate()
+	const { data: searchResults, isLoading } = useSearchNameplates({ locked: lockedFilter })
+	const { data: allItemsData } = useSearchNameplates({ locked: null })
+	const { mutate: unlockNameplate, isPending: isUnlocking } = useUnlockNameplate()
 
 	const items = useMemo(() => searchResults?.items ?? [], [searchResults])
-	const hasPendingSelection = pendingNameplate !== null
+	const allItems = useMemo(() => allItemsData?.items ?? [], [allItemsData])
 
 	const displayItem = useMemo(() => {
-		if (pendingNameplate) {
-			return items.find(item => item.nameplateId === pendingNameplate) || currentNameplate
+		if (pendingNameplate !== null) {
+			return (
+				allItems.find(item => item.nameplateId === pendingNameplate) ??
+				items.find(item => item.nameplateId === pendingNameplate) ??
+				currentNameplate
+			)
 		}
 		return currentNameplate
-	}, [pendingNameplate, items, currentNameplate])
+	}, [pendingNameplate, allItems, items, currentNameplate])
+
+	const catalogItems = useMemo(
+		() =>
+			items.map(item => ({
+				id: item.nameplateId,
+				name: item.label,
+				imageUrl: `${CDN}/chunithm/nameplate/${item.imagePath}`,
+				locked: item.locked
+			})),
+		[items]
+	)
 
 	const handleSelect = (id: number) => {
-		setNameplate(id)
-		setIsDialogOpen(false)
-	}
-
-	const handleSave = () => {
-		if (!pendingNameplate) {
-			toast.error("No changes to save")
-			return
-		}
-
-		equipNameplate(pendingNameplate, {
-			onSuccess: () => {
-				toast.success("Nameplate equipped successfully!")
-				setNameplate(null)
-			},
-			onError: () => toast.error("Failed to equip nameplate")
-		})
-	}
-
-	const handleEquip = (id: number) => {
-		handleSelect(id)
+		setNameplate(currentNameplate?.nameplateId === id ? null : id)
 	}
 
 	const handleUnlock = (id: number) => {
 		unlockNameplate(id, {
-			onSuccess: () => {
-				toast.success("Nameplate unlocked successfully!")
-			},
+			onSuccess: () => toast.success("Nameplate unlocked"),
 			onError: () => toast.error("Failed to unlock nameplate")
 		})
 	}
 
 	return (
-		<div className="flex flex-col gap-8">
-			<div className="flex justify-center">
-				<div
-					className="group border-border relative flex w-full max-w-md cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-xl border p-4 transition-all hover:border-primary/50"
-					onClick={() => setIsDialogOpen(true)}
-				>
-					<div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary opacity-0 transition-opacity group-hover:opacity-100">
-						+
-					</div>
-					<div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-						Current Nameplate
-					</div>
-					<div className="relative flex aspect-[4/1] w-full items-center justify-center overflow-hidden rounded-lg">
-						{displayItem?.imagePath ? (
-							<img
-								src={`${CDN}/chunithm/nameplate/${displayItem.imagePath}`}
-								alt="Nameplate"
-								className="h-full w-full object-contain"
-							/>
-						) : (
-							<ImageIcon className="h-10 w-10 opacity-20" />
-						)}
-					</div>
-					<div className="mt-8 w-full truncate pb-2 text-center text-xs font-semibold">
-						{displayItem?.label || "None"}
-					</div>
-				</div>
-			</div>
+		<div className="flex min-h-0 flex-1 flex-col gap-3.5">
+			<UserboxHeroCard
+				eyebrow="Nameplate"
+				title={displayItem?.label || "None"}
+				imageUrl={displayItem?.imagePath ? `${CDN}/chunithm/nameplate/${displayItem.imagePath}` : null}
+				fallbackIcon={<ImageIcon className="size-8" />}
+				isModified={pendingNameplate !== null}
+				onRevert={() => setNameplate(null)}
+				mediaVariant="wide"
+			/>
 
-			<div className="flex justify-end gap-3 border-t pt-6">
-				<Button
-					size="lg"
-					variant="default"
-					onClick={handleSave}
-					disabled={!hasPendingSelection}
-					className="px-8"
-				>
-					Save Changes
-				</Button>
-			</div>
-
-			<ItemSelectionDialog
-				title="Select Nameplate"
-				isOpen={isDialogOpen}
-				onClose={() => setIsDialogOpen(false)}
-				items={items.map(item => ({
-					id: item.nameplateId,
-					name: item.label,
-					imageUrl: `${CDN}/chunithm/nameplate/${item.imagePath}`,
-					locked: item.locked
-				}))}
-				currentItemId={displayItem?.nameplateId}
-				onSelect={handleEquip}
+			<UserboxCatalog
+				items={catalogItems}
+				equippedId={currentNameplate?.nameplateId ?? null}
+				previewId={pendingNameplate}
+				lockedFilter={lockedFilter}
+				onLockedFilterChange={setLockedFilter}
+				onSelect={handleSelect}
 				onUnlock={handleUnlock}
-				imageClassName="w-full h-16 object-contain"
-				headerControls={
-					<Tabs
-						value={lockedFilter === null ? "all" : lockedFilter ? "locked" : "unlocked"}
-						onValueChange={v => setLockedFilter(v === "all" ? null : v === "locked" ? true : false)}
-					>
-						<TabsList>
-							<TabsTrigger value="all">All</TabsTrigger>
-							<TabsTrigger value="unlocked">Unlocked</TabsTrigger>
-							<TabsTrigger value="locked">Locked</TabsTrigger>
-						</TabsList>
-					</Tabs>
-				}
+				isUnlocking={isUnlocking}
+				isLoading={isLoading}
+				mediaVariant="wide"
+				searchPlaceholder="Search nameplates..."
 			/>
 		</div>
 	)
