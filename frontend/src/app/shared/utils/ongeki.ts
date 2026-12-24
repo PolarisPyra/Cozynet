@@ -18,7 +18,8 @@ export const OngekiVersions: Record<number, string> = {
 	5: "R.E.D. PLUS",
 	6: "bright",
 	7: "bright MEMORY",
-	8: "Re:Fresh"
+	8: "Re:Fresh",
+	9: "Re:Fresh Act.2"
 }
 
 export enum OngekiDifficulty {

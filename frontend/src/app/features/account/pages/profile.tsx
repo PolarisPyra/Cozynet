@@ -5,6 +5,7 @@ import { GameControllerIcon, HashIcon, UserIcon } from "@phosphor-icons/react"
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
 import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
+import { useOngekiInterfacePictures } from "@/app/features/ongeki/hooks/use-interface-pictures"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
@@ -28,7 +29,6 @@ import {
 	type OngekiProfile,
 	convertProfileRating
 } from "@/app/shared/utils/profile-rating-utils"
-import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
 interface ProfileData {
 	chunithm: ChunithmProfile[]
@@ -37,6 +37,7 @@ interface ProfileData {
 }
 
 type InterfacePicture = ReturnType<typeof useInterfacePictures>
+type OngekiPicture = ReturnType<typeof useOngekiInterfacePictures>
 
 const GAMES = [
 	{
@@ -57,7 +58,7 @@ const GAMES = [
 		key: "ongeki",
 		name: "Ongeki",
 		versions: OngekiVersions,
-		getLogo: (version: number) => getOngekiLogo.getLogo(version),
+		getLogo: (version: number, _: InterfacePicture, ongeki: OngekiPicture) => ongeki("logos", version),
 		getData: (d: ProfileData) => d.ongeki
 	},
 	{
@@ -143,6 +144,7 @@ function GameProfiles() {
 	const { data, isLoading } = useProfileVersions() as { data: ProfileData | undefined; isLoading: boolean }
 	const [selectedGame, setSelectedGame] = useState<string>("all")
 	const picture = useInterfacePictures()
+	const ongekiPicture = useOngekiInterfacePictures()
 
 	const sections = useMemo(
 		() => (data ? GAMES.map(game => ({ ...game, profiles: game.getData(data) })).filter(s => s.profiles.length > 0) : []),
@@ -160,11 +162,11 @@ function GameProfiles() {
 						gameKey: section.key,
 						gameName: section.name,
 						versions: section.versions,
-						logo: section.getLogo(profile.version, picture),
+						logo: section.getLogo(profile.version, picture, ongekiPicture),
 						profile
 					}))
 				),
-		[sections, selectedGame, picture]
+		[sections, selectedGame, picture, ongekiPicture]
 	)
 
 	const { containerRef, pageSize, gridStyle } = useViewportGrid({

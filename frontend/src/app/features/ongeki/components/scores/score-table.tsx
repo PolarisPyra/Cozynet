@@ -1,4 +1,5 @@
 import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
+import { PlatinumStars } from "@/app/features/ongeki/components/platinum-stars"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import type { OngekiPlaylog } from "@/app/shared/types"
@@ -18,29 +19,6 @@ const ONGEKI_SHORT_DIFF: Record<number, string> = {
 interface OngekiScoreTableProps {
 	scores: OngekiPlaylog[]
 	version: number
-}
-
-const PlatinumStars = ({ count }: { count: number }) => {
-	const safeCount = Math.max(0, Math.min(5, count || 0))
-	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
-
-	return (
-		<div className="flex items-center justify-center gap-0.5">
-			{Array.from({ length: 5 }, (_, i) => {
-				const filled = i < safeCount
-
-				return (
-					<img
-						key={i}
-						aria-hidden
-						className="inline-block size-3.5 object-contain"
-						src={starUrl(filled)}
-						alt={filled ? "Filled Star" : "Empty Star"}
-					/>
-				)
-			})}
-		</div>
-	)
 }
 
 const normalizePlayerRating = (rating: number | null | undefined) => {

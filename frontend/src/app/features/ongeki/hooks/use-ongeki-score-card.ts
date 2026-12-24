@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react"
+import { useState } from "react"
 
+import { useOngekiInterfacePictures } from "@/app/features/ongeki/hooks/use-interface-pictures"
 import { useScoreLeaderboard } from "@/app/features/ongeki/hooks/use-score-leaderboard"
 import { useOngekiScoreRating } from "@/app/features/ongeki/hooks/use-score-rating"
 import { useCurrentUser } from "@/app/shared/hooks/users/use-current-user"
 import { OngekiPlaylog } from "@/app/shared/types"
 import { formatOngekiScorePlaylogDate } from "@/app/shared/utils/ongeki"
-import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
 interface UseOngekiScoreCardProps {
 	score: OngekiPlaylog
@@ -45,9 +45,7 @@ export function useOngekiScoreCard({ score, ongekiVersion }: UseOngekiScoreCardP
 	const playDateParts = formatOngekiScorePlaylogDate(score.userPlayDate)
 	const playTimestamp = score.userPlayDate ? `${playDateParts.date} · ${playDateParts.time}` : null
 
-	const songVersionLogo = useMemo(() => {
-		return getOngekiLogo.getLogo(score.earliest_version)
-	}, [score.earliest_version])
+	const songVersionLogo = useOngekiInterfacePictures()("logos", score.earliest_version)
 
 	const metaBadges = [
 		...(score.isTechNewRecord === 1 ? [{ key: "new-score-record", label: "New Score" }] : []),

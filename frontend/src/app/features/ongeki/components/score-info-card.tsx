@@ -1,4 +1,5 @@
 import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
+import { PlatinumStars } from "@/app/features/ongeki/components/platinum-stars"
 import { CardImage } from "@/app/shared/components/common/card-image"
 import { ScoreCardLeaderboardPreview } from "@/app/shared/components/common/score-card-leaderboard-preview"
 import { Leaderboard } from "@/app/shared/components/leaderboard"
@@ -17,29 +18,6 @@ const ONGEKI_SHORT_DIFF: Record<number, string> = {
 	2: "EXP",
 	3: "MAS",
 	10: "LUN"
-}
-
-const PlatinumStars = ({ count }: { count: number }) => {
-	const safeCount = Math.max(0, Math.min(5, count || 0))
-	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
-
-	return (
-		<div className="flex shrink-0 items-center gap-0.5">
-			{Array.from({ length: 5 }, (_, i) => {
-				const filled = i < safeCount
-
-				return (
-					<img
-						key={i}
-						aria-hidden
-						className="inline-block size-3.5 object-contain"
-						src={starUrl(filled)}
-						alt={filled ? "Filled Star" : "Empty Star"}
-					/>
-				)
-			})}
-		</div>
-	)
 }
 
 export type OngekiScoreInfoCardProps = {

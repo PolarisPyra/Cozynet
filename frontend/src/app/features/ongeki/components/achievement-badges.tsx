@@ -1,4 +1,4 @@
-import { ASSETS } from "@/app/shared/utils/constants"
+import { useOngekiInterfacePictures } from "@/app/features/ongeki/hooks/use-interface-pictures"
 import { getOngekiGrade } from "@/app/shared/utils/ongeki"
 
 interface OngekiAchievementBadgesProps {
@@ -6,6 +6,13 @@ interface OngekiAchievementBadgesProps {
 	isAllBreak: number
 	isFullBell: number
 	techScore: number
+}
+
+const Badge = ({ name, alt }: { name: string; alt: string }) => {
+	const src = useOngekiInterfacePictures()("badges", name)
+	if (!src) return null
+
+	return <img src={src} alt={alt} className="size-6.5 object-contain" />
 }
 
 export const OngekiAchievementBadges = function ({
@@ -19,24 +26,18 @@ export const OngekiAchievementBadges = function ({
 	return (
 		<div className="flex flex-nowrap items-center gap-1.5">
 			{isAllBreak === 1 ? (
-				<img
-					src={`${ASSETS.ongeki}/badges/filled/${techScore >= 1010000 ? "allbreakplus" : "allbreak"}.webp`}
-					alt={techScore >= 1010000 ? "AB+ Badge" : "AB Badge"}
-					className="size-6.5 object-contain"
-				/>
+				techScore >= 1010000 ? (
+					<Badge name="allbreakplus" alt="AB+ Badge" />
+				) : (
+					<Badge name="allbreak" alt="AB Badge" />
+				)
 			) : isFullCombo === 1 ? (
-				<img src={`${ASSETS.ongeki}/badges/filled/fullcombo.webp`} alt="FC Badge" className="size-6.5 object-contain" />
+				<Badge name="fullcombo" alt="FC Badge" />
 			) : null}
 
-			{isFullBell === 1 && (
-				<img src={`${ASSETS.ongeki}/badges/filled/fullbell.webp`} alt="FB Badge" className="size-6.5 object-contain" />
-			)}
+			{isFullBell === 1 && <Badge name="fullbell" alt="FB Badge" />}
 
-			<img
-				src={`${ASSETS.ongeki}/badges/filled/${grade}.webp`}
-				alt={`${grade} Badge`}
-				className="size-6.5 object-contain"
-			/>
+			<Badge name={grade} alt={`${grade} Badge`} />
 		</div>
 	)
 }

@@ -1,3 +1,4 @@
+import { useOngekiInterfacePictures } from "@/app/features/ongeki/hooks/use-interface-pictures"
 import { CardImage } from "@/app/shared/components/common/card-image"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
@@ -5,7 +6,6 @@ import { StaticMusic } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { ASSETS } from "@/app/shared/utils/constants"
 import { formatOngekiLevel, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
-import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
 type CardProps = {
 	score: StaticMusic
@@ -15,7 +15,7 @@ type CardProps = {
 
 export function SongInfoCard({ score, levelColorBadge, className }: CardProps) {
 	const song = score
-	const logoUrl = getOngekiLogo.getLogo(song.version)
+	const logoUrl = useOngekiInterfacePictures()("logos", song.version)
 
 	return (
 		<div

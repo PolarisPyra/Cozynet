@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { ChartBarIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
 
 import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
+import { PlatinumStars } from "@/app/features/ongeki/components/platinum-stars"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import { OngekiRatingInfoCard } from "@/app/features/ongeki/components/rating-info-card"
 import { ratingFilters, useOngekiRatingData, useOngekiVersion } from "@/app/features/ongeki/hooks"
@@ -34,27 +35,6 @@ const ONGEKI_SHORT_DIFF: Record<number, string> = {
 	2: "EXP",
 	3: "MAS",
 	10: "LUN"
-}
-
-const PlatinumStars = function ({ count }: { count: number }) {
-	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
-
-	return (
-		<div className="flex items-center justify-center gap-0.5">
-			{Array.from({ length: 5 }, (_, i) => {
-				const filled = i < count
-				return (
-					<img
-						key={i}
-						aria-hidden
-						className="inline-block size-3.5 object-contain"
-						src={starUrl(filled)}
-						alt={filled ? "Filled Star" : "Empty Star"}
-					/>
-				)
-			})}
-		</div>
-	)
 }
 
 const ONGEKI_RATING_DENSITY_KEY = "ongeki-rating-density"

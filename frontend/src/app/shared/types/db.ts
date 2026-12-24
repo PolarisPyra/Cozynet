@@ -1089,6 +1089,7 @@ export namespace DB {
 		headphone: number | null
 		stealthField: number | null
 		colorWallBright: number | null
+		fieldWall: number | null
 	}
 	export type OngekiProfileRating = {
 		id: number
@@ -1107,6 +1108,7 @@ export namespace DB {
 		id: number
 		user: number
 		highestRating: number | null
+		newHighestRating: number | null
 		dataVersion: string | null
 	}
 

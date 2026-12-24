@@ -4,6 +4,7 @@ import { UserCircleIcon } from "@phosphor-icons/react"
 
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import { useOngekiProfile, useOngekiRatingColor, useOngekiVersion } from "@/app/features/ongeki/hooks"
+import { useOngekiInterfacePictures } from "@/app/features/ongeki/hooks/use-interface-pictures"
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Badge } from "@/app/shared/components/ui/badge"
@@ -12,7 +13,6 @@ import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { formatOngekiProfileDate } from "@/app/shared/utils/ongeki"
 import { convertOngekiRating } from "@/app/shared/utils/profile-rating-utils"
-import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
 interface StatRowProps {
 	label: string
@@ -57,8 +57,7 @@ const PlayerRatingDisplay = ({ rating, version, isRefreshOrAbove, colorName }: P
 )
 
 const VersionLogoBadge = ({ version }: { version: number | null }) => {
-	if (!version) return null
-	const logo = getOngekiLogo.getLogo(version)
+	const logo = useOngekiInterfacePictures()("logos", version)
 	if (!logo) return null
 
 	return (
