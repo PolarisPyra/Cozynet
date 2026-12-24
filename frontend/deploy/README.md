@@ -77,21 +77,21 @@ sudo systemctl daemon-reload
 sudo systemctl enable cozynet   # it starts after the first deploy creates /opt/cozynet/current
 ```
 
-(Copy the `deploy/` folder to the server first, e.g. `scp -r deploy vultr:~/`.)
+(Copy the `deploy/` folder to the server first, e.g. `scp -r deploy vps:~/`.)
 
-## Cloudflare (registrar and DNS for cozynet.app)
+## Cloudflare (registrar and DNS for example.com)
 
-Do these in the Cloudflare dashboard for the `cozynet.app` zone.
+Do these in the Cloudflare dashboard for the `example.com` zone.
 
 1. **Origin certificate.** Go to SSL/TLS → Origin Server → Create Certificate.
-   - Choose RSA, with hostnames `cozynet.app` and `*.cozynet.app` and a 15-year validity.
+   - Choose RSA, with hostnames `example.com` and `*.example.com` and a 15-year validity.
    - Save both parts on the server:
 
      ```sh
      sudo install -d -m 755 /etc/ssl/cloudflare
-     sudoedit /etc/ssl/cloudflare/cozynet.app.pem   # paste the Origin Certificate
-     sudoedit /etc/ssl/cloudflare/cozynet.app.key   # paste the Private Key (Cloudflare shows it only once)
-     sudo chmod 600 /etc/ssl/cloudflare/cozynet.app.key
+     sudoedit /etc/ssl/cloudflare/example.com.pem   # paste the Origin Certificate
+     sudoedit /etc/ssl/cloudflare/example.com.key   # paste the Private Key (Cloudflare shows it only once)
+     sudo chmod 600 /etc/ssl/cloudflare/example.com.key
      ```
 
 2. **Encryption mode.** Go to SSL/TLS → Overview and set **Full (strict)**. Then go to SSL/TLS → Edge Certificates and turn on **Always Use HTTPS**. Leave HSTS off in Cloudflare, because nginx already sends it.
@@ -99,11 +99,11 @@ Do these in the Cloudflare dashboard for the `cozynet.app` zone.
 
    | Type | Name | Content |
    |------|------|---------|
-   | A | `cozynet.app` (`@`) | VPS public IPv4 |
+   | A | `example.com` (`@`) | VPS public IPv4 |
    | A | `www` | VPS public IPv4 |
 
    Delete any AAAA records that still point at the old server.
-4. **Turnstile.** Make sure the site's hostname list includes `cozynet.app`. The domain doesn't change, so nothing else is needed.
+4. **Turnstile.** Make sure the site's hostname list includes `example.com`.
 
 ## nginx and firewall
 
@@ -146,11 +146,11 @@ Logs: `sudo journalctl -u cozynet -f`
 On the VPS:
 
 ```sh
-curl -sk --resolve cozynet.app:443:127.0.0.1 https://cozynet.app/ | head        # index.html
-curl -sk --resolve cozynet.app:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' https://cozynet.app/api/   # 401
+curl -sk --resolve example.com:443:127.0.0.1 https://example.com/ | head        # index.html
+curl -sk --resolve example.com:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' https://example.com/api/   # 401
 ```
 
-From your machine, add `<VPS IP> cozynet.app` to `/etc/hosts` for a moment and log in. Expect a certificate warning, because the origin certificate is only trusted by Cloudflare. ufw blocks this unless you allow your own IP on 443 temporarily.
+From your machine, add `<VPS IP> example.com` to `/etc/hosts` for a moment and log in. Expect a certificate warning, because the origin certificate is only trusted by Cloudflare. ufw blocks this unless you allow your own IP on 443 temporarily.
 
 ## Cutover
 

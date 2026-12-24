@@ -1,6 +1,6 @@
 # Cozynet
 
-Hono API and React SPA. It reads Diana's PostgreSQL database and runs on the VPS `vultr` next to Diana.
+Hono API and React SPA. It reads Diana's PostgreSQL database and runs on the same VPS as Diana.
 This is `frontend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `deploy/README.md` and
 `../docs/deployment.md`; CI/CD is in `../docs/ci-cd.md`.
 

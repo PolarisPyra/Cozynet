@@ -8,13 +8,13 @@
 # first. core.yaml is never copied: the Go server's core.yaml points at
 # Postgres and has its own listen settings.
 #
-#   deploy/sync-config.sh            # copy, then restart by hand
-#   deploy/sync-config.sh --restart  # copy and restart diana
-#   deploy/sync-config.sh --dry-run  # only say which files differ
+#   SRC=old DST=vps deploy/sync-config.sh            # copy, then restart by hand
+#   SRC=old DST=vps deploy/sync-config.sh --restart  # copy and restart diana
+#   SRC=old DST=vps deploy/sync-config.sh --dry-run  # only say which files differ
 #
 # Settings (environment variables):
-#   SRC=cozy  SRC_DIR=/srv/artemis/app/config      ssh host and dir to copy from
-#   DST=vultr DST_DIR=/opt/diana/config            ssh host and dir to copy to
+#   SRC=      SRC_DIR=/srv/artemis/app/config      ssh host and dir to copy from (required)
+#   DST=      DST_DIR=/opt/diana/config            ssh host and dir to copy to (required)
 #   BACKUP_DIR=/opt/diana/config-backups           where old files are kept
 #   FILES="chuni.yaml ongeki.yaml mai2.yaml cardmaker.yaml"
 #   SERVICE=diana  DST_OWNER=root  DST_GROUP=diana
@@ -22,9 +22,9 @@
 # sudo on the Go server may ask for your password (ssh -t is used for that).
 set -euo pipefail
 
-SRC=${SRC:-cozy}
+SRC=${SRC:-}
 SRC_DIR=${SRC_DIR:-/srv/artemis/app/config}
-DST=${DST:-vultr}
+DST=${DST:-}
 DST_DIR=${DST_DIR:-/opt/diana/config}
 BACKUP_DIR=${BACKUP_DIR:-/opt/diana/config-backups}
 FILES=${FILES:-"chuni.yaml ongeki.yaml mai2.yaml cardmaker.yaml"}
@@ -48,6 +48,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 
+[ -n "$SRC" ] && [ -n "$DST" ] || { echo "set SRC and DST to the ssh names of the old and the new server" >&2; exit 2; }
 read -r -a files <<<"$FILES"
 [ ${#files[@]} -gt 0 ] || { echo "FILES is empty" >&2; exit 2; }
 for f in "${files[@]}"; do

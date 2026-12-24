@@ -73,15 +73,15 @@ each deploy the job compares the installed helper with the one in the commit and
 
 In the admin console:
 
-1. **Policy file:** let `tag:ci` exist and reach the VPS on port 2222. With the default allow-all
+1. **Policy file:** let `tag:ci` exist and reach the VPS on its ssh port (2222 here). With the default allow-all
    policy, only `tagOwners` is needed.
 
    ```jsonc
    "tagOwners": { "tag:ci": ["autogroup:admin"] },
-   "hosts":     { "vultr": "100.104.213.51" },
+   "hosts":     { "vps": "<the tailnet IP of your server>" },
    "grants": [
      // keep your existing grants, and add:
-     { "src": ["tag:ci"], "dst": ["vultr"], "ip": ["tcp:2222"] }
+     { "src": ["tag:ci"], "dst": ["vps"], "ip": ["tcp:2222"] }
    ]
    ```
 
@@ -95,6 +95,8 @@ In the admin console:
 ```sh
 scripts/setup-server.sh      # or: make setup-server
 ```
+
+The first time it asks for the server's ssh name and saves it in your clone (`git config cozynet.host`).
 
 It installs both helpers and the sudoers rule, and removes the old `/etc/sudoers.d/diana-release`.
 Run it again whenever either helper changes. CI doesn't update them; only you can, because

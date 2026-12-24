@@ -1,6 +1,6 @@
 # Diana
 
-Go/PostgreSQL port of ARTEMiS. It runs on the VPS `vultr` (ssh alias, Tailscale, port 2222).
+Go/PostgreSQL port of ARTEMiS. It runs on a VPS (`git config cozynet.host` is its ssh name).
 This is `backend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `../docs/deployment.md`;
 CI/CD is in `../docs/ci-cd.md`.
 
@@ -11,7 +11,7 @@ CI builds the release tarball once in `backend-check` and `deploy-backend` ships
 By hand, from the repo root: `make deploy TARGET=backend`, `make rollback TARGET=backend`, `make status TARGET=backend`.
 
 - The server side is `deploy/diana-release.sh`, installed as `/usr/local/sbin/diana-release`.
-  - A sudoers rule in `/etc/sudoers.d/release-helpers` lets `polaris` run it without a password.
+  - A sudoers rule in `/etc/sudoers.d/release-helpers` lets the ssh user run it without a password.
   - After editing `deploy/diana-release.sh`, the user has to rerun `../scripts/setup-server.sh`. CI can't update it;
     it checks the installed copy's sha256 and fails the deploy if it differs.
   - Claude has no sudo on the server.

@@ -3,6 +3,8 @@
 - `backend/`: Diana, the Go/PostgreSQL game server (port of ARTEMiS). See `backend/CLAUDE.md`.
 - `frontend/`: Cozynet, a Hono API and React SPA that reads the backend's database. See `frontend/CLAUDE.md`.
 - `docs/deployment.md`: fresh VPS setup. `docs/ci-cd.md`: GitHub Actions.
+- `scripts/install.sh`: guided install on a fresh server (also updates one). `add-cabinet.sh` and `make-admin.sh` run on the
+  server, `setup-game.sh` on the gaming PC. `lib.sh` has the shared prompts: every answer can come from a variable.
 - `scripts/setup-server.sh`: installs the root release helpers and their sudoers rule (user runs it, needs sudo).
 - `scripts/setup-ci.sh`: one-time GitHub Actions setup (secrets, deploy key, Tailscale).
 
@@ -38,5 +40,7 @@ Both histories are kept here (`git log -- frontend/...` works).
 
 ## Rules
 
+- The repo is public: no host names, addresses or domains of the user's server. The ssh name comes from
+  `git config cozynet.host`, other notes go in `CLAUDE.local.md` (gitignored).
 - The game server (ports 80/8443/22345) must not use SSL or go through Cloudflare's proxy. Cabinets connect by IP.
 - Claude has no sudo on the VPS.

@@ -1,5 +1,5 @@
 name: VPS access
-description: Joins the tailnet as tag:ci and sets up ssh to the VPS as the host alias "vultr".
+description: Joins the tailnet as tag:ci and sets up ssh to the VPS as the host alias "vps".
 inputs:
   ts-oauth-client-id: { required: true }
   ts-oauth-secret: { required: true }
@@ -30,7 +30,7 @@ runs:
         chmod 600 ~/.ssh/deploy_key
         printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
         cat > ~/.ssh/config <<EOF
-        Host vultr
+        Host vps
           HostName $SSH_HOST
           Port $SSH_PORT
           User $SSH_USER

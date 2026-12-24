@@ -264,7 +264,7 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           want=$(sha256sum backend/deploy/diana-release.sh | cut -d' ' -f1)
-          have=$(ssh vultr "sha256sum $HELPER 2>/dev/null" | cut -d' ' -f1 || true)
+          have=$(ssh vps "sha256sum $HELPER 2>/dev/null" | cut -d' ' -f1 || true)
           if [ "$have" != "$want" ]; then
             echo "::error::$HELPER on the server is missing or differs from backend/deploy/diana-release.sh. Run scripts/setup-server.sh from your PC."
             exit 1
@@ -274,23 +274,23 @@ jobs:
         run: |
           id=$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::12}
           [[ $id =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7,40}$ ]] || { echo "::error::unexpected release id: $id"; exit 1; }
-          tmp=$(ssh vultr 'mktemp /tmp/backend-release.XXXXXX')
+          tmp=$(ssh vps 'mktemp /tmp/backend-release.XXXXXX')
           [[ $tmp =~ ^/tmp/backend-release\.[A-Za-z0-9]+$ ]] || { echo "::error::unexpected remote temp path: $tmp"; exit 1; }
-          trap 'ssh vultr "rm -f -- '\''$tmp'\''"' EXIT
-          scp -q backend-release.tgz "vultr:$tmp"
-          ssh -T vultr "sudo -n $HELPER install '$tmp' '$id' 5"
+          trap 'ssh vps "rm -f -- '\''$tmp'\''"' EXIT
+          scp -q backend-release.tgz "vps:$tmp"
+          ssh -T vps "sudo -n $HELPER install '$tmp' '$id' 5"
           printf 'Backend: deployed `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back
         if: env.ACTION == 'rollback'
         run: |
-          ssh -T vultr "sudo -n $HELPER rollback" | tee -a "$GITHUB_STEP_SUMMARY"
+          ssh -T vps "sudo -n $HELPER rollback" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Status
         if: always() && steps.vps.outcome == 'success'
         run: |
           {
             echo 'Backend releases on the server:'
             echo '```'
-            ssh -T vultr "sudo -n $HELPER status"
+            ssh -T vps "sudo -n $HELPER status"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -343,7 +343,7 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           want=$(sha256sum frontend/deploy/cozynet-release.sh | cut -d' ' -f1)
-          have=$(ssh vultr "sha256sum $HELPER 2>/dev/null" | cut -d' ' -f1 || true)
+          have=$(ssh vps "sha256sum $HELPER 2>/dev/null" | cut -d' ' -f1 || true)
           if [ "$have" != "$want" ]; then
             echo "::error::$HELPER on the server is missing or differs from frontend/deploy/cozynet-release.sh. Run scripts/setup-server.sh from your PC."
             exit 1
@@ -353,23 +353,23 @@ jobs:
         run: |
           id=$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::12}
           [[ $id =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7,40}$ ]] || { echo "::error::unexpected release id: $id"; exit 1; }
-          tmp=$(ssh vultr 'mktemp /tmp/frontend-release.XXXXXX')
+          tmp=$(ssh vps 'mktemp /tmp/frontend-release.XXXXXX')
           [[ $tmp =~ ^/tmp/frontend-release\.[A-Za-z0-9]+$ ]] || { echo "::error::unexpected remote temp path: $tmp"; exit 1; }
-          trap 'ssh vultr "rm -f -- '\''$tmp'\''"' EXIT
-          scp -q frontend-release.tgz "vultr:$tmp"
-          ssh -T vultr "sudo -n $HELPER install '$tmp' '$id' 5"
+          trap 'ssh vps "rm -f -- '\''$tmp'\''"' EXIT
+          scp -q frontend-release.tgz "vps:$tmp"
+          ssh -T vps "sudo -n $HELPER install '$tmp' '$id' 5"
           printf 'Frontend: deployed `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back
         if: env.ACTION == 'rollback'
         run: |
-          ssh -T vultr "sudo -n $HELPER rollback" | tee -a "$GITHUB_STEP_SUMMARY"
+          ssh -T vps "sudo -n $HELPER rollback" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Status
         if: always() && steps.vps.outcome == 'success'
         run: |
           {
             echo 'Frontend releases on the server:'
             echo '```'
-            ssh -T vultr "sudo -n $HELPER status"
+            ssh -T vps "sudo -n $HELPER status"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
