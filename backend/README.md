@@ -94,12 +94,11 @@ Same flags as Python's `read.py`:
     bin/diana-read --config config --game SDHD --version 15 --binfolder /path/to/A000 --optfolder /path/to/option
     bin/diana-read --config config --game SDED --version 1 --binfolder data/cm
     bin/diana-read --config config --game M39 --version 29 --binfolder /path/to/popn.mdb
-    bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/20261224_timeRelease_v0341.json
+    bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/InitialD_Game
     bin/diana-read --config config --game SDGT --version 1 --optfolder /path/to/idac_profile.json --extra <access code>
 
-For Initial D, `--binfolder` stores time release data, which says what is out: cars, courses, chapters, parts and
-announcements. It takes a `<date>_timeRelease_v<version>.json` file, or a folder with such files or the game's own
-`TimeReleaseData*.bin`. `--extra 340` names the version of the `.bin` without one in its name (default 341).
+For Initial D, `--binfolder` stores the `TimeReleaseData*.bin` files found below the folder, which say when
+cars, courses and events open. `--extra 340` names the version of the file without one in its name (default 341).
 `--optfolder` imports a player's profile in ARTEMiS' JSON format. See `docs/idac.md`.
 
 `data/cm/MU3` holds the two CSV files the Card Maker reader needs for O.N.G.E.K.I. gachas.

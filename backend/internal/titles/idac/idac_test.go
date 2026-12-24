@@ -331,16 +331,9 @@ func TestParseTimeRelease(t *testing.T) {
 	}
 }
 
-func TestReleases(t *testing.T) {
-	rs, err := releases()
-	if err != nil || len(rs) != 1 || rs[0].ver != 341 || rs[0].number != 20261224 {
-		t.Fatalf("got %d files, %v", len(rs), err)
-	}
-	d := rs[0].data
-	for k, n := range map[string]int{"car_list": 140, "course_list": 104, "chapter_list": 28, "annaunce_image": 34, "parts_list": 33, "vs_balance_car": 549} {
-		if got := len(d.Objs(k)); got != n {
-			t.Errorf("%s has %d entries, want %d", k, got, n)
-		}
+func TestReleasedData(t *testing.T) {
+	if ver, number, ok := releasedName("20261224_timeRelease_v0341.json"); !ok || ver != 341 || number != 20261224 {
+		t.Errorf("got %d, %d, %v", ver, number, ok)
 	}
 	for _, name := range []string{"timeRelease_v0341.json", "20261224_timeRelease_v0341.json.gz", "20261224_timeRelease_v341.json"} {
 		if _, _, ok := releasedName(name); ok {
@@ -349,9 +342,6 @@ func TestReleases(t *testing.T) {
 	}
 	if _, err := parseReleased([]byte(`{"car_list":[]}`)); err == nil {
 		t.Error("a file without cars was accepted")
-	}
-	if (release{ver: 341, number: 561}).newer(rs[0]) || !(release{ver: 342, number: 1}).newer(rs[0]) || rs[0].newer(rs[0]) {
-		t.Error("wrong order")
 	}
 }
 
@@ -377,7 +367,7 @@ func TestReader(t *testing.T) {
 		p.want(what+" number", p.call("boot/getconfigdata", "{}").Int("timerelease_no"), number)
 		p.want(what+" chapters", len(jsonx.AsList(p.call("boot/gettimereleasedata", "{}").Get("chapter_list"))), chapters)
 	}
-	release("shipped", 20261224, 28) // newer than the game's 561
+	release("the game's", 561, 1)
 	p.ver = 240
 	release("older game", 230, 1)
 	p.ver = 341
@@ -387,7 +377,11 @@ func TestReader(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"car_list":[{"scid":0}],"course_list":[{"course_id":0}],"chapter_list":[{},{}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, from := range []string{path, dir} { // the game's older files do not replace it
+	link := filepath.Join(t.TempDir(), "game")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range []string{path, dir, link} { // the game's older files do not replace it
 		if err := Read(ctx, s.env, logging.Nop(), title.ReaderArgs{Version: VerSeason6, BinDir: from}); err != nil {
 			t.Fatal(err)
 		}

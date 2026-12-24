@@ -24,12 +24,14 @@ of the 3.x part is covered by tests that send requests in the client's layout.
 ## Time release data
 
 This is what is out: cars, courses, story chapters, parts, music, menus, announcements and the battle balance.
-Diana ships with the data of 2026-12-24 for 3.41 (`internal/titles/idac/data`), so 3.41 needs no import. To use newer
-data, or data for an older version:
+Diana does not ship with any for 3.x, so import it yourself:
 
-    bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/20270101_timeRelease_v0341.json
+    bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/InitialD_Game
 
-- The date in the file name is the data's number. The `TimeReleaseData*.bin` files of the game have a number of
+This stores the `TimeReleaseData*.bin` files found below the folder. If you have newer data as a
+`<date>_timeRelease_v<version>.json` file, put it in the folder too, or give its path as `--binfolder`.
+
+- The date in the JSON's file name is the data's number. The `TimeReleaseData*.bin` files of the game have a number of
   their own (561 for 3.41), so dated files always win over them.
 - A cabinet gets the newest data for its version, or else for the version before it. An import never replaces
   newer data.

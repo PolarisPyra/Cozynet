@@ -66,22 +66,6 @@ func timeRelease(ver int) (*jsonx.Obj, error) {
 	return jsonx.DecodeObj(b)
 }
 
-// release is time release data the client can download: number tells it whether
-// it already has it.
-type release struct {
-	ver    int
-	number int64
-	data   *jsonx.Obj
-}
-
-// newer reports whether r replaces o: a later game version, else a higher number.
-func (r release) newer(o release) bool {
-	if r.ver != o.ver {
-		return r.ver > o.ver
-	}
-	return r.number > o.number
-}
-
 // reReleased matches the name of released data, 20261224_timeRelease_v0341.json.
 // The date is its number: it grows with every release, and is above the numbers
 // of the files in the game (561 in 3.41).
@@ -96,31 +80,6 @@ func releasedName(name string) (ver int, number int64, ok bool) {
 	ver, _ = strconv.Atoi(m[2])
 	return ver, number, true
 }
-
-// releases are the 3.x files Diana ships with.
-var releases = sync.OnceValues(func() ([]release, error) {
-	files, err := fs.Glob(dataFS, "data/*_timeRelease_v*.json.gz")
-	if err != nil {
-		return nil, err
-	}
-	var out []release
-	for _, f := range files {
-		ver, number, ok := releasedName(strings.TrimSuffix(path.Base(f), ".gz"))
-		if !ok {
-			return nil, errors.New("unexpected file " + f)
-		}
-		b, err := gunzip(f)
-		if err != nil {
-			return nil, err
-		}
-		o, err := parseReleased(b)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, release{ver, number, o})
-	}
-	return out, nil
-})
 
 // parseReleased reads the JSON of released data.
 func parseReleased(raw []byte) (*jsonx.Obj, error) {

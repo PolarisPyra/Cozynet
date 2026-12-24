@@ -117,8 +117,13 @@ func readProfile(ctx context.Context, d *Data, log *logging.Logger, path, access
 // names) and stores it by game version: the game's TimeReleaseData*.bin and
 // released JSON (20261224_timeRelease_v0341.json). Newer data is kept.
 func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir string, release int) error {
+	// WalkDir does not follow a link to the game folder.
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
 	found := 0
-	err := filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
