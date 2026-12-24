@@ -1,0 +1,22 @@
+server:
+  enable: True
+  loglevel: "info"
+  matching_host: "127.0.0.1"   # address the cabinets reach this server at
+  port_matching: 20000
+  port_echo1: 20001            # UDP, answered by Diana
+  port_echo2: 20002            # UDP, answered by Diana
+  port_matching_p2p: 20003
+
+stamp:
+  enable: True
+  enabled_stamps:              # at most 3
+    - "touhou_remilia_scarlet"
+    - "touhou_flandre_scarlet"
+    - "touhou_sakuya_izayoi"
+
+timetrial:
+  enable: True
+  enabled_timetrial: "touhou_remilia_scarlet"
+
+team:                          # 3.x only
+  max_members: 10

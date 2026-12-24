@@ -1,0 +1,139 @@
+# Response layout of game version 3.41 (SDGT 3.41.00), read from the client.
+# "type fields..." names a structure, "@category_endpoint fields..." a reply.
+# name:i int32, name:l int64, name:s string, name:b bool, name{type} object,
+# name[type] list of objects, name[i] list of ints, name* passed on as it is.
+battle_gift battle_gift_event_id:i event_nm:s start_dt:l end_dt:l mode_id:i delivery_type:i gift_data[gift]
+gift gift_id:i battle_gift_event_id:i reward_category:i reward_type:i reward_name:s rarity:i cash_rate:i customize_point_rate:i avatar_point_rate:i first_distribution_rate:i
+round_event round_event_id:i round_event_nm:s start_dt:l end_dt:l round_start_rank:i random_hidden_flag:i save_filename:s vscount[round_reward] rank[round_reward] point[round_reward] playable_course_arr[round_course]
+round_reward reward_upper_limit:i reward_lower_limit:i reward[reward]
+reward reward_category:i reward_type:i
+round_course start_rank:i end_rank:i playable_course_list[course_day]
+course_day course_id:i course_day:i
+round_exp online_rank_id:i winbase:i losebase:i winnum:i
+stamp_event m_stamp_event_id:i stamp_event_nm:s start_dt:l end_dt:l play_bonus:i daily_bonus:i weekly_bonus:i add_bonus[stamp_bonus] sheet_design:i sheet_stamp:i sheet_set[stamp_sheet_set] weekday_bonus:i weekend_bonus:i convert_from_stamp_event_nm:s
+stamp_bonus bonus_category:i bonus_play_num:i bonus_stamp_num:i bonus_daily_flag:i
+stamp_sheet_set sheet_no:i loop_flag:i stamp_sheet[stamp_sheet]
+stamp_sheet reward_setting_masu:i reward_category_a:i reward_type_a:i reward_category_b:i reward_type_b:i reward_is_pickup:i reward_pickup_display_name:s
+takeover takeover_reward_type:i takeover_reward_data[takeover_reward]
+takeover_reward reward_no:i reward_category:i reward_type:i
+subcard_judge condition_id:i lower_rank:i higher_rank:i condition_start:i condition_end:i calc:i
+special_promote counter:i online_rank_id:i
+matching_group group_id:i group_percent:i
+special_event start_dt:l end_dt:l story_type:i latest_vs_type:i
+number_lottery win_number:i reward_category:i reward_type:i m_number_lottery_schedule_no:i end_dt:l
+league_reward league_rank_id:i target_type:i rank_start:i rank_end:i team_point:i reward_category:i reward_type:i reward_reason:s
+expansion_event expansion_event_id:i content_id:i map_id:i start_dt:l end_dt:l ranking_type:i guest_open_flag:i create_dt:l
+league_promotion target_league_rank_id:i destination_league_rank_id:i condition_type:i condition_point:i
+user_base id:i username:s access_code:s country:i store:i total_play:i daily_play:i day_play:i mileage:i device_version:s asset_version:i last_play_dt:l mytitle_id:i mytitle_efffect_id:i sticker_id:i sticker_effect_id:i papercup_id:i tachometer_id:i aura_id:i aura_color_id:i aura_line_id:i bgm_id:i keyholder_id:i start_menu_bg_id:i use_car_id:i use_style_car_id:i bothwin_count:i bothwin_score:i subcard_count:i vs_history:i stamp_key_assign_0:i stamp_key_assign_1:i stamp_key_assign_2:i stamp_key_assign_3:i name_change_category:i factory_disp:i create_date:l store_name:s mode_rank_data{rank} have_car_cnt:i cash:i dressup_point:i avatar_point:i total_cash:i
+rank story_rank_exp:i story_rank:i time_trial_rank_exp:i time_trial_rank:i online_battle_rank_exp:i online_battle_rank:i store_battle_rank_exp:i store_battle_rank:i theory_exp:i theory_rank:i pride_group_id:i pride_point:i grade_exp:i grade:i grade_reward_dist:i story_rank_reward_dist:i time_trial_rank_reward_dist:i online_battle_rank_reward_dist:i store_battle_rank_reward_dist:i theory_rank_reward_dist:i max_attained_online_battle_rank:i max_attained_pride_point:i rankup_chance_num:i is_last_max:i
+avatar sex:i face:i eye:i mouth:i hair:i glasses:i face_accessory:i body:i body_accessory:i behind:i bg:i effect:i special:i
+car id:i car_id:i style_car_id:i color:i bureau:i kana:i s_no:i l_no:i car_flag:i tune_point:i tune_parts:l infinity_tune:i online_vs_win:i pickup_seq:i purchase_seq:i color_stock_list:s color_stock_new_list:s parts_stock_list:s parts_stock_new_list:s parts_set_equip_list:s use_count:i story_use_count:i timetrial_use_count:i vs_use_count:i net_vs_use_count:i theory_use_count:i car_mileage:i parts_list[part] equip_parts_count:i
+part parts:i
+story story_type:i chapter:i loop_count:i episode_data[story_episode]
+story_episode episode:i play_status:i difficulty_data[story_difficulty]
+story_difficulty difficulty:i play_count:i clear_count:i play_status:i play_score:i
+vs_info battle_mode:i vs_cnt:i vs_win:i invalid:i str:i str_now:i lose_now:i vs_history:i course_select_priority:i break_count:i break_penalty_flag:b packet_loss:i vsinfo_course_data[vs_course]
+vs_course course_id:i vs_cnt:i vs_win:i
+stock mytitle_list:s mytitle_new_list:s avatar_face_list:s avatar_face_new_list:s avatar_eye_list:s avatar_eye_new_list:s avatar_hair_list:s avatar_hair_new_list:s avatar_body_list:s avatar_body_new_list:s avatar_mouth_list:s avatar_mouth_new_list:s avatar_glasses_list:s avatar_glasses_new_list:s avatar_face_accessory_list:s avatar_face_accessory_new_list:s avatar_body_accessory_list:s avatar_body_accessory_new_list:s avatar_behind_list:s avatar_behind_new_list:s avatar_bg_list:s avatar_bg_new_list:s avatar_effect_list:s avatar_effect_new_list:s avatar_special_list:s avatar_special_new_list:s stamp_list:s stamp_new_list:s keyholder_list:s keyholder_new_list:s papercup_list:s papercup_new_list:s tachometer_list:s tachometer_new_list:s aura_list:s aura_new_list:s aura_color_list:s aura_color_new_list:s aura_line_list:s aura_line_new_list:s bgm_list:s bgm_new_list:s dx_color_list:s dx_color_new_list:s start_menu_bg_list:s start_menu_bg_new_list:s under_neon_list:s
+mission id:i achieve_flag:i received_flag:i update_dt:l
+weekly_mission id:i internal_index:i mission_no:i reward_no:i progress:i
+course id:i course_id:i run_counts:i skill_level_exp:i
+toppatu id:i event_id:i count1:i count2:i count3:i accept_flag:i
+event id:i active_event_id:i dialog_show_date:l show_start_dialog_flag:i show_progress_dialog_flag:i show_end_dialog_flag:i end_event_id:i
+login_bonus gacha_id:i gacha_item_id:i category:i type:i
+frozen frozen_status:i
+penalty penalty_flag:i penalty_notice:i penalty_level:i penalty_count:i online_ban_play_count:i add_point_exp_ban_play_count:i
+config id:i steering_intensity:i transmission_type:i default_viewpoint:i favorite_bgm:i favorite_bgm_list:s bgm_volume:i se_volume:i master_volume:i store_battle_policy:i battle_onomatope_display:i cornering_guide:i minimap:i line_guide:i ghost:i race_exit:i result_skip:i stamp_select_skip:i break_flag:i visible_my_stats:i visible_rival_stats:i
+ticket ticket_id:i ticket_cnt:i
+round count:i win:i rank:i point:i total_round_point:i
+past_round count:i win:i rank:i area_rank:i point:i total_round_point:i round_name:s round_id:i
+stamp m_stamp_event_id:i select_flag:i stamp_masu:i daily_bonus:i weekly_bonus:i weekday_bonus:i weekend_bonus:i total_bonus:i day_total_bonus:i store_battle_bonus:i story_bonus:i online_battle_bonus:i timetrial_bonus:i fasteststreetlegaltheory_bonus:i collaboration_bonus:i add_bonus_daily_flag_1:i add_bonus_daily_flag_2:i add_bonus_daily_flag_3:i new_flag:b convert_flag:b
+car_layout layout_id:i count:i
+car_style style_id:i count:i
+car_use car_id:i count:i
+maker_use maker_id:i count:i
+story_course course_id:i count:i
+driver_debut play_count:i daily_play:i last_play_dt:l use_start_date:l use_end_date:l use_dt:l ticket_cnt:i ticket_get_bit:i
+theory play_count:i play_count_multi:i partner_id:i partner_progress:i partner_progress_score:i practice_start_rank:i general_flag:i vs_history:i vs_history_multi:i win_count:i win_count_multi:i rating:i
+theory_course course_id:i max_victory_grade:i run_count:i powerhouse_lv:i powerhouse_exp:i played_powerhouse_lv:i update_dt:l
+theory_partner partner_id:i fellowship_lv:i fellowship_exp:i
+theory_running course_id:i attack:i defense:i safety:i runaway:i trick_flag:i
+special story_type:i vs_type:i max_clear_lv:i last_play_lv:i last_play_course_id:i rank:i
+challenge story_type:i vs_type:i max_clear_lv:i last_play_lv:i last_play_course_id:i play_count:i
+season_reward rewards_id:i rewards_reason:s rewards{reward}
+timetrial_event_user timetrial_event_id:i point:i rank:i score:i
+special_hint story_type:i hint_display_flag:i
+tips tips_list:s timetrial_play_count:i story_play_count:i store_battle_play_count:i online_battle_play_count:i special_play_count:i challenge_play_count:i theory_play_count:i last_team_join_dt:l
+team team_id:i team_name:s role:i league_rank_id:i team_sticker_id:i daily_bonus:i weekly_bonus:i order:i country:i store_name:s team_info_list[team_activity] token:i
+team_activity username:s action_id:i
+league league_rank_id:i rank:i team_point:i point:i top_list[league_top] reward_category:i reward_type:i destination_league_rank_id:i destination_point:i destination_rank:i
+league_top id:i username:s avatar{avatar} point:i order:i grade:i
+expansion_map content_id:i map_id:i position_id:i clear_flag:i play_count:i clear_count:i update_dt:l
+expansion_content content_id:i general_flag:i param_1:i param_2:i param_3:i
+expansion_ranking content_id:i map_id:i position_id:i rank:i advantage:i point:i
+support_mission mission_no:i generic_num:i success_count:i get_status:i
+garage_car id:i car_id:i style_car_id:i color:i bureau:i kana:i s_no:i l_no:i car_flag:i tune_point:i tune_parts:l infinity_tune:i online_vs_win:i color_stock_list:s color_stock_new_list:s parts_stock_list:s parts_stock_new_list:s parts_set_equip_list:s use_count:i story_use_count:i timetrial_use_count:i vs_use_count:i net_vs_use_count:i theory_use_count:i car_mileage:i pickup_seq:i purchase_seq:i parts_list[part] equip_parts_count:i
+lottery lottery_count:i win_list[lottery_win]
+lottery_win m_number_lottery_schedule_no:i win_number:i
+recommend_team team_id:i search_id:i password:s team_name:s team_sticker_id:i country:i store_name:s league_rank_id:i team_point:i rank:i member[recommend_member]
+recommend_member id:i username:s order:i role:i avatar{avatar}
+team_car id:i styleCarId:i color:i bureau:i kana:i sNo:i lNo:i tuneLv:i carFlag:i tunePoint:i infinityTune:i tuneParts:l partsList[i] partsCount:i point:i
+team_member id:i username:s avatar{avatar} grade:i role:i point:i order:i last_play_dt:l
+past_league season_id:i round_event_id:i round_event_nm:s league_rank_id:i rank:i point:i top_list[league_top] reward_category:i reward_type:i
+rivals auto_match[rival] power_match[rival]
+rival id:i name:s grade:i powerhouseLv:i mytitleId:i stickerid:i country:i auraId:i auraColor:i auraLine:i roundRanking:i storeName:s teamName:s league_rank_id:i sex:i face:i eye:i mouth:i hair:i glasses:i faceAccessory:i body:i bodyAccessory:i behind:i bg:i effect:i special:i styleCarId:i color:i bureau:i kana:i sNo:i lNo:i tuneLv:i carFlag:i tunePoint:i infinityTune:i tuneParts:l partsList[i] partsCount:i stamp0:i stamp1:i stamp2:i stamp3:i attack:i defense:i safety:i runaway:i trickFlg:i taEval:i
+best_total_course course_id:i car_list[best_total]
+best_total rank:i member:i value:i total:i store:s car_id:i style_car_id:i play_dt:l section_time_1:i section_time_2:i section_time_3:i section_time_4:i mission:i
+best_course course_id:i car_list[best]
+best rank:i member:i value:i store:s car_id:i style_car_id:i play_dt:l section_time_1:i section_time_2:i section_time_3:i section_time_4:i mission:i
+course_best course_id:i rank:i member:i value:i store:s car_id:i style_car_id:i play_dt:l section_time_1:i section_time_2:i section_time_3:i section_time_4:i mission:i
+my_best course_id:i rank:i member:i value:i total:i store:s car_id:i style_car_id:i play_dt:l section_time_1:i section_time_2:i section_time_3:i section_time_4:i mission:i
+past_season_round count:i win:i rank:i point:i total_round_point:i round_name:s round_id:i
+timetrial style_car_id:i course_id:i skill_level_exp:i goal_time:i rank:i rank_dt:l
+promote next_league_rank_id:i point:i rank:i demote_league_rank_id:i demote_rank:i
+@boot_getconfigdata status_code:s free_continue_enable:i free_continue_new:i free_continue_play:i difference_time_to_jp:i asset_version:s optional_version:s disconnect_offset:i boost_balance_version:s time_release_number:s play_stamp_enable:i play_stamp_bonus_coin:i gacha_chara_needs:i both_win_system_control:i subcard_system_congrol:i server_maintenance_start_hour:i server_maintenance_start_minutes:i server_maintenance_end_hour:i server_maintenance_end_minutes:i domain_api_game:s domain_matching:s domain_echo1:s domain_echo2:s domain_ping:s battle_gift_event_master[battle_gift] round_event[round_event] last_round_event[round_event] last_round_event_ranking* round_event_exp[round_exp] stamp_info[stamp_event] timerelease_no:i timerelease_avatar_gacha_no:i takeover_reward[takeover] subcard_judge[subcard_judge] special_promote[special_promote] matching_id:i matching_group[matching_group] timetrial_disp_date:l buy_car_need_cash:i time_extension_limit:i collabo_id:i driver_debut_end_date:l online_battle_param1:i online_battle_param2:i online_battle_param3:i online_battle_param4:i online_battle_param5:i online_battle_param6:i online_battle_param7:i online_battle_param8:i online_battle_campaign_status:i theory_open_version:s theory_close_version:s special_mode_data{special_event} timetrial_event_data* number_lottery_data[number_lottery] league_rewards[league_reward] league_flag:i cabinet_id:i expansion_mode_data[expansion_event] league_promotion_info[league_promotion] prev_league_promotion_info[league_promotion] pena_tournament:i pena_tournament_flag:i
+@user_getdata status_code:s user_base_data{user_base} avatar_data{avatar} pick_up_car_data[car] story_data[story] vsinfo_data[vs_info] stock_data{stock} mission_data{mission} weekly_mission_data[weekly_mission] course_data[course] toppatu_event_data{toppatu} event_data{event} rewards_data* login_bonus_data{login_bonus} frozen_data{frozen} penalty_data{penalty} config_data{config} battle_gift_data* ticket_data[ticket] round_event[round] last_round_event[round] past_round_event[past_round] total_round_point:i stamp_event_data[stamp] avatar_gacha_lottery_data* fulltune_count:i total_car_parts_count:i car_layout_count[car_layout] car_style_count[car_style] car_use_count[car_use] maker_use_count[maker_use] story_course[story_course] driver_debut{driver_debut} theory_data{theory} theory_course_data[theory_course] theory_partner_data[theory_partner] theory_running_pram_data[theory_running] special_mode_data[special] challenge_mode_data[challenge] season_rewards_data[season_reward] timetrial_event_data{timetrial_event_user} special_mode_hint_data{special_hint} tips_info{tips} team_info{team} league_info{league} last_league_info[league] league_rewards[season_reward] team_invite_flag:i expansion_mode_data[expansion_map] expansion_mode_content_data[expansion_content] expansion_mode_ranking_data[expansion_ranking] support_mission_data[support_mission]
+@factory_buycarresult status_code:s ticket_data[ticket] fulltune_count:i total_car_parts_count:i car_layout_count[car_layout] car_style_count[car_style]
+@factory_getcardata status_code:s car_data[garage_car]
+@factory_numberlotterybefore status_code:s lottery_info{lottery}
+@factory_numberlotteryresult status_code:s lottery_info{lottery}
+@login_checklock status_code:s lock_result:i lock_date:l session:s shared_security_key:s session_procseq:i new_player:i server_status:i takeover_data*
+@login_guestplay status_code:s session:s shared_security_key:s session_procseq:i
+@login_relock status_code:s lock_result:i lock_date:l
+@login_unlock status_code:s lock_result:i
+@team_changeleader status_code:s control_result:i
+@team_changepassword status_code:s control_result:i password:s
+@team_createteam status_code:s team_info{team} league_info{league} auto_invite_flag:i
+@team_customizeteamitem status_code:s control_result:i token:i
+@team_getrecommendteam status_code:s join_status:i recommend_team_list[recommend_team]
+@team_getteamhomedata status_code:s team_member_cars[team_car]
+@team_getteaminfodata status_code:s member_data[team_member] past_league_data[past_league]
+@team_getstickerstock status_code:s sticker_stock:s
+@team_getteammanagedata status_code:s member_data[team_member] password:s auto_invite_flag:i
+@team_jointeam status_code:s join_status:i team_info{team} league_info{league} team_member_cars[team_car]
+@team_kickmember status_code:s control_result:i team_point:i
+@team_leftteam status_code:s left_status:i
+@team_prejointeam status_code:s join_status:i team_info{team}
+@team_updatestickerdata status_code:s control_result:i sticker_id:i
+@team_updateteamoption status_code:s control_result:i auto_invite_flag:i
+@theory_matching status_code:s rival_data{rivals}
+@timetrial_getbestrecordprebattle status_code:s course_pickup_car_best_data[best_total_course]
+@timetrial_getbestrecordprerace status_code:s course_car_best_data[best_course] course_best_data[course_best]
+@timetrial_getbestrecordpreta status_code:s course_mybest_data[my_best] course_pickup_car_best_data[best_total_course]
+@user_updatelogin status_code:s round_event[round] past_round_event[past_round] stamp_event_data[stamp] fulltune_count:i total_car_parts_count:i car_layout_count[car_layout] car_style_count[car_style] battle_gift_data*
+@user_getcoursepickupcarmybest status_code:s course_pickup_car_best_data[best_course]
+@user_getpastseasonrounddata status_code:s season_id:i past_season_round_event_data[past_season_round]
+@user_getpastseasontadata status_code:s season_id:i past_season_timetrial_data[timetrial]
+@user_gettadata status_code:s timetrial_data[timetrial]
+@user_updatechallengemoderesult status_code:s challenge_mode_data[challenge] car_use_count[car_use] maker_use_count[maker_use] league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_updatedriverdebutticketstatus status_code:s update_status:i
+@user_updatemoderesult status_code:s server_status:i penalty_data{penalty}
+@user_updateonlinebattle status_code:s bothwin_penalty:i
+@user_updateonlinebattleresult status_code:s vsinfo_data{vs_info} round_event[round] car_use_count[car_use] maker_use_count[maker_use] league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_updatespecialmoderesult status_code:s special_mode_data[special] car_use_count[car_use] maker_use_count[maker_use] league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_updatestorebattleresult status_code:s vsinfo_data{vs_info} car_use_count[car_use] maker_use_count[maker_use] league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_updatestoryresult status_code:s story_data[story] car_use_count[car_use] maker_use_count[maker_use] league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_updatetheoryresult status_code:s played_powerhouse_lv:i car_use_count[car_use] maker_use_count[maker_use] play_count:i play_count_multi:i win_count:i win_count_multi:i league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_updatetimetrialresult status_code:s course_rank:i course_car_rank:i location_course_store_rank:i car_use_count[car_use] maker_use_count[maker_use] timetrial_event_data{timetrial_event_user} league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i
+@user_checkngwords status_code:s ng_flag:i
+@user_updateexpansionmoderesult status_code:s expansion_mode_data{expansion_ranking} car_use_count[car_use] maker_use_count[maker_use] league_info{league} promote_effect_param{promote} team_daily_bonus:i team_weekly_bonus:i

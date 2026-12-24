@@ -36,8 +36,9 @@ Placeholders used below:
 - A build machine (your PC) with Go 1.27+, Node 24, `pnpm` 10.18, git and ssh. The server
   never builds anything.
 - The `cert/` folder from an ARTEMiS install (`billing.key`, `server.key`, `server.pem`),
-  and your game yaml files (`chuni.yaml`, `ongeki.yaml`, `mai2.yaml`, `cardmaker.yaml`, and `popn.yaml` if
-  you have one; pop'n runs with defaults without it).
+  and your game yaml files (`chuni.yaml`, `ongeki.yaml`, `mai2.yaml`, `cardmaker.yaml`, and `popn.yaml` or
+  `idac.yaml` if you have them; pop'n and Initial D run with defaults without theirs, but Initial D's
+  `matching_host` must be `YOUR_IP`).
 
 Commands marked **(PC)** run on your machine. Everything else runs on the server.
 
@@ -333,6 +334,7 @@ sudo systemctl start diana-backup.service && sudo ls -l /var/backups/diana   # o
 sudo ufw allow 80/tcp comment diana
 sudo ufw allow 8443/tcp comment diana-billing
 sudo ufw allow 22345/tcp comment diana-aimedb
+sudo ufw allow 20001:20002/udp comment diana-idac-echo   # only for Initial D
 ```
 
 `scripts/setup-server.sh` (`make setup-server`) also installs and updates
@@ -554,6 +556,7 @@ use the IP directly, so don't create a proxied name for them.
 | Port | From | For |
 |---|---|---|
 | 80, 8443, 22345 /tcp | anywhere | Diana (games) |
+| 20001:20002/udp | anywhere | Diana (Initial D echo, if you opened it) |
 | 443/tcp | Cloudflare ranges only | Cozynet |
 | anything | `tailscale0` | ssh and your own access |
 

@@ -1,0 +1,245 @@
+// Package idac is titles/idac: Initial D THE ARCADE (SDGT). Season 2 is the
+// ARTEMiS port; 1.71 and later are served in the format of 3.41, which adds
+// teams, expansion mode, driver debut, support missions and the number
+// lottery.
+package idac
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"reflect"
+	"runtime/debug"
+	"strconv"
+	"strings"
+
+	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/httpx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/router"
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
+)
+
+func init() {
+	title.Register(title.Module{
+		Name:      "idac",
+		GameCodes: []string{GameCode},
+		IsEnabled: func(_ string, _ *config.Core, cfgDir string) bool {
+			c, err := LoadConfig(cfgDir)
+			return err == nil && c.Enable()
+		},
+		New: func(env *title.Env) (title.Servlet, error) { return New(env) },
+	})
+	title.RegisterReader([]string{GameCode}, Read)
+}
+
+// Servlet is IDACServlet.
+type Servlet struct {
+	env      *title.Env
+	cfg      *Config
+	log      *logging.Logger
+	versions map[int]any
+}
+
+// New builds the servlet.
+func New(env *title.Env) (*Servlet, error) {
+	cfg, err := LoadConfig(env.CfgDir)
+	if err != nil {
+		return nil, err
+	}
+	log := env.Logger("idac", "IDAC", cfg.Loglevel())
+	return &Servlet{
+		env: env, cfg: cfg, log: log,
+		versions: map[int]any{
+			VerSeason2: newSeason2(env, cfg, log, VerSeason2),
+			VerSeason6: &Season6{newSeason2(env, cfg, log, VerSeason6)},
+		},
+	}, nil
+}
+
+// Routes is get_routes.
+func (s *Servlet) Routes() []router.Route {
+	return []router.Route{
+		router.R("/{version:int}/initiald/{category:str}/{endpoint:str}", s.render, http.MethodPost),
+		router.R("/{version:int}/initiald-matching/{endpoint:str}", s.renderMatching, http.MethodPost),
+	}
+}
+
+// AllnetInfo is get_allnet_info; the client needs the http:// or it uses https.
+func (s *Servlet) AllnetInfo(_ string, gameVer int, _ string) (string, string) {
+	return "", fmt.Sprintf("%s/%d/", baseURL(s.env.Core), gameVer)
+}
+
+func baseURL(core *config.Core) string {
+	u := "http://" + core.Server.Hostname()
+	if p := core.TitlePort(); p != 0 && !core.Server.IsUsingProxy() {
+		u += ":" + strconv.Itoa(p)
+	}
+	return u
+}
+
+// Setup starts the UDP echo servers the client measures its connection with.
+// ARTEMiS only starts the first and announces it twice.
+func (s *Servlet) Setup() error {
+	ports := []int{s.cfg.Echo1()}
+	if p := s.cfg.Echo2(); p != ports[0] {
+		ports = append(ports, p)
+	}
+	for _, port := range ports {
+		addr := net.JoinHostPort(s.env.Core.Server.ListenAddress(), strconv.Itoa(port))
+		pc, err := net.ListenPacket("udp", addr)
+		if err != nil {
+			s.log.Errorf("Echo server on %s: %v", addr, err)
+			continue
+		}
+		s.log.Infof("Echo server listening on %s", addr)
+		go s.echo(pc)
+	}
+	return nil
+}
+
+func (s *Servlet) echo(pc net.PacketConn) {
+	defer pc.Close()
+	buf := make([]byte, 2048)
+	for {
+		n, addr, err := pc.ReadFrom(buf)
+		if errors.Is(err, net.ErrClosed) {
+			return
+		}
+		if err != nil {
+			s.log.Debugf("Echo read: %v", err)
+			continue
+		}
+		if _, err := pc.WriteTo(buf[:n], addr); err != nil {
+			s.log.Debugf("Echo to %s: %v", addr, err)
+		}
+	}
+}
+
+// decodeHeader parses the "application" header: k="v", k="v", ...
+func decodeHeader(app string) *jsonx.Obj {
+	out := jsonx.New()
+	for _, x := range strings.Split(app, ",") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(x), "="); ok {
+			out.Set(k, strings.ReplaceAll(v, `"`, ""))
+		}
+	}
+	return out
+}
+
+func okReply() *jsonx.Obj { return jsonx.O("status_code", "0") }
+
+type handlerFunc = func(ctx context.Context, data, headers *jsonx.Obj) any
+
+func findHandler(v any, category, endpoint string) (handlerFunc, bool) {
+	name := title.HandlerName("handle_" + strings.ToLower(category) + "_" + strings.ToLower(endpoint) + "_request")
+	m := reflect.ValueOf(v).MethodByName(name)
+	if !m.IsValid() {
+		return nil, false
+	}
+	f, ok := m.Interface().(handlerFunc)
+	return f, ok
+}
+
+// anonymous lists the categories a cabinet uses without a logged in player.
+var anonymous = map[string]bool{"alive": true, "boot": true, "advertise": true, "login": true, "log": true}
+
+func (s *Servlet) render(w http.ResponseWriter, r *http.Request) {
+	version := httpx.PathInt(r, "version")
+	category, endpoint := r.PathValue("category"), r.PathValue("endpoint")
+	headers := decodeHeader(r.Header.Get("application"))
+	raw, err := httpx.Body(r)
+	if err != nil {
+		s.log.Warnf("v%d %s/%s: reading the request: %v", version, category, endpoint, err)
+	}
+	data := jsonx.New()
+	if len(raw) > 0 {
+		if o, err := jsonx.DecodeObj(raw); err != nil {
+			s.log.Warnf("v%d %s/%s: bad JSON: %v", version, category, endpoint, err)
+			httpx.JSON(w, http.StatusOK, okReply())
+			return
+		} else if o != nil {
+			data = o
+		}
+	}
+	s.log.Infof("v%d %s/%s request from %s", version, category, endpoint, httpx.ClientIP(r))
+	if s.log.Enabled(logging.Debug) {
+		s.log.Debugf("Headers: %s", jsonx.Dumps(headers))
+		s.log.Debugf("%s", jsonx.Dumps(data))
+	}
+	resp := s.handle(r.Context(), version, category, endpoint, data, headers)
+	if s.log.Enabled(logging.Debug) {
+		s.log.Debugf("Response %s", jsonx.Dumps(resp))
+	}
+	httpx.JSON(w, http.StatusOK, resp)
+}
+
+// handle runs one request; anything that goes wrong answers status 0, as in
+// ARTEMiS.
+func (s *Servlet) handle(ctx context.Context, version int, category, endpoint string, data, headers *jsonx.Obj) (resp *jsonx.Obj) {
+	defer func() {
+		if e := recover(); e != nil {
+			s.log.Errorf("Error handling v%d %s/%s: %v\n%s", version, category, endpoint, e, debug.Stack())
+			resp = okReply()
+		}
+	}()
+	ver := InternalVersion(version)
+	h, ok := findHandler(s.versions[ver], category, endpoint)
+	if s.versions[ver] == nil || !ok {
+		s.log.Warnf("Unhandled v%d request %s/%s", version, category, endpoint)
+		return okReply()
+	}
+	if !anonymous[strings.ToLower(category)] && userID(headers) <= 0 {
+		s.log.Warnf("v%d %s/%s without a session", version, category, endpoint)
+		return okReply()
+	}
+	resp = jsonx.AsObj(h(ctx, data, headers))
+	if resp == nil {
+		resp = okReply()
+	}
+	if key := "@" + strings.ToLower(category+"_"+endpoint); ver == VerSeason6 && schemaV341[key] != nil && resp.Len() > 1 {
+		if !resp.Has("status_code") {
+			resp.Set("status_code", "0")
+		}
+		resp = schemaV341.shape(key, resp)
+	}
+	return resp
+}
+
+// userID is the session header: the user id CheckLock returned.
+func userID(headers *jsonx.Obj) int64 {
+	n, err := strconv.ParseInt(str(headers, "session"), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// renderMatching is render_matching: it sends the cabinets of a match to the
+// configured matching server.
+func (s *Servlet) renderMatching(w http.ResponseWriter, r *http.Request) {
+	endpoint := r.PathValue("endpoint")
+	raw, _ := httpx.Body(r)
+	data, err := jsonx.DecodeObj(raw)
+	if err != nil {
+		s.log.Warnf("Matching %s: bad JSON: %v", endpoint, err)
+	}
+	s.log.Infof("Matching request from %s: %s - %s", httpx.ClientIP(r), endpoint, jsonx.Dumps(data))
+	resp := okReply()
+	if strings.EqualFold(endpoint, "status") {
+		if data.Bool("cancel_flag") {
+			s.log.Infof("Matching: %s left the queue", httpx.ClientIP(r))
+		}
+		resp = jsonx.O(
+			"status_code", "0",
+			"host", s.cfg.MatchingHost(), // IPv4 only
+			"port", s.cfg.MatchingP2P(),
+			"room_name", "INDTA",
+			"state", 1,
+		)
+	}
+	httpx.JSON(w, http.StatusOK, resp)
+}

@@ -17,6 +17,7 @@ environment.
 | O.N.G.E.K.I. | SDDT | `internal/titles/ongeki` |
 | maimai / maimai DX (up to CiRCLE) | SDEZ, SDEY, SDDZ, SDDK, SDCQ, SDBM, SBZF, SBXL, SDGA | `internal/titles/mai2` |
 | Card Maker | SDED | `internal/titles/cm` |
+| Initial D THE ARCADE (Season 2, and 1.71–3.41 in the 3.41 format) | SDGT | `internal/titles/idac` |
 | e-amusement (services, cardmng, facility, pcbtracker, eacoin, …) | | `internal/eamuse`, `internal/eamuse/eaapi` |
 | pop'n music (Usaneko through High☆Cheers!!) | M39 | `internal/titles/popn` |
 
@@ -45,7 +46,7 @@ For a Linux server from another machine: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 
 
 Copy `config/example` to `config` and edit `config/core.yaml`. The files have the same
 layout as the Python server's, so existing `chuni.yaml`, `ongeki.yaml`, `mai2.yaml`,
-`cardmaker.yaml` and `popn.yaml` files work as they are. Only the `database` section of `core.yaml`
+`cardmaker.yaml`, `idac.yaml` and `popn.yaml` files work as they are. Only the `database` section of `core.yaml`
 is different:
 
     database:
@@ -93,6 +94,12 @@ Same flags as Python's `read.py`:
     bin/diana-read --config config --game SDHD --version 15 --binfolder /path/to/A000 --optfolder /path/to/option
     bin/diana-read --config config --game SDED --version 1 --binfolder data/cm
     bin/diana-read --config config --game M39 --version 29 --binfolder /path/to/popn.mdb
+    bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/InitialD_Game
+    bin/diana-read --config config --game SDGT --version 1 --optfolder /path/to/idac_profile.json --extra <access code>
+
+For Initial D, `--binfolder` stores the `TimeReleaseData*.bin` files found below the folder, which say when
+cars, courses and events open. `--extra 340` names the version of the file without one in its name (default 341).
+`--optfolder` imports a player's profile in ARTEMiS' JSON format. See `docs/idac.md`.
 
 `data/cm/MU3` holds the two CSV files the Card Maker reader needs for O.N.G.E.K.I. gachas.
 

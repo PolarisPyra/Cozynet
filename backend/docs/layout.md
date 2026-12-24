@@ -6,19 +6,20 @@
     │   │   └── titles.go       blank imports that link the title packages in
     │   ├── diana-read/         static data importer (read.py); titles.go links the readers in
     │   └── diana-db/           migrate / rollback / version / list / import-mysql
-    ├── config/example/         core, chuni, ongeki, mai2, cardmaker, popn yaml (same keys as Python)
+    ├── config/example/         core, chuni, ongeki, mai2, cardmaker, idac, popn yaml (same keys as Python)
     ├── data/cm/MU3/            static gacha CSVs used by the Card Maker reader
     ├── deploy/                 systemd unit, nginx site, postgresql.conf for a small VPS,
     │                           nightly pg_dump timer (backup/), logrotate config,
     │                           sync-config.sh (copy game yaml from the Python server)
     ├── docs/
     │   ├── layout.md           this file
+    │   ├── idac.md             Initial D: versions, what 3.41 adds, what is unverified
     │   └── porting.md          conventions used while porting from Python
     ├── internal/
     │   ├── config/             yaml loading; typed accessors for core.yaml
     │   ├── logging/            Python-style log lines to console and logs/<name>.log
     │   ├── db/                 pgx pool, metadata-driven Insert/Upsert/Update, migrations
-    │   │   ├── migrations/     00001_core … 00008_popn (embedded SQL)
+    │   │   ├── migrations/     00001_core … 00010_idac (embedded SQL)
     │   │   ├── tables_gen.go   column metadata generated from the Python SQLAlchemy tables
     │   │   └── table.go, write.go, migrate.go
     │   ├── jsonx/              ordered JSON object (Python dict), Python-compatible number,
@@ -47,6 +48,8 @@
     │       ├── ongeki/         servlet, handlers, tables, reader
     │       ├── mai2/           servlet, handlers, tables, reader, endpoint encryption
     │       ├── cm/             Card Maker servlet and reader
+    │       ├── idac/           Initial D THE ARCADE: Season 2 handlers, the 3.41 layer
+    │       │                   (season6.go, team.go, data/schema_v341.txt), reader
     │       └── popn/           pop'n music handlers (Usaneko–High☆Cheers!!), tables, reader
     ├── tools/
     │   ├── difftest/           Python-vs-Go differential tester, scenarios and seed data
