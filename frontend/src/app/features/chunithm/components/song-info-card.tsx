@@ -1,17 +1,17 @@
 import { StarIcon } from "@phosphor-icons/react"
 
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { CardImage } from "@/app/shared/components/common/card-image"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { StaticMusic } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { chunithmBadgeColors, levelToStars } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
-import { getChunithmLogo } from "@/app/shared/utils/version-logos"
+import { ASSETS } from "@/app/shared/utils/constants"
 
-export const SongInfoCard = function ({ score, levelColorBadge, jacketArt, className }: CardProps) {
+export const SongInfoCard = function ({ score, levelColorBadge, className }: CardProps) {
 	const song = score
-	const logoUrl = getChunithmLogo.getLogo(song.version)
+	const logoUrl = useInterfacePictures()("logos", song.version)
 
 	const formatLevel = (level: number) => level.toFixed(1)
 
@@ -24,7 +24,7 @@ export const SongInfoCard = function ({ score, levelColorBadge, jacketArt, class
 		>
 			<div className="mb-3.5 flex items-start gap-3">
 				<CardImage
-					src={`${CDN}/${jacketArt}/${song.jacketPath}`}
+					src={`${ASSETS.chunithm}/jacket/${song.jacketPath}`}
 					alt={song.title ?? ""}
 					width={88}
 					height={88}
@@ -90,5 +90,4 @@ type CardProps = {
 	score: StaticMusic
 	levelColorBadge?: (chartId?: number | undefined) => string
 	className?: string
-	jacketArt?: string
 }

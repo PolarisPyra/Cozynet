@@ -13,6 +13,7 @@ export interface Mai2PlaylogMusicMeta {
 	difficulty: number | null
 	genre: string | null
 	artist: string | null
+	jacketPath: string | null
 	songVersion: number
 }
 
@@ -26,6 +27,7 @@ export const getMai2EarliestMusicMap = (): Promise<Map<string, Mai2PlaylogMusicM
 				difficulty,
 				genre,
 				artist,
+				"jacketPath",
 				version AS "songVersion"
 			FROM mai2_static_music
 			ORDER BY "songId", "chartId", version ASC`

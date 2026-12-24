@@ -180,7 +180,7 @@ if [ "$WEBSITE" = yes ] && [ ! -f $webenv ]; then
 	else
 		TURNSTILE_SECRET_KEY=
 	fi
-	ask CDN_URL "Address of the game images (CDN), e.g. https://cdn.example.com (optional)" "" is_plain_or_empty
+	ask CDN_URL "Address of the folder that holds the <game>/assets folders with images, e.g. https://cdn.example.com/client (optional)" "" is_plain_or_empty
 fi
 
 step "Firewall"

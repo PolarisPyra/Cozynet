@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useAvatarPending } from "@/app/features/chunithm/components/userbox/avatar-pending-context"
 import { AvatarSlot, useCurrentAvatar, useSearchAvatarItems } from "@/app/features/chunithm/hooks/userbox/avatar"
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { M3SoftBurstShape } from "@/app/shared/components/ui/m3-shapes"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
-const staticPath = `${CDN}/chunithm/avatarStatic`
-const nonStaticPath = `${CDN}/chunithm/avatar`
+const nonStaticPath = `${ASSETS.chunithm}/avatar`
 
 const maybeImg = (path?: string) => (path && path.trim() && !path.endsWith("/") ? <img src={path} alt="" /> : null)
 
@@ -14,6 +14,7 @@ export function AvatarPreview() {
 	const stageRef = useRef<HTMLDivElement>(null)
 	const [avatarScale, setAvatarScale] = useState(0.82)
 	const { data: currentAvatar } = useCurrentAvatar()
+	const picture = useInterfacePictures()
 	const { pendingSelections } = useAvatarPending()
 	const { data: allItemsData } = useSearchAvatarItems({ category: null, locked: null })
 	const allItems = useMemo(() => allItemsData?.items ?? [], [allItemsData])
@@ -58,19 +59,20 @@ export function AvatarPreview() {
 	}, [currentAvatar, pendingSelections, allItems])
 
 	const avatarImages = useMemo(() => {
+		const skin = picture("avatarStatic", "skin") ?? ""
 		const defaultImages = {
 			back: "",
 			wear: "",
-			skin: `${staticPath}/CHU_UI_Avatar_Tex_01400001.webp`,
-			handL: `${staticPath}/CHU_UI_Avatar_Tex_LeftHand.webp`,
-			handR: `${staticPath}/CHU_UI_Avatar_Tex_RightHand.webp`,
+			skin,
+			handL: picture("avatarStatic", "leftHand") ?? "",
+			handR: picture("avatarStatic", "rightHand") ?? "",
 			head: "",
 			item: "",
 			face: "",
 			front: "",
-			faceStatic: `${staticPath}/CHU_UI_Avatar_Tex_Face.webp`,
-			skinfootL: `${staticPath}/CHU_UI_Avatar_Tex_01400001.webp`,
-			skinfootR: `${staticPath}/CHU_UI_Avatar_Tex_01400001.webp`
+			faceStatic: picture("avatarStatic", "face") ?? "",
+			skinfootL: skin,
+			skinfootR: skin
 		}
 
 		const avatar = optimisticAvatar || currentAvatar
@@ -103,7 +105,7 @@ export function AvatarPreview() {
 					? `${nonStaticPath}/${avatar.front.imagePath}`
 					: defaultImages.front
 		}
-	}, [optimisticAvatar, currentAvatar])
+	}, [optimisticAvatar, currentAvatar, picture])
 
 	return (
 		<div

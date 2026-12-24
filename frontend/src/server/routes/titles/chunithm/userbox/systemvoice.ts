@@ -65,6 +65,9 @@ const getStaticSystemVoiceCatalog = (version: number, allowed: boolean): Promise
 		return { items: rows, byId }
 	})
 
+// The voice the game uses until the player picks one
+const DEFAULT_VOICE_ID = 1
+
 async function getCurrentSystemVoice(userId: number, version: number, allowed: boolean) {
 	const [[profileRows], catalog] = await Promise.all([
 		db.execute<({ voiceId: number | null } & Row)[]>(
@@ -103,15 +106,15 @@ const routes = new Hono()
 				USERBOX_TTL_MS,
 				async () => {
 					const result = await getCurrentSystemVoice(userId, version, allowed)
-					if (!result) {
-						return {
-							systemVoiceId: 1,
-							label: "Default",
-							imagePath: "CHU_UI_SystemVoice_000001",
-							locked: false
-						}
+					if (result) return result
+
+					const { byId } = await getStaticSystemVoiceCatalog(version, allowed)
+					return {
+						systemVoiceId: DEFAULT_VOICE_ID,
+						label: "Default",
+						imagePath: byId.get(DEFAULT_VOICE_ID)?.imagePath ?? null,
+						locked: false
 					}
-					return result
 				}
 			)
 		} catch (error) {

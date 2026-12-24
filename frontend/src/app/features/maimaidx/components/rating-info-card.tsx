@@ -3,7 +3,7 @@ import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
 import { MaimaiRating } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatJstDateTimeShort } from "@/app/shared/utils/datetime"
 import { formatMaimaiDxAchievement, getMaimaiDxGrade, maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
 
@@ -31,12 +31,6 @@ export function MaimaiRatingInfoCard({ score, levelColorBadge, className = "" }:
 		return Number.isFinite(difficulty) ? difficulty.toFixed(1) : "?"
 	}
 
-	const getJacketId = (musicId: number): string => {
-		const musicIdStr = musicId.toString()
-		const lastFourDigits = musicIdStr.slice(-4)
-		return lastFourDigits.padStart(6, "0")
-	}
-
 	const playTimestamp = formatJstDateTimeShort(rating.userPlayDate)
 
 	return (
@@ -52,15 +46,11 @@ export function MaimaiRatingInfoCard({ score, levelColorBadge, className = "" }:
 					<img
 						width={80}
 						height={80}
-						src={`${CDN}/maimaidx/jackets/${getJacketId(rating.musicId)}.jpg`}
+						src={`${ASSETS.maimai}/jacket/${rating.jacketPath}`}
 						className="size-20 rounded-[14px] object-cover"
 						alt={rating.title ?? ""}
 						onLoad={onImageLoad}
 						style={{ display: imageLoaded ? "block" : "none" }}
-						onError={e => {
-							const target = e.target as HTMLImageElement
-							target.src = `${CDN}/maimaidx/jackets/000000.jpg`
-						}}
 					/>
 				</div>
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { useScoreLeaderboard } from "@/app/features/chunithm/hooks/use-score-leaderboard"
 import { ChunithmPlaylog } from "@/app/shared/types"
 import {
@@ -8,7 +9,6 @@ import {
 	levelToStars
 } from "@/app/shared/utils/chunithm"
 import { convertChunithmScoreRating } from "@/app/shared/utils/profile-rating-utils"
-import { getChunithmLogo } from "@/app/shared/utils/version-logos"
 
 interface UseChunithmScoreCardProps {
 	score: ChunithmPlaylog
@@ -16,6 +16,7 @@ interface UseChunithmScoreCardProps {
 
 export function useChunithmScoreCard({ score }: UseChunithmScoreCardProps) {
 	const [isDialogOpen, setIsDialogOpen] = useState(false)
+	const picture = useInterfacePictures()
 
 	const { scoreVersionId, scoreVersionLogo, songVersionLogo, ratingValue, isWorldsEnd, starCount } = useMemo(() => {
 		const versionId = convertRomVersionToVersion(score.romVersion)
@@ -23,13 +24,13 @@ export function useChunithmScoreCard({ score }: UseChunithmScoreCardProps) {
 
 		return {
 			scoreVersionId: versionId,
-			scoreVersionLogo: getChunithmLogo.getLogo(versionId),
-			songVersionLogo: getChunithmLogo.getLogo(score.songVersion),
+			scoreVersionLogo: picture("logos", versionId),
+			songVersionLogo: picture("logos", score.songVersion),
 			ratingValue: storedRating,
 			isWorldsEnd: score.chartId === 5,
 			starCount: levelToStars(score.level)
 		}
-	}, [score.romVersion, score.songVersion, score.playerRating, score.chartId, score.level])
+	}, [score.romVersion, score.songVersion, score.playerRating, score.chartId, score.level, picture])
 
 	const { data: previewLeaderboardData, isLoading: isLoadingPreviewLeaderboard } = useScoreLeaderboard(
 		score.musicId ?? 0,

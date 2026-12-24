@@ -7,7 +7,7 @@ import { useUserboxPending } from "@/app/features/chunithm/components/userbox/us
 import { useCurrentStage, useSearchStages, useUnlockStage } from "@/app/features/chunithm/hooks/userbox/stage"
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export function Stage() {
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
@@ -37,7 +37,7 @@ export function Stage() {
 			items.map(item => ({
 				id: item.stageId,
 				name: item.label,
-				imageUrl: `${CDN}/chunithm/stage/${item.imagePath}`,
+				imageUrl: `${ASSETS.chunithm}/stage/${item.imagePath}`,
 				locked: item.locked
 			})),
 		[items]
@@ -59,7 +59,7 @@ export function Stage() {
 			<UserboxHeroCard
 				eyebrow="Stage Background"
 				title={displayItem?.label || "None"}
-				imageUrl={displayItem?.imagePath ? `${CDN}/chunithm/stage/${displayItem.imagePath}` : null}
+				imageUrl={displayItem?.imagePath ? `${ASSETS.chunithm}/stage/${displayItem.imagePath}` : null}
 				fallbackIcon={<MicrophoneStageIcon className="size-8" />}
 				isModified={pendingStage !== null}
 				onRevert={() => setStage(null)}

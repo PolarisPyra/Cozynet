@@ -1,7 +1,6 @@
 import { useCallback } from "react"
 
 import { Button } from "@/app/shared/components/ui/button"
-import { CDN } from "@/app/shared/utils/constants"
 
 // BaseItem interface for preview slot
 interface BaseItem {
@@ -52,7 +51,7 @@ export const PreviewSlot = <T extends BaseItem>({
 			<h3 className="text-primary text-center text-xl font-semibold">{item.label}</h3>
 			{item.imagePath && (
 				<img
-					src={`${CDN}/${imageBasePath}/${item.imagePath}`}
+					src={`${imageBasePath}/${item.imagePath}`}
 					alt={item.label}
 					className="mx-auto max-w-full rounded-sm"
 					style={{

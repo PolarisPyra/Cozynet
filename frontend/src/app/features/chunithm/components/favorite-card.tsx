@@ -3,7 +3,7 @@ import { HeartIcon } from "@phosphor-icons/react"
 import { Button } from "@/app/shared/components/ui/button"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 type FavoriteSong = DB.ChuniStaticMusic & {
 	songId: number
@@ -17,7 +17,6 @@ export interface FavoriteCardProps {
 	onToggleFavorite: (songId: number) => void
 	favoriteSongIds?: Array<{ favId: number }>
 	levelColorBadge?: (chartId?: number) => string
-	jacketArt?: string
 	chunithmVersion?: number
 	isPotential?: boolean
 	isRecommend?: boolean
@@ -45,7 +44,7 @@ export const FavoriteCard = function ({
 				<img
 					width={isGrid ? 88 : 80}
 					height={isGrid ? 88 : 80}
-					src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
+					src={`${ASSETS.chunithm}/jacket/${score.jacketPath}`}
 					alt={score.title}
 					className={cn("shrink-0 rounded-[16px] object-cover", isGrid ? "size-22" : "size-20")}
 				/>

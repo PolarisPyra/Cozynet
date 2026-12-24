@@ -13,7 +13,7 @@ import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { calculateOngekiGekForceRating, calculateOngekiRating, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 
 const OngekiSongLeaderboard = () => {
@@ -71,7 +71,7 @@ const OngekiSongLeaderboard = () => {
 				<Card className="shrink-0 p-4 sm:p-5">
 					<div className="flex items-center gap-4">
 						<img
-							src={`${CDN}/ongeki/jacket/${data.song.jacketPath}`}
+							src={`${ASSETS.ongeki}/jacket/${data.song.jacketPath}`}
 							alt={data.song.title}
 							className="size-24 shrink-0 rounded-[18px] object-cover"
 						/>

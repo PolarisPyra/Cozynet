@@ -11,7 +11,7 @@ import { useCurrentStage, useSearchStages } from "@/app/features/chunithm/hooks/
 import { useCurrentSystemvoice, useSearchSystemvoices } from "@/app/features/chunithm/hooks/userbox/systemvoice"
 import { useCurrentTrophies, useSearchTrophies } from "@/app/features/chunithm/hooks/userbox/trophy"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export type ChunithmUserboxTab = "avatar" | "nameplate" | "trophy" | "voice" | "mapicon" | "character" | "stage"
 
@@ -37,7 +37,7 @@ function StageLoadoutTile({ active, onClick }: { active: boolean; onClick: () =>
 		<MiniLoadoutTile
 			label="Stage"
 			value={item?.label || "None"}
-			imageUrl={item?.imagePath ? `${CDN}/chunithm/stage/${item.imagePath}` : null}
+			imageUrl={item?.imagePath ? `${ASSETS.chunithm}/stage/${item.imagePath}` : null}
 			fallback={<MicrophoneStageIcon className="size-[18px] opacity-40" />}
 			active={active}
 			modified={pendingStage !== null}
@@ -211,7 +211,7 @@ export function UserboxLoadoutStrip({ activeTab, onSelectTab, showStage }: Userb
 				>
 					{displayNameplate?.imagePath ? (
 						<img
-							src={`${CDN}/chunithm/nameplate/${displayNameplate.imagePath}`}
+							src={`${ASSETS.chunithm}/nameplate/${displayNameplate.imagePath}`}
 							alt={displayNameplate.label}
 							className="max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
 						/>
@@ -267,7 +267,7 @@ export function UserboxLoadoutStrip({ activeTab, onSelectTab, showStage }: Userb
 				<MiniLoadoutTile
 					label="Character"
 					value={displayCharacter?.label || "None"}
-					imageUrl={displayCharacter?.imagePath ? `${CDN}/chunithm/characters/${displayCharacter.imagePath}` : null}
+					imageUrl={displayCharacter?.imagePath ? `${ASSETS.chunithm}/characters/${displayCharacter.imagePath}` : null}
 					fallback={<SparkleIcon className="size-[18px] opacity-40" />}
 					active={activeTab === "character"}
 					modified={character !== null}
@@ -276,7 +276,7 @@ export function UserboxLoadoutStrip({ activeTab, onSelectTab, showStage }: Userb
 				<MiniLoadoutTile
 					label="Map Icon"
 					value={displayMapicon?.label || "None"}
-					imageUrl={displayMapicon?.imagePath ? `${CDN}/chunithm/map_icon/${displayMapicon.imagePath}` : null}
+					imageUrl={displayMapicon?.imagePath ? `${ASSETS.chunithm}/map_icon/${displayMapicon.imagePath}` : null}
 					fallback={<MapTrifoldIcon className="size-[18px] opacity-40" />}
 					active={activeTab === "mapicon"}
 					modified={mapIcon !== null}
@@ -286,7 +286,7 @@ export function UserboxLoadoutStrip({ activeTab, onSelectTab, showStage }: Userb
 					label="Voice"
 					value={displayVoice?.label || "None"}
 					imageUrl={
-						displayVoice?.imagePath ? `${CDN}/chunithm/system_voice_thumbnails/${displayVoice.imagePath}` : null
+						displayVoice?.imagePath ? `${ASSETS.chunithm}/system_voice_thumbnails/${displayVoice.imagePath}` : null
 					}
 					fallback={<SpeakerHighIcon className="size-[18px] opacity-40" />}
 					active={activeTab === "voice"}

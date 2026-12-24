@@ -70,15 +70,40 @@ export const getChuniLatestSkillMap = (): Promise<Map<number, ChuniPlaylogSkillM
 		return map
 	})
 
-const ChunithmStaticMusic = new Hono().get("chuni_static_music", async c => {
-	try {
-		const { userId, versions } = c.payload
-		const version = versions.chunithm_version
-		const ULTIMA_CHART_ID = 4
-		const ULTIMA_MINIMUM_VERSION = 11
-		const allowed = await hasWebPermission(userId)
+interface ChuniInterfacePicture {
+	kind: "logos" | "honorBackgrounds" | "badges" | "avatarStatic"
+	key: string
+	imagePath: string
+}
 
-		const query = `
+const ChunithmStaticMusic = new Hono()
+	// Pictures of the game's interface: version logos, trophy plates, badges and the bare avatar
+	.get("interface", async c => {
+		try {
+			return await cachedJsonResponse(c, "chuni_static_interface", STATIC_TTL_MS, async () => {
+				const [rows] = await db.execute<(ChuniInterfacePicture & Row)[]>(
+					`SELECT DISTINCT ON (kind, key)
+						kind,
+						key,
+						"imagePath"
+					FROM cozynet_static_chuni_interface
+					ORDER BY kind, key, version DESC`
+				)
+				return rows
+			})
+		} catch (error) {
+			throw rethrowWithMessage("Failed to get interface pictures", error)
+		}
+	})
+	.get("chuni_static_music", async c => {
+		try {
+			const { userId, versions } = c.payload
+			const version = versions.chunithm_version
+			const ULTIMA_CHART_ID = 4
+			const ULTIMA_MINIMUM_VERSION = 11
+			const allowed = await hasWebPermission(userId)
+
+			const query = `
 			WITH song_chart_versions AS (
 				-- Get latest and earliest versions for each song/chart combination
 				SELECT
@@ -136,23 +161,23 @@ const ChunithmStaticMusic = new Hono().get("chuni_static_music", async c => {
 			ORDER BY scv.earliest_version DESC, m.id DESC
 		`
 
-		const params = [
-			version,
-			version,
-			ULTIMA_CHART_ID,
-			ULTIMA_MINIMUM_VERSION,
-			allowed,
-			ULTIMA_CHART_ID,
-			ULTIMA_MINIMUM_VERSION
-		]
+			const params = [
+				version,
+				version,
+				ULTIMA_CHART_ID,
+				ULTIMA_MINIMUM_VERSION,
+				allowed,
+				ULTIMA_CHART_ID,
+				ULTIMA_MINIMUM_VERSION
+			]
 
-		return await cachedJsonResponse(c, `chuni_static_music:${version}:${allowed}`, STATIC_TTL_MS, async () => {
-			const [results] = await db.execute<(DB.ChuniStaticMusic & Row)[]>(query, params)
-			return results
-		})
-	} catch (error) {
-		throw rethrowWithMessage("Failed to get static music", error)
-	}
-})
+			return await cachedJsonResponse(c, `chuni_static_music:${version}:${allowed}`, STATIC_TTL_MS, async () => {
+				const [results] = await db.execute<(DB.ChuniStaticMusic & Row)[]>(query, params)
+				return results
+			})
+		} catch (error) {
+			throw rethrowWithMessage("Failed to get static music", error)
+		}
+	})
 
 export { ChunithmStaticMusic }

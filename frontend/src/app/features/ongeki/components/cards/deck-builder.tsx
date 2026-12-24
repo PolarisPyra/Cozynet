@@ -5,7 +5,7 @@ import { FloppyDiskIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react"
 import { Button } from "@/app/shared/components/ui/button"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 interface DeckBuilderProps {
 	deck: DB.OngekiUserDeck
@@ -63,7 +63,7 @@ export function DeckBuilder({
 								{slot.card ? (
 									<>
 										<img
-											src={`${CDN}/ongeki/card/${slot.card.imagePath}`}
+											src={`${ASSETS.ongeki}/card/${slot.card.imagePath}`}
 											alt={slot.card.name || "Card"}
 											className="h-full w-full object-cover"
 										/>

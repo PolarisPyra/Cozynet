@@ -18,7 +18,7 @@ import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { DB, FilterValues, OngekiStaticMusic } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import { ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 
@@ -189,7 +189,7 @@ export function OngekiAllSongs() {
 										<TableCell className="max-w-80">
 											<div className="flex items-center gap-3">
 												<img
-													src={`${CDN}/ongeki/jacket/${song.jacketPath}`}
+													src={`${ASSETS.ongeki}/jacket/${song.jacketPath}`}
 													alt={song.title || "Song jacket"}
 													width={56}
 													height={56}
@@ -252,12 +252,7 @@ export function OngekiAllSongs() {
 							)}
 						>
 							{paged.map(song => (
-								<SongInfoCard
-									key={song.songId}
-									score={song}
-									levelColorBadge={ongekiBadgeColors}
-									jacketArt="ongeki/jacket"
-								/>
+								<SongInfoCard key={song.songId} score={song} levelColorBadge={ongekiBadgeColors} />
 							))}
 						</div>
 					)}

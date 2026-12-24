@@ -11,7 +11,7 @@ import {
 } from "@/app/features/chunithm/hooks/userbox/character"
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export function Character() {
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
@@ -41,7 +41,7 @@ export function Character() {
 			items.map(item => ({
 				id: item.characterId,
 				name: item.label,
-				imageUrl: `${CDN}/chunithm/characters/${item.imagePath}`,
+				imageUrl: `${ASSETS.chunithm}/characters/${item.imagePath}`,
 				locked: item.locked
 			})),
 		[items]
@@ -63,7 +63,7 @@ export function Character() {
 			<UserboxHeroCard
 				eyebrow="Character"
 				title={displayItem?.label || "None"}
-				imageUrl={displayItem?.imagePath ? `${CDN}/chunithm/characters/${displayItem.imagePath}` : null}
+				imageUrl={displayItem?.imagePath ? `${ASSETS.chunithm}/characters/${displayItem.imagePath}` : null}
 				fallbackIcon={<SparkleIcon className="size-8" />}
 				isModified={pendingCharacter !== null}
 				onRevert={() => setCharacter(null)}

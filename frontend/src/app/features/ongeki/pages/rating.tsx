@@ -18,7 +18,7 @@ import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { FilterValues, OngekiRating } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import {
 	calculateOngekiGekForceRating,
@@ -37,7 +37,7 @@ const ONGEKI_SHORT_DIFF: Record<number, string> = {
 }
 
 const PlatinumStars = function ({ count }: { count: number }) {
-	const starUrl = (filled: boolean) => `${CDN}/ongeki/badges/${filled ? "filled" : "base"}/pstar.webp`
+	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
 
 	return (
 		<div className="flex items-center justify-center gap-0.5">
@@ -210,7 +210,7 @@ export function OngekiRatingFrames() {
 											<TableCell className="max-w-80">
 												<div className="flex items-center gap-3">
 													<img
-														src={`${CDN}/ongeki/jacket/${rating.jacketPath}`}
+														src={`${ASSETS.ongeki}/jacket/${rating.jacketPath}`}
 														alt={rating.title || "Song jacket"}
 														width={56}
 														height={56}

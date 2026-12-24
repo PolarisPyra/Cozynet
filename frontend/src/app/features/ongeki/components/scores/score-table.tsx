@@ -3,7 +3,7 @@ import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import type { OngekiPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import { formatOngekiScorePlaylogDate, getOngekiGrade, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 
@@ -22,7 +22,7 @@ interface OngekiScoreTableProps {
 
 const PlatinumStars = ({ count }: { count: number }) => {
 	const safeCount = Math.max(0, Math.min(5, count || 0))
-	const starUrl = (filled: boolean) => `${CDN}/ongeki/badges/${filled ? "filled" : "base"}/pstar.webp`
+	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
 
 	return (
 		<div className="flex items-center justify-center gap-0.5">
@@ -78,7 +78,7 @@ export function OngekiScoreTable({ scores, version }: OngekiScoreTableProps) {
 							<TableCell className="max-w-80">
 								<div className="flex items-center gap-3">
 									<img
-										src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
+										src={`${ASSETS.ongeki}/jacket/${score.jacketPath}`}
 										alt={score.title || "Song jacket"}
 										width={56}
 										height={56}

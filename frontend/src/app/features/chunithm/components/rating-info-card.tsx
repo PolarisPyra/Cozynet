@@ -13,7 +13,7 @@ import {
 	getChunithmGrade,
 	levelToStars
 } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatJstDateTimeShort } from "@/app/shared/utils/datetime"
 
 import { ChunithmRatingColors } from "./rating-colors"
@@ -68,7 +68,7 @@ export const ChunithmRatingInfoCard = function ({
 					<img
 						width={80}
 						height={80}
-						src={`${CDN}/chunithm/jacket/${rating.jacketPath}`}
+						src={`${ASSETS.chunithm}/jacket/${rating.jacketPath}`}
 						className="size-20 rounded-[14px] object-cover"
 						alt={rating.title ?? ""}
 						onLoad={onImageLoad}

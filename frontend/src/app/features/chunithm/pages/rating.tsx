@@ -26,7 +26,7 @@ import {
 	getChunithmGrade,
 	levelToStars
 } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 
 const CHUNITHM_RATING_DENSITY_KEY = "chunithm-rating-density"
@@ -194,7 +194,7 @@ export default function ChunithmRatingPage() {
 											<TableCell className="max-w-80">
 												<div className="flex items-center gap-3">
 													<img
-														src={`${CDN}/chunithm/jacket/${rating.jacketPath}`}
+														src={`${ASSETS.chunithm}/jacket/${rating.jacketPath}`}
 														alt={rating.title || "Song jacket"}
 														width={56}
 														height={56}

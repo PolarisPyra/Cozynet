@@ -22,7 +22,7 @@ import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportContent } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, CardGrid, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import type { DB } from "@/app/shared/types"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 const FAVORITES_DENSITY_KEY = "favorites-density"
 
@@ -196,7 +196,7 @@ export default function ChunithmFavorites() {
 											<TableCell className="max-w-96">
 												<div className="flex items-center gap-3">
 													<img
-														src={`${CDN}/chunithm/jacket/${song.jacketPath}`}
+														src={`${ASSETS.chunithm}/jacket/${song.jacketPath}`}
 														alt={song.title}
 														width={56}
 														height={56}

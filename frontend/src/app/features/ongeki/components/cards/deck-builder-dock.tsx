@@ -6,7 +6,7 @@ import { Button } from "@/app/shared/components/ui/button"
 import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 interface DeckBuilderDockProps {
 	deck: DB.OngekiUserDeck
@@ -135,7 +135,7 @@ export function DeckBuilderDock({
 							>
 								{slot.card ? (
 									<img
-										src={`${CDN}/ongeki/card/${slot.card.imagePath}`}
+										src={`${ASSETS.ongeki}/card/${slot.card.imagePath}`}
 										alt={slot.card.name || "Card"}
 										className="h-full w-full object-cover"
 									/>

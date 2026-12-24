@@ -12,7 +12,7 @@ import {
 } from "@/app/features/chunithm/hooks/userbox/avatar"
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 const SLOT_LABELS: Record<AvatarSlot, string> = {
 	[AvatarSlot.BACK]: "Back",
@@ -49,7 +49,7 @@ function getCategoryForSlot(slot: AvatarSlot): number {
 
 function resolveAvatarImageUrl(imagePath?: string) {
 	if (!imagePath) return undefined
-	return imagePath.startsWith("http") ? imagePath : `${CDN}/chunithm/avatar/${imagePath}`
+	return imagePath.startsWith("http") ? imagePath : `${ASSETS.chunithm}/avatar/${imagePath}`
 }
 
 export function AvatarAccessories() {

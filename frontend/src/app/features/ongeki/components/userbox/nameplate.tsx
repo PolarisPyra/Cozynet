@@ -12,7 +12,7 @@ import {
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
 import { UserboxSaveDock } from "@/app/shared/components/userbox/userbox-save-dock"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export function Nameplate() {
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
@@ -43,7 +43,7 @@ export function Nameplate() {
 			items.map(item => ({
 				id: item.nameplateId,
 				name: item.label,
-				imageUrl: `${CDN}/ongeki/nameplate/${item.imagePath}`,
+				imageUrl: `${ASSETS.ongeki}/userplate/${item.imagePath}`,
 				locked: item.locked
 			})),
 		[items]
@@ -78,7 +78,7 @@ export function Nameplate() {
 				<UserboxHeroCard
 					eyebrow="O.N.G.E.K.I. Nameplate"
 					title={displayItem?.label || "None"}
-					imageUrl={displayItem?.imagePath ? `${CDN}/ongeki/nameplate/${displayItem.imagePath}` : null}
+					imageUrl={displayItem?.imagePath ? `${ASSETS.ongeki}/userplate/${displayItem.imagePath}` : null}
 					fallbackIcon={<ImageIcon className="size-8" />}
 					isModified={pendingNameplate !== null}
 					onRevert={() => setPendingNameplate(null)}

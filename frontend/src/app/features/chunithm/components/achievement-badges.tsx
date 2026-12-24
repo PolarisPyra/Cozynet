@@ -1,4 +1,5 @@
-import { CDN } from "@/app/shared/utils/constants"
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
+import { cn } from "@/app/shared/utils"
 
 interface ChunithmAchievementBadgesProps {
 	isFullCombo: number
@@ -7,6 +8,19 @@ interface ChunithmAchievementBadgesProps {
 	isClear: number
 	fullChainKind: number
 	skillId?: number
+}
+
+const Badge = ({ name, alt, wide }: { name: string; alt: string; wide?: boolean }) => {
+	const src = useInterfacePictures()("badges", name)
+	if (!src) return null
+
+	return (
+		<img
+			src={src}
+			alt={alt}
+			className={cn("h-auto max-h-5 w-auto min-w-0 object-contain", wide ? "max-w-[92px]" : "max-w-[50px]")}
+		/>
+	)
 }
 
 const clearBadges: Record<number, string> = {
@@ -36,45 +50,21 @@ export const ChunithmAchievementBadges = function ({
 	return (
 		<div className="flex min-w-0 flex-nowrap items-center gap-1.5">
 			{hasClear && (
-				<img
-					src={`${CDN}/chunithm/badges/filled/${clearBadge}.webp`}
-					alt={`${clearBadge.charAt(0).toUpperCase() + clearBadge.slice(1)} Badge`}
-					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
-				/>
+				<Badge name={clearBadge} alt={`${clearBadge.charAt(0).toUpperCase() + clearBadge.slice(1)} Badge`} wide />
 			)}
 
 			{score === 1010000 ? (
-				<img
-					src={`${CDN}/chunithm/badges/filled/alljusticecritical.webp`}
-					alt="AJC Badge"
-					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
-				/>
+				<Badge name="alljusticecritical" alt="AJC Badge" wide />
 			) : isAllJustice === 1 ? (
-				<img
-					src={`${CDN}/chunithm/badges/filled/alljustice.webp`}
-					alt="AJ Badge"
-					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
-				/>
+				<Badge name="alljustice" alt="AJ Badge" wide />
 			) : isFullCombo === 1 ? (
-				<img
-					src={`${CDN}/chunithm/badges/filled/fullcombo.webp`}
-					alt="FC Badge"
-					className="h-auto max-h-5 w-auto max-w-[92px] min-w-0 object-contain"
-				/>
+				<Badge name="fullcombo" alt="FC Badge" wide />
 			) : null}
 
 			{fullChainKind === 2 ? (
-				<img
-					src={`${CDN}/chunithm/badges/filled/fullchain_rainbow.webp`}
-					alt="Full Chain Rainbow"
-					className="h-auto max-h-5 w-auto max-w-[50px] min-w-0 object-contain"
-				/>
+				<Badge name="fullchain_rainbow" alt="Full Chain Rainbow" />
 			) : fullChainKind === 1 ? (
-				<img
-					src={`${CDN}/chunithm/badges/filled/fullchain.webp`}
-					alt="Full Chain"
-					className="h-auto max-h-5 w-auto max-w-[50px] min-w-0 object-contain"
-				/>
+				<Badge name="fullchain" alt="Full Chain" />
 			) : null}
 		</div>
 	)

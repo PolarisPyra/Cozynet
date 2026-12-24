@@ -12,7 +12,7 @@ import {
 	getChunithmGrade,
 	levelToStars
 } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import { convertChunithmScoreRating } from "@/app/shared/utils/profile-rating-utils"
 
@@ -58,7 +58,7 @@ export function ChunithmScoreTable({ scores, version }: ChunithmScoreTableProps)
 							<TableCell className="max-w-80">
 								<div className="flex items-center gap-3">
 									<img
-										src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
+										src={`${ASSETS.chunithm}/jacket/${score.jacketPath}`}
 										alt={score.title || "Song jacket"}
 										width={56}
 										height={56}

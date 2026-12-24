@@ -3,7 +3,7 @@ import { Badge } from "@/app/shared/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { StaticMusic } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatOngekiLevel, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
@@ -11,10 +11,9 @@ type CardProps = {
 	score: StaticMusic
 	levelColorBadge?: (chartId?: number | undefined) => string
 	className?: string
-	jacketArt?: string
 }
 
-export function SongInfoCard({ score, levelColorBadge, className, jacketArt }: CardProps) {
+export function SongInfoCard({ score, levelColorBadge, className }: CardProps) {
 	const song = score
 	const logoUrl = getOngekiLogo.getLogo(song.version)
 
@@ -27,7 +26,7 @@ export function SongInfoCard({ score, levelColorBadge, className, jacketArt }: C
 		>
 			<div className="mb-3 flex items-start gap-3">
 				<CardImage
-					src={`${CDN}/${jacketArt}/${score.jacketPath ?? ""}`}
+					src={`${ASSETS.ongeki}/jacket/${score.jacketPath ?? ""}`}
 					alt={song.title ?? ""}
 					width={88}
 					height={88}

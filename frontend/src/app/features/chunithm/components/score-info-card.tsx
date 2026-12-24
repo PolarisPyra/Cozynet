@@ -9,7 +9,7 @@ import { Leaderboard } from "@/app/shared/components/leaderboard"
 import { ChunithmPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { calculateChunithmRating, chunithmBadgeColors, getChunithmGrade } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 
 import { useChunithmScoreCard } from "../hooks/use-chunithm-score-card"
@@ -65,7 +65,7 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 			{/* Band 1: Header with status badges (fixed 80px height across all cards) */}
 			<div className="flex h-20 items-center gap-3.5">
 				<CardImage
-					src={`${CDN}/chunithm/jacket/${score.jacketPath}`}
+					src={`${ASSETS.chunithm}/jacket/${score.jacketPath}`}
 					alt={score.title ?? ""}
 					width={80}
 					height={80}

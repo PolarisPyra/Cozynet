@@ -11,7 +11,7 @@ import {
 } from "@/app/features/chunithm/hooks/userbox/systemvoice"
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export function SystemVoice() {
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
@@ -41,7 +41,7 @@ export function SystemVoice() {
 			items.map(item => ({
 				id: item.systemVoiceId,
 				name: item.label,
-				imageUrl: `${CDN}/chunithm/system_voice_thumbnails/${item.imagePath}`,
+				imageUrl: `${ASSETS.chunithm}/system_voice_thumbnails/${item.imagePath}`,
 				locked: item.locked
 			})),
 		[items]
@@ -63,9 +63,7 @@ export function SystemVoice() {
 			<UserboxHeroCard
 				eyebrow="System Voice"
 				title={displayItem?.label || "None"}
-				imageUrl={
-					displayItem?.imagePath ? `${CDN}/chunithm/system_voice_thumbnails/${displayItem.imagePath}` : null
-				}
+				imageUrl={displayItem?.imagePath ? `${ASSETS.chunithm}/system_voice_thumbnails/${displayItem.imagePath}` : null}
 				fallbackIcon={<SpeakerHighIcon className="size-8" />}
 				isModified={pendingSystemVoice !== null}
 				onRevert={() => setSystemVoice(null)}

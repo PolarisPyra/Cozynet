@@ -12,7 +12,7 @@ import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
 import { chunithmBadgeColors, getDifficultyFromChunithmChart } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 const ChunithmSongLeaderboard = () => {
 	const { musicId, chartId } = useParams<{ musicId: string; chartId: string }>()
@@ -68,7 +68,7 @@ const ChunithmSongLeaderboard = () => {
 				<Card className="shrink-0 p-4 sm:p-5">
 					<div className="flex items-center gap-4">
 						<img
-							src={`${CDN}/chunithm/jacket/${data.song.jacketPath}`}
+							src={`${ASSETS.chunithm}/jacket/${data.song.jacketPath}`}
 							alt={data.song.title}
 							className="size-24 shrink-0 rounded-[18px] object-cover"
 						/>

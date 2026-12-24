@@ -11,7 +11,7 @@ import {
 } from "@/app/features/chunithm/hooks/userbox/nameplate"
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export function Nameplate() {
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
@@ -41,7 +41,7 @@ export function Nameplate() {
 			items.map(item => ({
 				id: item.nameplateId,
 				name: item.label,
-				imageUrl: `${CDN}/chunithm/nameplate/${item.imagePath}`,
+				imageUrl: `${ASSETS.chunithm}/nameplate/${item.imagePath}`,
 				locked: item.locked
 			})),
 		[items]
@@ -63,7 +63,7 @@ export function Nameplate() {
 			<UserboxHeroCard
 				eyebrow="Nameplate"
 				title={displayItem?.label || "None"}
-				imageUrl={displayItem?.imagePath ? `${CDN}/chunithm/nameplate/${displayItem.imagePath}` : null}
+				imageUrl={displayItem?.imagePath ? `${ASSETS.chunithm}/nameplate/${displayItem.imagePath}` : null}
 				fallbackIcon={<ImageIcon className="size-8" />}
 				isModified={pendingNameplate !== null}
 				onRevert={() => setNameplate(null)}

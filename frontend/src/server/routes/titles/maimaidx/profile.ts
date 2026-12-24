@@ -6,6 +6,7 @@ import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { cachedPlaylogResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
+
 import { getMai2EarliestMusicMap } from "./music"
 
 const MaimaiDXProfileRoutes = new Hono()
@@ -36,7 +37,7 @@ const MaimaiDXProfileRoutes = new Hono()
 			return await cachedPlaylogResponse(c, "mai2_playlog", userId, "", async () => {
 				const [[rows], musicMap] = await Promise.all([
 					db.execute<
-						(Omit<Mai2Playlog, "title" | "difficulty" | "genre" | "artist" | "songVersion"> & Row)[]
+						(Omit<Mai2Playlog, "title" | "difficulty" | "genre" | "artist" | "jacketPath" | "songVersion"> & Row)[]
 					>(
 						`SELECT
 							mp.id,
@@ -67,6 +68,7 @@ const MaimaiDXProfileRoutes = new Hono()
 						difficulty: music.difficulty,
 						genre: music.genre,
 						artist: music.artist,
+						jacketPath: music.jacketPath,
 						songVersion: music.songVersion
 					})
 				}

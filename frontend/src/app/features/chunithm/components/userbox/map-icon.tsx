@@ -7,7 +7,7 @@ import { useUserboxPending } from "@/app/features/chunithm/components/userbox/us
 import { useCurrentMapicon, useSearchMapicons, useUnlockMapicon } from "@/app/features/chunithm/hooks/userbox/mapicon"
 import { UserboxCatalog } from "@/app/shared/components/userbox/userbox-catalog"
 import { UserboxHeroCard } from "@/app/shared/components/userbox/userbox-hero-card"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 export function MapIcon() {
 	const [lockedFilter, setLockedFilter] = useState<boolean | null>(null)
@@ -37,7 +37,7 @@ export function MapIcon() {
 			items.map(item => ({
 				id: item.mapiconId,
 				name: item.label,
-				imageUrl: `${CDN}/chunithm/map_icon/${item.imagePath}`,
+				imageUrl: `${ASSETS.chunithm}/map_icon/${item.imagePath}`,
 				locked: item.locked
 			})),
 		[items]
@@ -59,7 +59,7 @@ export function MapIcon() {
 			<UserboxHeroCard
 				eyebrow="Map Icon"
 				title={displayItem?.label || "None"}
-				imageUrl={displayItem?.imagePath ? `${CDN}/chunithm/map_icon/${displayItem.imagePath}` : null}
+				imageUrl={displayItem?.imagePath ? `${ASSETS.chunithm}/map_icon/${displayItem.imagePath}` : null}
 				fallbackIcon={<MapTrifoldIcon className="size-8" />}
 				isModified={pendingMapIcon !== null}
 				onRevert={() => setMapIcon(null)}

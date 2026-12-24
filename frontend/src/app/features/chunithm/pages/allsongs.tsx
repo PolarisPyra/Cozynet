@@ -19,7 +19,7 @@ import { Body, CardGrid, Container, EmptyState } from "@/app/shared/pages/layout
 import type { FilterValues } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { chunithmBadgeColors, levelToStars } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 
 const CHUNITHM_ALLSONGS_VIEW_KEY = "chunithm-allsongs-view"
@@ -151,7 +151,7 @@ export default function ChunithmAllSongs() {
 										<TableCell className="max-w-80">
 											<div className="flex items-center gap-3">
 												<img
-													src={`${CDN}/chunithm/jacket/${song.jacketPath}`}
+													src={`${ASSETS.chunithm}/jacket/${song.jacketPath}`}
 													alt={song.title || "Song jacket"}
 													width={56}
 													height={56}
@@ -218,23 +218,13 @@ export default function ChunithmAllSongs() {
 					) : viewport.gridStyle ? (
 						<div style={viewport.gridStyle} className="grid min-h-0 flex-1 gap-3.5">
 							{paged.map(song => (
-								<SongInfoCard
-									key={song.songId}
-									score={song}
-									levelColorBadge={chunithmBadgeColors}
-									jacketArt="chunithm/jacket"
-								/>
+								<SongInfoCard key={song.songId} score={song} levelColorBadge={chunithmBadgeColors} />
 							))}
 						</div>
 					) : (
 						<CardGrid className="auto-rows-fr">
 							{paged.map(song => (
-								<SongInfoCard
-									key={song.songId}
-									score={song}
-									levelColorBadge={chunithmBadgeColors}
-									jacketArt="chunithm/jacket"
-								/>
+								<SongInfoCard key={song.songId} score={song} levelColorBadge={chunithmBadgeColors} />
 							))}
 						</CardGrid>
 					)}

@@ -4,7 +4,7 @@ import { ScoreCardLeaderboardPreview } from "@/app/shared/components/common/scor
 import { Leaderboard } from "@/app/shared/components/leaderboard"
 import { OngekiPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import { calculateOngekiGekForceRating, calculateOngekiRating, ongekiBadgeColors } from "@/app/shared/utils/ongeki"
 
@@ -21,7 +21,7 @@ const ONGEKI_SHORT_DIFF: Record<number, string> = {
 
 const PlatinumStars = ({ count }: { count: number }) => {
 	const safeCount = Math.max(0, Math.min(5, count || 0))
-	const starUrl = (filled: boolean) => `${CDN}/ongeki/badges/${filled ? "filled" : "base"}/pstar.webp`
+	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
 
 	return (
 		<div className="flex shrink-0 items-center gap-0.5">
@@ -81,7 +81,7 @@ export function OngekiScoreInfoCard({
 			{/* Band 1: Header with status badges */}
 			<div className="flex h-20 items-center gap-3.5">
 				<CardImage
-					src={`${CDN}/ongeki/jacket/${score.jacketPath}`}
+					src={`${ASSETS.ongeki}/jacket/${score.jacketPath}`}
 					alt={score.title ?? ""}
 					width={80}
 					height={80}

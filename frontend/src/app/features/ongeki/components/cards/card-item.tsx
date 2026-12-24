@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components
 import { useIsMobile } from "@/app/shared/hooks/use-mobile"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 
 import { getSkillInfo } from "../../utils/skill-utils"
 import { getCanvasStyles, getCardStyles, useCardEffects } from "./card-effects"
@@ -128,7 +128,7 @@ const CardItemBase = ({ item, onClick, fitted = false }: CardItemProps) => {
 
 	const isSSR = item.rarity === SSR_RARITY
 
-	const imageUrl = useMemo(() => (item.imagePath ? `${CDN}/ongeki/card/${item.imagePath}` : null), [item.imagePath])
+	const imageUrl = useMemo(() => (item.imagePath ? `${ASSETS.ongeki}/card/${item.imagePath}` : null), [item.imagePath])
 
 	const { handleMouseEnter, handleMouseMove, handleMouseLeave } = useCardEffects({
 		enabled: isSSR,

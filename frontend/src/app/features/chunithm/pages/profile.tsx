@@ -2,6 +2,7 @@ import { UserCircleIcon } from "@phosphor-icons/react"
 
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
 import { useChunithmProfile, useChunithmRatingColor, useChunithmVersion } from "@/app/features/chunithm/hooks"
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Badge } from "@/app/shared/components/ui/badge"
@@ -10,7 +11,6 @@ import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { formatSqlDateToLocalParts } from "@/app/shared/utils/chunithm"
 import { convertChunithmRating } from "@/app/shared/utils/profile-rating-utils"
-import { getChunithmLogo } from "@/app/shared/utils/version-logos"
 
 interface StatRowProps {
 	label: string
@@ -63,9 +63,8 @@ const PlayerRatingDisplay = ({
 )
 
 const VersionLogoBadge = ({ version }: { version: number | null }) => {
-	if (!version) return null
-	const logo = getChunithmLogo.getLogo(version)
-	if (!logo) return null
+	const logo = useInterfacePictures()("logos", version)
+	if (!version || !logo) return null
 
 	return (
 		<div className="bg-surface-container inline-flex items-center rounded-full px-3 py-1.5">

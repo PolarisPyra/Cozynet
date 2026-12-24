@@ -3,7 +3,7 @@ import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
 import { Mai2Playlog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatJstDateTimeShort } from "@/app/shared/utils/datetime"
 import { formatLevel } from "@/app/shared/utils/format-level"
 import { getMaimaiDxGrade, maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
@@ -41,7 +41,7 @@ export function MaimaiDxScoreInfoCard({ score, className = "" }: MaimaiDxScoreIn
 					<img
 						width={80}
 						height={80}
-						src={`${CDN}/maimaidx/jackets/${score.musicId}.jpg`}
+						src={`${ASSETS.maimai}/jacket/${score.jacketPath}`}
 						alt={score.title ?? ""}
 						className="size-20 rounded-[14px] object-cover"
 						onLoad={onImageLoad}

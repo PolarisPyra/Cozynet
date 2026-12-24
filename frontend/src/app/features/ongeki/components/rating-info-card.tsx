@@ -4,7 +4,7 @@ import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achiev
 import { CardImage } from "@/app/shared/components/common/card-image"
 import { OngekiRating } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import {
 	calculateOngekiGekForceRating,
 	calculateOngekiPlatinumRating,
@@ -29,7 +29,7 @@ interface PlatinumStarsProps {
 
 const PlatinumStars = ({ count }: PlatinumStarsProps) => {
 	const safeCount = Math.max(0, Math.min(5, count || 0))
-	const starUrl = (filled: boolean) => `${CDN}/ongeki/badges/${filled ? "filled" : "base"}/pstar.webp`
+	const starUrl = (filled: boolean) => `${ASSETS.ongeki}/badges/${filled ? "filled" : "base"}/pstar.webp`
 
 	return (
 		<div className="flex shrink-0 items-center gap-0.5">
@@ -119,7 +119,7 @@ export function OngekiRatingInfoCard(props: OngekiRatingInfoCardProps) {
 				<CardImage
 					width={80}
 					height={80}
-					src={`${CDN}/ongeki/jacket/${rating.jacketPath ?? ""}`}
+					src={`${ASSETS.ongeki}/jacket/${rating.jacketPath ?? ""}`}
 					className="size-20 shrink-0 rounded-[14px] object-cover"
 					alt={rating.title ?? ""}
 				/>

@@ -2,9 +2,9 @@ import { useEffect, useState } from "react"
 
 import { TrophyIcon } from "@phosphor-icons/react"
 
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { cn } from "@/app/shared/utils"
-import { honorBackgrounds } from "@/app/shared/utils/chunithm"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { TrophyRareType } from "@/app/shared/utils/enums"
 
 interface TrophyBannerProps {
@@ -22,9 +22,11 @@ export function TrophyBanner({ label, imagePath, rareType, dimmed = false, class
 	const hasCustomImage =
 		Boolean(imagePath) && imagePath !== "null" && imagePath!.trim() !== "" && !customImgFailed
 
-	const resolvedRareType = (rareType ?? TrophyRareType.Normal) as TrophyRareType
-	const bgFile = honorBackgrounds[resolvedRareType] || honorBackgrounds[TrophyRareType.Normal]
-	const plateUrl = bgFile ? `${CDN}/chunithm/honorBackgrounds/${bgFile}` : null
+	// Trophies above Pheonix_r (lamps, KOP) have a picture of their own and no plate
+	const picture = useInterfacePictures()
+	const plateUrl =
+		picture("honorBackgrounds", rareType ?? TrophyRareType.Normal) ??
+		picture("honorBackgrounds", TrophyRareType.Normal)
 
 	useEffect(() => {
 		setCustomImgFailed(false)
@@ -46,7 +48,7 @@ export function TrophyBanner({ label, imagePath, rareType, dimmed = false, class
 		return (
 			<div className={cn("relative flex h-full w-full items-center justify-center overflow-hidden", className)}>
 				<img
-					src={`${CDN}/chunithm/honorBackgrounds/${imagePath}`}
+					src={`${ASSETS.chunithm}/honorBackgrounds/${imagePath}`}
 					alt={label || "Trophy"}
 					loading="lazy"
 					onError={() => setCustomImgFailed(true)}

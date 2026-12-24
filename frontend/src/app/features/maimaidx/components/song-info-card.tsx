@@ -3,20 +3,15 @@ import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
 import { Mai2StaticMusic } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
-import { CDN } from "@/app/shared/utils/constants"
+import { ASSETS } from "@/app/shared/utils/constants"
 import { formatMaimaiLevel, maimaiDxBadgeColors } from "@/app/shared/utils/maimai"
 
 interface MaimaiDxSongInfoCardProps {
 	score: Mai2StaticMusic
-	jacketArt?: string
 	levelColorBadge?: (chartId?: number) => string
 }
 
-export function MaimaiDxSongInfoCard({
-	score,
-	jacketArt = "maimaidx/jacket",
-	levelColorBadge
-}: MaimaiDxSongInfoCardProps) {
+export function MaimaiDxSongInfoCard({ score, levelColorBadge }: MaimaiDxSongInfoCardProps) {
 	const { imageLoaded, onImageLoad } = useImageLoading()
 	const song = score
 	const isUtage = song.songId && song.songId > 100000
@@ -29,7 +24,7 @@ export function MaimaiDxSongInfoCard({
 					<img
 						width={88}
 						height={88}
-						src={`${CDN}/${jacketArt}/${song.jacketPath}`}
+						src={`${ASSETS.maimai}/jacket/${song.jacketPath}`}
 						alt={song.title ?? ""}
 						className="size-22 shrink-0 rounded-[16px] object-cover"
 						onLoad={onImageLoad}

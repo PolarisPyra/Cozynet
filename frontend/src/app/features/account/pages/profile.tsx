@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react"
 import { GameControllerIcon, HashIcon, UserIcon } from "@phosphor-icons/react"
 
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
+import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
@@ -27,7 +28,7 @@ import {
 	type OngekiProfile,
 	convertProfileRating
 } from "@/app/shared/utils/profile-rating-utils"
-import { getChunithmLogo, getOngekiLogo } from "@/app/shared/utils/version-logos"
+import { getOngekiLogo } from "@/app/shared/utils/version-logos"
 
 interface ProfileData {
 	chunithm: ChunithmProfile[]
@@ -35,19 +36,21 @@ interface ProfileData {
 	maimaidx: MaimaiProfile[]
 }
 
+type InterfacePicture = ReturnType<typeof useInterfacePictures>
+
 const GAMES = [
 	{
 		key: "chunithm",
 		name: "Chunithm",
 		versions: ChunithmVersions,
-		getLogo: (version: number) => getChunithmLogo.getLogo(version),
+		getLogo: (version: number, picture: InterfacePicture) => picture("logos", version),
 		getData: (d: ProfileData) => d.chunithm.filter(p => p.version <= 10)
 	},
 	{
 		key: "chunithmnew",
 		name: "Chunithm New",
 		versions: ChunithmVersions,
-		getLogo: (version: number) => getChunithmLogo.getLogo(version),
+		getLogo: (version: number, picture: InterfacePicture) => picture("logos", version),
 		getData: (d: ProfileData) => d.chunithm.filter(p => p.version > 10)
 	},
 	{
@@ -139,6 +142,7 @@ function ProfileHeader({ user }: { user: { username: string; userId: number; per
 function GameProfiles() {
 	const { data, isLoading } = useProfileVersions() as { data: ProfileData | undefined; isLoading: boolean }
 	const [selectedGame, setSelectedGame] = useState<string>("all")
+	const picture = useInterfacePictures()
 
 	const sections = useMemo(
 		() => (data ? GAMES.map(game => ({ ...game, profiles: game.getData(data) })).filter(s => s.profiles.length > 0) : []),
@@ -156,11 +160,11 @@ function GameProfiles() {
 						gameKey: section.key,
 						gameName: section.name,
 						versions: section.versions,
-						logo: section.getLogo(profile.version),
+						logo: section.getLogo(profile.version, picture),
 						profile
 					}))
 				),
-		[sections, selectedGame]
+		[sections, selectedGame, picture]
 	)
 
 	const { containerRef, pageSize, gridStyle } = useViewportGrid({
