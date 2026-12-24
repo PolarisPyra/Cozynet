@@ -9,14 +9,36 @@ An arcade network server for SEGA ALL.Net games and its web UI, in one repo.
 | [`backend/`](backend/) | Diana, the game server: a Go/PostgreSQL port of ARTEMiS, plus `diana-db` (migrations, MySQL import) and `diana-read` (static data import) | Go, PostgreSQL |
 | [`frontend/`](frontend/) | Cozynet, the web UI: a React SPA and the Hono API it talks to, reading the backend's database | TypeScript, React, Vite, Hono, Node |
 | [`docs/`](docs/) | [deployment.md](docs/deployment.md) (fresh VPS setup) and [ci-cd.md](docs/ci-cd.md) (GitHub Actions) | |
-| [`scripts/`](scripts/) | `setup-server.sh` and `setup-ci.sh`, the one-time deploy setup (`make setup`) | bash |
+| [`scripts/`](scripts/) | `install.sh` sets up a server, `add-cabinet.sh`, `make-admin.sh` and `setup-game.sh` do the rest; `setup-server.sh` and `setup-ci.sh` turn on deploys from GitHub (`make setup`) | bash |
 
 The database schema, including the frontend's `cozynet_*` tables, lives in
 `backend/internal/db/migrations`. Adding a game version usually touches both halves; keeping
 them in one repo means one commit, one CI run and one deploy, with the migrations applied
 before the new frontend goes live.
 
-## Getting started
+## Set up your own server
+
+On a fresh Ubuntu 26.04 server (1 GB RAM is enough):
+
+```sh
+git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
+sudo scripts/install.sh
+```
+
+It asks for the address, passwords, games and your first cabinet, and if you want the website too, for its
+domain. Press Enter to take the suggestion; passwords and certificates are made for you. It then installs
+everything, turns on the firewall and nightly backups, and prints what to put in your games.
+
+| Then | Run |
+|---|---|
+| Point a game at the server (on a Linux gaming PC) | `scripts/setup-game.sh /path/to/game` |
+| Add another cabinet | `sudo scripts/add-cabinet.sh` |
+| Make a website account an admin | `sudo scripts/make-admin.sh <username>` |
+| Update | `git pull && sudo scripts/install.sh --yes` |
+
+More, including the certificates and Windows, is in [docs/deployment.md](docs/deployment.md#quick-setup).
+
+## Development
 
 Needs Go (see `backend/go.mod`), Node 24, pnpm 10 and PostgreSQL.
 

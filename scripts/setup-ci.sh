@@ -3,6 +3,9 @@
 #
 #   scripts/setup-ci.sh     (or: make setup-ci)
 #
+# It asks once for the server's ssh name ($HOST) and saves it in this clone
+# (git config cozynet.host).
+#
 # Needs gh (logged in), ssh access to $HOST, and a Tailscale OAuth client
 # for the tag tag:ci (docs/ci-cd.md has the steps). Run scripts/setup-server.sh
 # first (make setup runs both).
@@ -25,8 +28,9 @@
 set -euo pipefail
 [ -t 0 ] && [ -t 1 ] || { echo "Run this from a terminal: it asks for passwords." >&2; exit 1; }
 
-HOST=${HOST:-vultr}
 cd "$(dirname "$0")/.."
+. scripts/lib.sh
+server_host
 
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 name=${repo#*/}

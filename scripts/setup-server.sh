@@ -6,6 +6,10 @@
 #   scripts/setup-server.sh     (or: make setup-server)
 #   HOST=vps scripts/setup-server.sh
 #
+# It asks once for the server's ssh name and saves it in this clone
+# (git config cozynet.host). DOMAIN=example.com changes the website's domain;
+# without it the one already on the server stays.
+#
 # The CI deploy jobs only ever run two commands as root on the server:
 #   /usr/local/sbin/diana-release     (backend/deploy/diana-release.sh)
 #   /usr/local/sbin/cozynet-release   (frontend/deploy/cozynet-release.sh)
@@ -13,10 +17,11 @@
 # they don't, so run this again whenever a helper or server config changes.
 set -euo pipefail
 
-HOST=${HOST:-vultr}
 DOMAIN=${DOMAIN:-}
 [ -t 0 ] && [ -t 1 ] || { echo "Run this from a terminal: it asks for passwords." >&2; exit 1; }
 cd "$(dirname "$0")/.."
+. scripts/lib.sh
+server_host
 
 helpers=(
 	backend/deploy/diana-release.sh
@@ -77,12 +82,12 @@ if [ -d /etc/nginx ]; then
 		if [ -z "$domain" ]; then
 			domain=$(awk "/^[[:space:]]*server_name[[:space:]]+/ { gsub(/;/, \"\", \$2); if (\$2 !~ /^www\\./) { print \$2; exit } }" /etc/nginx/sites-available/cozynet.conf || true)
 		fi
-		domain=${domain:-cozynet.app}
+		[ -n "$domain" ] || { echo "No server_name in /etc/nginx/sites-available/cozynet.conf; run again with DOMAIN=your.domain" >&2; exit 1; }
 		[[ $domain =~ ^[A-Za-z0-9.-]+$ ]] || { echo "Unexpected nginx domain: $domain" >&2; exit 1; }
 
 		bak=$(mktemp /tmp/cozynet.conf.bak.XXXXXX)
 		cp -p /etc/nginx/sites-available/cozynet.conf "$bak"
-		sed "s/cozynet\.app/${domain}/g" "$tmp/cozynet.conf" > /etc/nginx/sites-available/cozynet.conf.new
+		sed "s/example\.com/${domain}/g" "$tmp/cozynet.conf" > /etc/nginx/sites-available/cozynet.conf.new
 		chown root:root /etc/nginx/sites-available/cozynet.conf.new
 		chmod 644 /etc/nginx/sites-available/cozynet.conf.new
 		mv /etc/nginx/sites-available/cozynet.conf.new /etc/nginx/sites-available/cozynet.conf

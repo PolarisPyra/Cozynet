@@ -27,6 +27,56 @@ Placeholders used below:
 | `example.com` | the web UI domain (on Cloudflare) |
 | `vps` | an `~/.ssh/config` alias for the server (step 1.6) |
 
+## Quick setup
+
+`scripts/install.sh` does sections 2 to 4 of this guide for you, on the server itself. It needs a fresh
+Ubuntu 26.04 server with 1 GB RAM, and nothing else on port 80.
+
+```sh
+git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
+sudo scripts/install.sh
+```
+
+Every answer can also be given as a variable, so it can run without questions (`--help` lists them all):
+
+```sh
+sudo PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/install.sh --yes
+```
+
+**What to have ready**
+
+- The **Aime key** (16 characters), or cards won't work. Without it the card service stays off; add it later
+  as `aimedb.key` in `/opt/diana/config/core.yaml`, and set `aimedb.enable` to `True`.
+- **Certificates**: if your games already work with an ARTEMiS `cert/` folder, copy it to the server and
+  give its path. Otherwise the script makes a new set, and every game needs `ca.crt` and `billing.pub`
+  from `/opt/diana/device` in its `DEVICE` folder.
+- For the **website**: a domain, and a Cloudflare Origin Certificate if it is behind Cloudflare (4.4).
+
+**The game**
+
+- On Linux, `scripts/setup-game.sh /path/to/game` sets the server and the keychip in `segatools.ini`, checks
+  that every port can be reached, and fixes what stops Initial D under Wine (errors 0800, 0949 and 8114).
+- On Windows, edit `segatools.ini` yourself:
+
+  ```ini
+  [dns]
+  default=YOUR_IP
+
+  [keychip]
+  id=A69E-01A12345678
+  ```
+
+**Afterwards**
+
+- Another cabinet: `sudo scripts/add-cabinet.sh`. Its country must match the game's region: `JPN` for Japanese
+  games; an export Initial D gets no server address with `JPN`, so give it `HKG` or `USA`.
+- Website account: play once with a card, sign up with its access code, then `sudo scripts/make-admin.sh <username>`.
+- Update: `git pull && sudo scripts/install.sh --yes`. It keeps config, certificates and data. To deploy from
+  GitHub on every push instead, run `make setup` on your PC ([ci-cd.md](ci-cd.md)).
+- The script doesn't touch ssh. Sections 1.2 and 1.4 show how to close it to the public.
+
+The rest of this guide is the same by hand, with builds on your PC.
+
 ## What you need
 
 - A VPS: 1 vCPU and 2 GB RAM is enough. Choose **Ubuntu 26.04 LTS**. This guide was tested
@@ -34,7 +84,7 @@ Placeholders used below:
 - A domain on Cloudflare, for the web UI.
 - A Tailscale account, for ssh.
 - A build machine (your PC) with Go 1.27+, Node 24, `pnpm` 10.18, git and ssh. The server
-  never builds anything.
+  itself builds nothing this way.
 - The `cert/` folder from an ARTEMiS install (`billing.key`, `server.key`, `server.pem`),
   and your game yaml files (`chuni.yaml`, `ongeki.yaml`, `mai2.yaml`, `cardmaker.yaml`, and `popn.yaml` or
   `idac.yaml` if you have them; pop'n and Initial D run with defaults without theirs, but Initial D's
@@ -486,13 +536,13 @@ In the Cloudflare dashboard for `example.com`:
 
 ### 4.5 nginx
 
-`frontend/deploy/nginx/cozynet.conf` is written for `cozynet.app` and includes the shared
-security headers snippet from `/etc/nginx/snippets/cozynet-security-headers.conf`. For another
-domain, change the two `server_name` lines, the redirect and the certificate paths:
+`frontend/deploy/nginx/cozynet.conf` is written for `example.com` and includes the shared
+security headers snippet from `/etc/nginx/snippets/cozynet-security-headers.conf`. Put your domain
+in the two `server_name` lines, the redirect and the certificate paths:
 
 ```sh
 sudo install -o root -g root -m 644 ~/cozynet-deploy/nginx/cozynet-security-headers.conf /etc/nginx/snippets/cozynet-security-headers.conf
-sed 's/cozynet\.app/example.com/g' ~/cozynet-deploy/nginx/cozynet.conf | sudo tee /etc/nginx/sites-available/cozynet.conf >/dev/null
+sed 's/example\.com/YOUR_DOMAIN/g' ~/cozynet-deploy/nginx/cozynet.conf | sudo tee /etc/nginx/sites-available/cozynet.conf >/dev/null
 sudo ln -sf /etc/nginx/sites-available/cozynet.conf /etc/nginx/sites-enabled/
 sudo systemctl enable --now nginx
 sudo bash ~/cozynet-deploy/update-cloudflare-ips.sh   # real client IPs + ufw: 443 from Cloudflare only
