@@ -78,7 +78,7 @@ type OngekiServlet struct {
 	Data    *Data
 	Logger  *logging.Logger
 	// Versions is self.versions, indexed by internal version.
-	Versions [VerOngekiRefresh + 1]any
+	Versions [VerOngekiRefreshAct2 + 1]any
 	// HashTable is hash_table: crypto key version -> hashed endpoint ->
 	// endpoint name.
 	HashTable map[int]map[string]string
@@ -111,6 +111,7 @@ func NewOngekiServlet(core *config.Core, cfgDir string, data *Data) (*OngekiServ
 		NewOngekiBright(core, gameCfg, data, logger),
 		NewOngekiBrightMemory(core, gameCfg, data, logger),
 		NewOngekiReFresh(core, gameCfg, data, logger),
+		NewOngekiReFreshAct2(core, gameCfg, data, logger),
 	}
 	if err := s.buildHashTable(); err != nil {
 		return nil, err
@@ -268,8 +269,10 @@ func InternalVersion(version int) int {
 		return VerOngekiBright
 	case version < 150: // Bright Memory
 		return VerOngekiBrightMemory
+	case version < 160: // Re:Fresh
+		return VerOngekiRefresh
 	}
-	return VerOngekiRefresh
+	return VerOngekiRefreshAct2 // Re:Fresh Act.2, not in ARTEMiS
 }
 
 func zlibCompress(b []byte) []byte {

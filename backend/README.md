@@ -95,6 +95,7 @@ Same flags as Python's `read.py`:
     bin/diana-read --config config --game SDHD --version 15 --binfolder /path/to/A000 --optfolder /path/to/option
     bin/diana-read --config config --game SDED --version 1 --binfolder data/cm
     bin/diana-read --config config --game M39 --version 29 --binfolder /path/to/popn.mdb
+    bin/diana-read --config config --game SDDT --version 9 --binfolder /path/to/package --optfolder /path/to/option
     bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/InitialD_Game
     bin/diana-read --config config --game SDGT --version 1 --optfolder /path/to/idac_profile.json --extra <access code>
 
@@ -103,6 +104,10 @@ cars, courses and events open. `--extra 340` names the version of the file witho
 With `--version 5` it also reads the names and pictures of cars, parts, courses, avatar items, titles, music and so on
 from the game's pak files into the `cozynet_static_idac_*` tables for the website.
 `--optfolder` imports a player's profile in ARTEMiS' JSON format. See `docs/idac.md`.
+
+For O.N.G.E.K.I., `--version 8` is Re:Fresh (1.50) and `--version 9` Re:Fresh Act.2 (1.60). `--binfolder` is the folder
+with `mu3_Data` in it. The nameplate pictures are packed (transparency, brightness and colour in separate channels);
+the importer unpacks them, which Python didn't.
 
 `data/cm/MU3` holds the two CSV files the Card Maker reader needs for O.N.G.E.K.I. gachas.
 
@@ -171,7 +176,8 @@ under the working directory and records their file names in the static tables:
   game's own scene files describe them, and listed in `cozynet_static_chuni_interface`.
 - O.N.G.E.K.I.: jackets, cards and user plates, read from the Texture2D objects of the
   `ui_jacket*`, `ui_card*` and `ui_userplate*` Unity asset bundles in `assets` and
-  `StreamingAssets/assets`.
+  `StreamingAssets/assets`. The logo of the version and the badges of a score are sprites in `mu3_Data/*.assets`,
+  listed in `cozynet_static_ongeki_interface`.
 - maimai DX: characters, frames, icons, jackets and plates, rendered from the Sprite
   objects in `AssetBundleImages`.
 - Initial D THE ARCADE: everything its tables name (cars, courses, avatar items, titles and so on), read from the
@@ -261,8 +267,8 @@ Known, deliberate differences:
 - `event_log.details` is stored as a JSON string holding `json.dumps(details)`,
   exactly like Python, so imported and new rows look the same.
 - The Card Maker CSV reader accepts files with a UTF-8 byte-order mark.
-- Images written by the static data importer are lossless WebP; Pillow wrote lossy WebP at
-  quality 85. The decoded pixels before encoding are identical to UnityPy's and Pillow's.
+- CHUNITHM and Initial D pictures are lossless WebP; O.N.G.E.K.I. and maimai pictures are quality 85, as Pillow
+  wrote all of them (O.N.G.E.K.I.'s badges and logos are lossless). The decoded pixels before encoding are identical to UnityPy's and Pillow's.
   The importer goes on past an image it cannot decode or a bad asset id, with a warning,
   where Python stopped, and it records an image path only after the image was decoded.
   O.N.G.E.K.I. bundles are read in name order (Python used directory order).

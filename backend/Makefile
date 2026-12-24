@@ -7,6 +7,9 @@ CONFIG  ?= config
 # DIANA_TEST_PG="host=127.0.0.1 port=5432 user=postgres dbname=diana_test sslmode=disable"
 DIANA_TEST_PG ?=
 
+# nodynamic: the WebP encoder does not look for a libwebp on the system.
+TAGS := nodynamic
+
 CMDS := diana diana-read diana-db
 
 .PHONY: all build vet fmt test migrate difftest clean
@@ -15,17 +18,17 @@ all: build
 
 build:
 	@mkdir -p $(BIN)
-	$(foreach c,$(CMDS),$(GO) build -trimpath -ldflags "-s -w" -o $(BIN)/$(c) ./cmd/$(c) &&) true
-	$(GO) build -o $(BIN)/difftest ./tools/difftest
+	$(foreach c,$(CMDS),$(GO) build -trimpath -tags $(TAGS) -ldflags "-s -w" -o $(BIN)/$(c) ./cmd/$(c) &&) true
+	$(GO) build -tags $(TAGS) -o $(BIN)/difftest ./tools/difftest
 
 vet:
-	$(GO) vet ./...
+	$(GO) vet -tags $(TAGS) ./...
 
 fmt:
 	gofmt -l -w cmd internal tools
 
 test:
-	DIANA_TEST_PG="$(DIANA_TEST_PG)" $(GO) test -count=1 -p 1 ./...
+	DIANA_TEST_PG="$(DIANA_TEST_PG)" $(GO) test -tags $(TAGS) -count=1 -p 1 ./...
 
 migrate: build
 	$(BIN)/diana-db -c $(CONFIG) migrate

@@ -121,12 +121,15 @@ func (p *ProfileData) PutProfileBpList(ctx context.Context, aimeID int64, bpBase
 	return 0, false
 }
 
-// PutProfileRatingLog is put_profile_rating_log. dataVersion and
-// highestRating are passed through as received.
-func (p *ProfileData) PutProfileRatingLog(ctx context.Context, aimeID int64, dataVersion, highestRating any) (int64, bool) {
-	id, ok := p.DB.Upsert(ctx, tRatingLog,
-		jsonx.O("user", aimeID, "dataVersion", dataVersion, "highestRating", highestRating),
-		jsonx.O("highestRating", highestRating))
+// PutProfileRatingLog is put_profile_rating_log. The values are passed
+// through as received. newHighestRating is nil for games before Re:Fresh,
+// which do not send it (ARTEMiS does not save it).
+func (p *ProfileData) PutProfileRatingLog(ctx context.Context, aimeID int64, dataVersion, highestRating, newHighestRating any) (int64, bool) {
+	ratings := jsonx.O("highestRating", highestRating)
+	if newHighestRating != nil {
+		ratings.Set("newHighestRating", newHighestRating)
+	}
+	id, ok := p.DB.Upsert(ctx, tRatingLog, withKV(ratings, "user", aimeID, "dataVersion", dataVersion), ratings)
 	if !ok {
 		p.Log.Warnf("put_profile_rating_log: failed to update rating log! aime_id %d data_version %s highest_rating %s", aimeID, jsonx.ToStr(dataVersion), jsonx.ToStr(highestRating))
 		return 0, false

@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/color"
 	"testing"
+
+	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
 )
 
 // sceneChunk is one chunk of a SurfRide scene.
@@ -105,19 +107,19 @@ func TestLogoVersion(t *testing.T) {
 
 func TestTrimAndMirror(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 6, 5))
-	if _, err := trim(img, 1); err == nil {
+	if _, err := imgcodec.Trim(img, 1); err == nil {
 		t.Error("an empty picture should fail")
 	}
 	img.SetNRGBA(1, 2, color.NRGBA{1, 0, 0, 255})
 	img.SetNRGBA(3, 3, color.NRGBA{2, 0, 0, 1})
-	got, err := trim(img, 1)
+	got, err := imgcodec.Trim(img, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Rect != image.Rect(0, 0, 3, 2) || px(got, 0, 0)[0] != 1 || px(got, 2, 1)[0] != 2 {
 		t.Errorf("trim: %v %v", got.Rect, got.Pix)
 	}
-	if got, err := trim(img, 2); err != nil || got.Rect != image.Rect(0, 0, 1, 1) {
+	if got, err := imgcodec.Trim(img, 2); err != nil || got.Rect != image.Rect(0, 0, 1, 1) {
 		t.Errorf("trim without the shadow: %v %v", got, err)
 	}
 	if m := mirror(got); px(m, 2, 0)[0] != 1 || px(m, 0, 1)[0] != 2 {

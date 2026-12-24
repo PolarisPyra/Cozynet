@@ -26,3 +26,11 @@ func (c *CozynetData) PutNameplate(ctx context.Context, version int64, optID any
 	}
 	return id, true
 }
+
+// PutInterface stores the file name of a picture from the game's interface
+// (not in ARTEMiS).
+func (c *CozynetData) PutInterface(ctx context.Context, version int64, kind, key, imagePath string) (int64, bool) {
+	return c.DB.Upsert(ctx, "cozynet_static_ongeki_interface",
+		jsonx.O("version", version, "kind", kind, "key", key, "imagePath", imagePath),
+		jsonx.O("imagePath", imagePath))
+}

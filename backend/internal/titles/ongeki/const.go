@@ -15,6 +15,7 @@ const (
 	VerOngekiBright       = 6
 	VerOngekiBrightMemory = 7
 	VerOngekiRefresh      = 8
+	VerOngekiRefreshAct2  = 9 // not in ARTEMiS
 )
 
 // EvtTypes is the EVT_TYPES enum: name to value (Enum numbering starts at 1).
@@ -117,6 +118,7 @@ var VersionNames = []string{
 	"ONGEKI bright",
 	"ONGEKI bright MEMORY",
 	"ONGEKI Re:Fresh",
+	"ONGEKI Re:Fresh Act.2",
 }
 
 // GameVerToString is game_ver_to_string. Like the Python tuple index it

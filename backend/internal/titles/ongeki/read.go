@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"os"
 	"path/filepath"
@@ -323,6 +324,7 @@ var cardVersionIDs = map[int64]int64{
 	1035: VerOngekiBrightMemory,
 	1045: VerOngekiBrightMemory,
 	1050: VerOngekiRefresh,
+	1060: VerOngekiRefreshAct2,
 }
 
 // Reader is OngekiReader.
@@ -351,7 +353,8 @@ func ReadData(ctx context.Context, env *title.Env, log *logging.Logger, args tit
 // NewReader is OngekiReader.__init__. An unknown version was logged and
 // exit(1)ed; it is an error here.
 func NewReader(ctx context.Context, data *Data, hmacKey string, log *logging.Logger, args title.ReaderArgs) (*Reader, error) {
-	r := &Reader{Data: data, HmacKey: hmacKey, Log: log, Version: int64(args.Version), BinDir: args.BinDir, OptDir: args.OptDir, ctx: ctx, bar: progress.From(ctx)}
+	r := &Reader{Data: data, HmacKey: hmacKey, Log: log, Version: int64(args.Version), BinDir: args.BinDir, OptDir: args.OptDir, ctx: ctx, bar: progress.From(ctx),
+		paths: map[string]map[int64]string{}}
 	// game_ver_to_string indexed a tuple: negative versions count from the end
 	idx := args.Version
 	if idx < 0 {
@@ -426,7 +429,7 @@ func readXMLFile(p string) (*xnode, error) {
 
 // Read is read().
 func (r *Reader) Read() error {
-	for _, d := range []string{"card", "jacket", "userplate"} {
+	for _, d := range []string{"card", "jacket", "userplate", kindLogo, kindBadge} {
 		if err := os.MkdirAll(ImgDir+"/"+d, 0o755); err != nil {
 			return err
 		}
@@ -443,16 +446,20 @@ func (r *Reader) Read() error {
 	// terrible hack that's basically
 	// - traverse up bin_dir until it hits mu3_Data
 	// - traverse down to get the root assets dir, since it's not in A000
-	var gameAssets string
+	var gameData, gameAssets string
 	if r.BinDir != "" {
 		dir, err := streamingAssetsRoot(r.BinDir)
 		if err != nil {
 			return err
 		}
+		gameData = dir
 		gameAssets = filepath.Join(dir, "StreamingAssets", "assets")
 	}
 
 	total := len(assetBundles(gameAssets))
+	if gameData != "" {
+		total += len(interfaceSprites)
+	}
 	for _, dir := range dataDirs {
 		for _, sub := range []string{"event", "music", "card", "reward", "nameplate"} {
 			_ = walkDirs(dir+"/"+sub, func(string, string) error {
@@ -485,6 +492,9 @@ func (r *Reader) Read() error {
 		if err := r.ExtractAssets(gameAssets); err != nil {
 			return err
 		}
+	}
+	if gameData != "" {
+		r.ReadInterface(gameData)
 	}
 	return r.savePaths()
 }
@@ -971,6 +981,8 @@ func (r *Reader) ExtractAssets(assetsDir string) error {
 		return nil
 	}
 	r.Log.Infof("Reading assets from %s", assetsDir)
+	pictures := imgcodec.NewQueue()
+	defer pictures.Wait()
 	for _, f := range assetBundles(assetsDir) {
 		env, err := unity.LoadFile(filepath.Join(assetsDir, f))
 		if err != nil {
@@ -980,7 +992,7 @@ func (r *Reader) ExtractAssets(assetsDir string) error {
 		}
 		for _, o := range env.Objects() {
 			if o.ClassID == unity.ClassTexture2D {
-				r.extractTexture(o)
+				r.extractTexture(o, pictures)
 			}
 		}
 		r.bar.Add(1)
@@ -1000,7 +1012,7 @@ func (r *Reader) savePaths() error {
 }
 
 // extractTexture is the body of extract_assets' Texture2D loop.
-func (r *Reader) extractTexture(o *unity.Object) {
+func (r *Reader) extractTexture(o *unity.Object, pictures *imgcodec.Queue) {
 	t, err := o.Read()
 	if err != nil {
 		r.Log.Warnf("Could not read texture %d in %s: %v", o.PathID, o.File.Name, err)
@@ -1023,30 +1035,26 @@ func (r *Reader) extractTexture(o *unity.Object) {
 		return
 	}
 	filename := assetname.Hash(r.HmacKey, mName+".webp")
-	file := ImgDir + "/" + assetType + "/" + filename
-	if !pyExists(file) {
+	pictures.Add(ImgDir+"/"+assetType+"/"+filename, func() (*image.NRGBA, error) {
 		img, err := unity.TextureImage(o)
-		if err != nil {
-			r.Log.Warnf("Could not extract %s: %v", mName, err)
-			return
+		if err == nil && assetType == "userplate" {
+			img = unpackUserPlate(img)
 		}
-		b, err := imgcodec.EncodeWebP(img)
-		if err == nil {
-			err = imgcodec.Save(file, b)
-		}
-		if err != nil {
-			r.Log.Warnf("Could not save %s: %v", mName, err)
-			return
-		}
-		r.Log.Infof("Extracted %s", mName)
-	}
-	if r.paths == nil {
-		r.paths = map[string]map[int64]string{}
-	}
-	if r.paths[assetType] == nil {
-		r.paths[assetType] = map[int64]string{}
-	}
-	r.paths[assetType][id] = filename
+		return img, err
+	},
+		func(saved bool, err error) {
+			if err != nil {
+				r.Log.Warnf("Could not extract %s: %v", mName, err)
+				return
+			}
+			if saved {
+				r.Log.Infof("Extracted %s", mName)
+			}
+			if r.paths[assetType] == nil {
+				r.paths[assetType] = map[int64]string{}
+			}
+			r.paths[assetType][id] = filename
+		})
 }
 
 // ReadOptInfo is read_opt_info: the database id of the option folder, or

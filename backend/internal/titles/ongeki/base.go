@@ -853,13 +853,18 @@ func (b *OngekiBase) HandleUpsertUserAllApiRequest(ctx context.Context, data *js
 
 	if pyIn("userRatinglogList", upsert) {
 		for _, x := range pyIter(pyItem(upsert, "userRatinglogList")) {
-			b.Data.Profile.PutProfileRatingLog(ctx, uid, pyItem(x, "dataVersion"), pyItem(x, "highestRating"))
+			var newHighest any
+			if pyIn("newHighestRating", x) {
+				newHighest = pyItem(x, "newHighestRating")
+			}
+			b.Data.Profile.PutProfileRatingLog(ctx, uid, pyItem(x, "dataVersion"), pyItem(x, "highestRating"), newHighest)
 		}
 	}
 
 	eachDict(upsert, "userBossList", func(x *jsonx.Obj) { b.Data.Item.PutBoss(ctx, uid, x) })
 	eachDict(upsert, "userTechCountList", func(x *jsonx.Obj) { b.Data.Score.PutTechCount(ctx, uid, x) })
-	eachDict(upsert, "userScenerioList", func(x *jsonx.Obj) { b.Data.Item.PutScenerio(ctx, uid, x) })
+	// ARTEMiS looks for "userScenerioList", which no game sends
+	eachDict(upsert, "userScenarioList", func(x *jsonx.Obj) { b.Data.Item.PutScenerio(ctx, uid, x) })
 	eachDict(upsert, "userTradeItemList", func(x *jsonx.Obj) { b.Data.Item.PutTradeItem(ctx, uid, x) })
 	eachDict(upsert, "userEventMusicList", func(x *jsonx.Obj) { b.Data.Item.PutEventMusic(ctx, uid, x) })
 	eachDict(upsert, "userTechEventList", func(x *jsonx.Obj) {

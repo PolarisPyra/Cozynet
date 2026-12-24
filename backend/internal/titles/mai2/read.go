@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"io/fs"
 	"os"
@@ -589,8 +590,7 @@ func assetBundleImageName(name string) (assetType, assetID string, ok bool) {
 // extractAssetBundleImages is extract_asset_bundle_images: every chara,
 // frame, icon, jacket and plate Sprite in the AssetBundleImages folder is
 // rendered and saved as titles/mai2/img/{type}/{name}.webp, unless it is
-// already there. Jackets are kept for SetJackets. The WebP files are lossless
-// (Pillow wrote lossy quality 85). Python stopped the import on the first
+// already there. Jackets are kept for SetJackets. Python stopped the import on the first
 // broken sprite or bad jacket id; this logs a warning and goes on with the
 // next one.
 func (r *reader) extractAssetBundleImages(dir string) {
@@ -611,15 +611,17 @@ func (r *reader) extractAssetBundleImages(dir string) {
 	if len(objects) == 0 {
 		r.bar.Add(files)
 	}
+	pictures := imgcodec.NewQueue()
+	defer pictures.Wait()
 	for i, o := range objects {
 		if o.ClassID == unity.ClassSprite {
-			r.extractSprite(o)
+			r.extractSprite(o, pictures)
 		}
 		r.bar.Add((i+1)*files/len(objects) - i*files/len(objects))
 	}
 }
 
-func (r *reader) extractSprite(o *unity.Object) {
+func (r *reader) extractSprite(o *unity.Object, pictures *imgcodec.Queue) {
 	s, err := o.Read()
 	if err != nil {
 		r.log.Warnf("Could not read sprite %d in %s: %v", o.PathID, o.File.Name, err)
@@ -636,30 +638,23 @@ func (r *reader) extractSprite(o *unity.Object) {
 	}
 	name := assetname.Hash(r.hmacKey, mName) + ".webp"
 	file := "titles/mai2/img/" + assetType + "/" + name
-	if !exists(file) {
-		img, err := unity.SpriteImage(o)
+	pictures.Add(file, func() (*image.NRGBA, error) { return unity.SpriteImage(o) }, func(saved bool, err error) {
 		if err != nil {
 			r.log.Warnf("Could not extract %s: %v", mName, err)
 			return
 		}
-		b, err := imgcodec.EncodeWebP(img)
-		if err == nil {
-			err = imgcodec.Save(file, b)
+		if saved {
+			r.log.Infof("Extracted %s -> %s", mName, name)
 		}
-		if err != nil {
-			r.log.Warnf("Could not save %s: %v", mName, err)
-			return
+		if assetType == "jacket" {
+			id, err := parsePyInt(assetID)
+			if err != nil {
+				r.log.Warnf("Invalid asset ID found for %s: %s", mName, assetID)
+				return
+			}
+			r.jackets[id] = name
 		}
-		r.log.Infof("Extracted %s -> %s", mName, name)
-	}
-	if assetType == "jacket" {
-		id, err := parsePyInt(assetID)
-		if err != nil {
-			r.log.Warnf("Invalid asset ID found for %s: %s", mName, assetID)
-			return
-		}
-		r.jackets[id] = name
-	}
+	})
 }
 
 // tableRow is one line of an old maimai table (a dict of str).

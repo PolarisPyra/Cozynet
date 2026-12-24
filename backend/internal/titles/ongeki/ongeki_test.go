@@ -476,7 +476,7 @@ func TestUpsertUserAllReadBack(t *testing.T) {
 	}
 
 	_, body = call(t, h, "/SDDT/145/GetUserOptionApi", u(`{"userId": %d}`))
-	expect(t, "option", body, u(`{"userId": %d, "userOption": {"optionSet": 0, "speed": 15, "mirror": 0, "judgeTiming": 2, "judgeAdjustment": 0, "abort": 0, "tapSound": 0, "volGuide": 0, "volAll": 10, "volTap": 10, "volCrTap": 10, "volHold": 10, "volSide": 10, "volFlick": 10, "volBell": 10, "volEnemy": 10, "volSkill": 10, "volDamage": 10, "colorField": 0, "colorLaneBright": 0, "colorLane": 0, "colorSide": 0, "effectDamage": 0, "effectPos": 0, "judgeDisp": 0, "judgePos": 0, "judgeBreak": 0, "judgeHit": 0, "platinumBreakDisp": 0, "judgeCriticalBreak": 0, "matching": 0, "dispPlayerLv": 1, "dispRating": 1, "dispBP": 1, "headphone": 0, "stealthField": 0, "colorWallBright": 0, "effectAttack": 1}}`))
+	expect(t, "option", body, u(`{"userId": %d, "userOption": {"optionSet": 0, "speed": 15, "mirror": 0, "judgeTiming": 2, "judgeAdjustment": 0, "abort": 0, "tapSound": 0, "volGuide": 0, "volAll": 10, "volTap": 10, "volCrTap": 10, "volHold": 10, "volSide": 10, "volFlick": 10, "volBell": 10, "volEnemy": 10, "volSkill": 10, "volDamage": 10, "colorField": 0, "colorLaneBright": 0, "colorLane": 0, "colorSide": 0, "effectDamage": 0, "effectPos": 0, "judgeDisp": 0, "judgePos": 0, "judgeBreak": 0, "judgeHit": 0, "platinumBreakDisp": 0, "judgeCriticalBreak": 0, "matching": 0, "dispPlayerLv": 1, "dispRating": 1, "dispBP": 1, "headphone": 0, "stealthField": 0, "colorWallBright": 0, "effectAttack": 1, "fieldWall": 0}}`))
 
 	_, body = call(t, h, "/SDDT/145/GetUserActivityApi", u(`{"userId": %d, "kind": 1}`))
 	acts := jsonx.AsList(mustObj(t, body).Get("userActivityList"))
@@ -523,7 +523,7 @@ func TestUpsertUserAllReadBack(t *testing.T) {
 	expect(t, "recent rating", body, u(`{"userId": %d, "length": 1, "userRecentRatingList": [{"musicId": 1, "difficultId": 3, "romVersionCode": "1045000", "score": 1007500}]}`))
 
 	_, body = call(t, h, "/SDDT/145/GetUserRatinglogApi", u(`{"userId": %d}`))
-	expect(t, "rating log", body, u(`{"userId": %d, "length": 1, "userRatinglogList": [{"highestRating": 1300, "dataVersion": "1.45.00"}]}`))
+	expect(t, "rating log", body, u(`{"userId": %d, "length": 1, "userRatinglogList": [{"highestRating": 1300, "dataVersion": "1.45.00", "newHighestRating": 0}]}`))
 
 	_, body = call(t, h, "/SDDT/145/GetUserPreviewApi", u(`{"userId": %d}`))
 	expect(t, "preview", body, u(`{"userId": %d, "isLogin": false, "lastLoginDate": "2026-12-01 10:05:00", "userName": "ＴＥＳＴ", "reincarnationNum": 0, "level": 12, "exp": 3456, "playerRating": 1234, "lastGameId": "SDDT", "lastRomVersion": "1.45.00", "lastDataVersion": "1.45.00", "lastPlayDate": "2026-12-01 10:05:00", "nameplateId": 100001, "trophyId": 1001, "cardId": 100002, "dispPlayerLv": 1, "dispRating": 1, "dispBP": 1, "headphone": 0, "banStatus": 0, "isWarningConfirmed": true}`))
@@ -590,5 +590,58 @@ func TestEventRankingTies(t *testing.T) {
 		if got[first] != 1 || got[second] != 2 {
 			t.Errorf("%s ranking: first user %d, second user %d; want 1 and 2", name, got[first], got[second])
 		}
+	}
+}
+
+// TestAct2 checks what Re:Fresh Act.2 has over the first Re:Fresh: its own
+// version, the profile of the earlier one, and the fields it added.
+func TestAct2(t *testing.T) {
+	for romVersion, want := range map[int]int{150: VerOngekiRefresh, 155: VerOngekiRefresh, 160: VerOngekiRefreshAct2, 165: VerOngekiRefreshAct2} {
+		if got := InternalVersion(romVersion); got != want {
+			t.Errorf("InternalVersion(%d) = %d, want %d", romVersion, got, want)
+		}
+	}
+
+	data, d := testDB(t)
+	uid, ac := newUser(t, data, d)
+	_, h := newTestServlet(t, "", data)
+	ctx := context.Background()
+	u := func(s string) string { return fmt.Sprintf(s, uid) }
+
+	call(t, h, "/SDDT/150/UpsertUserAllApi", fmt.Sprintf(upsertTemplate, uid, ac))
+	_, body := call(t, h, "/SDDT/160/GetUserDataApi", u(`{"userId": %d}`))
+	if !strings.HasPrefix(body, u(`{"userId": %d, "userData": {"userName": "ＴＥＳＴ", `)) {
+		t.Fatalf("Act 2 does not see the Re:Fresh profile: %.200s", body)
+	}
+
+	save := fmt.Sprintf(upsertTemplate, uid, ac)
+	for _, r := range [][2]string{
+		{`"colorWallBright": 0}`, `"colorWallBright": 0, "fieldWall": 3}`},
+		{`[{"dataVersion": "1.45.00", "highestRating": 1300}]`, `[{"dataVersion": "1.60.00", "highestRating": 1300, "newHighestRating": 17250}],
+  "userScenarioList": [{"scenarioId": 4, "playCount": 2}]`},
+	} {
+		if !strings.Contains(save, r[0]) {
+			t.Fatalf("the template has no %s", r[0])
+		}
+		save = strings.Replace(save, r[0], r[1], 1)
+	}
+	_, body = call(t, h, "/SDDT/160/UpsertUserAllApi", save)
+	expect(t, "upsert", body, `{"returnCode": 1, "apiName": "upsertUserAll"}`)
+
+	_, body = call(t, h, "/SDDT/160/GetUserOptionApi", u(`{"userId": %d}`))
+	if !strings.Contains(body, `"fieldWall": 3`) {
+		t.Errorf("option: %s", body)
+	}
+	_, body = call(t, h, "/SDDT/160/GetUserRatinglogApi", u(`{"userId": %d}`))
+	if !strings.Contains(body, `"newHighestRating": 17250`) {
+		t.Errorf("rating log: %s", body)
+	}
+	_, body = call(t, h, "/SDDT/160/GetUserScenarioApi", u(`{"userId": %d}`))
+	if !strings.Contains(body, `"scenarioId": 4`) {
+		t.Errorf("scenario: %s", body)
+	}
+	row := d.One(ctx, `SELECT max(version) AS v FROM ongeki_profile_data WHERE "user" = $1`, uid)
+	if jsonx.ToInt(row.Get("v")) != VerOngekiRefreshAct2 {
+		t.Errorf("saved as version %v", row.Get("v"))
 	}
 }

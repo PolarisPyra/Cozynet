@@ -9,8 +9,12 @@ import (
 // that are there. Until it is complete its name starts with a dot.
 func Save(file string, b []byte) error {
 	part := filepath.Join(filepath.Dir(file), "."+filepath.Base(file)+".part")
-	if err := os.WriteFile(part, b, 0o644); err != nil {
-		return err
+	err := os.WriteFile(part, b, 0o644)
+	if err == nil {
+		err = os.Rename(part, file)
 	}
-	return os.Rename(part, file)
+	if err != nil {
+		os.Remove(part)
+	}
+	return err
 }

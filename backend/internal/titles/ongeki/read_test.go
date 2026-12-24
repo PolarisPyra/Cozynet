@@ -175,8 +175,8 @@ func TestReader(t *testing.T) {
 
 func TestReaderErrors(t *testing.T) {
 	log := logging.New("", "", "ongeki-read-test", logging.Warn)
-	if _, err := NewReader(context.Background(), NewData(&store.Data{}), "key", log, title.ReaderArgs{Version: 9}); err == nil {
-		t.Fatal("version 9 accepted")
+	if _, err := NewReader(context.Background(), NewData(&store.Data{}), "key", log, title.ReaderArgs{Version: len(VersionNames)}); err == nil {
+		t.Fatal("unknown version accepted")
 	}
 	// game_ver_to_string accepted negative indexes.
 	if _, err := NewReader(context.Background(), NewData(&store.Data{}), "key", log, title.ReaderArgs{Version: -1}); err != nil {

@@ -54,6 +54,19 @@ func LoadFile(path string) (*Env, error) {
 	return e, e.load(path)
 }
 
+// LoadFiles loads several files into one environment, so that they find each
+// other: a player's assets files keep their pictures in a .resS file next to
+// them and use sprites of other assets files.
+func LoadFiles(paths ...string) (*Env, error) {
+	e := newEnv()
+	for _, p := range paths {
+		if err := e.load(p); err != nil {
+			return nil, err
+		}
+	}
+	return e, nil
+}
+
 // folderFiles lists the files under dir the way UnityPy's fsspec walk does:
 // dir itself may be a symlink to a directory, but a symlink below it is
 // listed as a file, not followed. The paths are sorted.
