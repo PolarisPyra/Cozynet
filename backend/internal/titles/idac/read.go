@@ -31,7 +31,8 @@ var (
 
 // Read is IDACReader. --optfolder imports a profile JSON (a file, or a folder
 // with idac_profile.json) into the player whose access code is in --extra.
-// --binfolder reads the time release data in the game folder or another one;
+// --binfolder reads the time release data and the names and pictures of cars,
+// courses and items in the game folder, or time release data from elsewhere;
 // --extra may name the release of the unversioned file (340 = 3.40).
 func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.ReaderArgs) error {
 	name, ok := VersionNames[args.Version]
@@ -53,6 +54,15 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 		}
 		if err := readTimeRelease(ctx, env.Data.DB, log, args.BinDir, release); err != nil {
 			return err
+		}
+		if args.Version == VerSeason6 { // the older games have other tables
+			cfg, err := LoadConfig(env.CfgDir)
+			if err != nil {
+				return err
+			}
+			if err := readNames(ctx, env.Data.DB, log, args.BinDir, args.Version, cfg.AssetHmacKey()); err != nil {
+				return err
+			}
 		}
 	}
 	if args.OptDir != "" {

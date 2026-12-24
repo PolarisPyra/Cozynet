@@ -99,6 +99,8 @@ Same flags as Python's `read.py`:
 
 For Initial D, `--binfolder` stores the `TimeReleaseData*.bin` files found below the folder, which say when
 cars, courses and events open. `--extra 340` names the version of the file without one in its name (default 341).
+With `--version 5` it also reads the names and pictures of cars, parts, courses, avatar items, titles, music and so on
+from the game's pak files into the `cozynet_static_idac_*` tables for the website.
 `--optfolder` imports a player's profile in ARTEMiS' JSON format. See `docs/idac.md`.
 
 `data/cm/MU3` holds the two CSV files the Card Maker reader needs for O.N.G.E.K.I. gachas.
@@ -153,6 +155,8 @@ under the working directory and records their file names in the static tables:
   `StreamingAssets/assets`.
 - maimai DX: characters, frames, icons, jackets and plates, rendered from the Sprite
   objects in `AssetBundleImages`.
+- Initial D THE ARCADE: everything its tables name (cars, courses, avatar items, titles and so on), read from the
+  textures in the game's pak files.
 
 The Unity reader (`internal/unity`) is a port of the parts of UnityPy 1.23 the importers
 need. It decodes uncompressed textures and BC1–BC7; a texture in another format (ETC,

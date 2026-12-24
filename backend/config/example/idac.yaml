@@ -20,3 +20,6 @@ timetrial:
 
 team:                          # 3.x only
   max_members: 10
+
+read:
+  asset_hmac_key: ""           # hashes the names of the imported pictures

@@ -11,6 +11,9 @@ func TestMissingAssetKey(t *testing.T) {
 	if p, missing := missingAssetKey("SDHD", dir); !missing || p != filepath.Join(dir, "chuni.yaml") {
 		t.Fatalf("SDHD without chuni.yaml: got %q %v", p, missing)
 	}
+	if _, missing := missingAssetKey("SDGT", dir); missing { // plain names are fine
+		t.Error("SDGT does not need idac.yaml")
+	}
 	if _, missing := missingAssetKey("SDED", dir); missing {
 		t.Fatal("card maker does not hash image names")
 	}

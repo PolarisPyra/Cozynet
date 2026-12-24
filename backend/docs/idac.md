@@ -42,6 +42,56 @@ This stores the `TimeReleaseData*.bin` files found below the folder. If you have
   data in the game.
 - The client loads the announcement pictures from their URLs, which are on Sega's server.
 
+## Names and pictures for the website
+
+With `--version 5`, the same import reads the game's paks (`GameProject-WindowsNoEditor.pak` and its update
+`GameProject-WindowsNoEditor_0_P.pak`) into tables for Cozynet, and writes the pictures to
+`titles/idac/img/<folder>/<imagePath>` as WebP: 5,440 files, 386 MB for 3.41. ARTEMiS has no static tables for this
+game, so they follow the naming of the other tables Cozynet added: `cozynet_static_<game>_<thing>`. Tables that come
+from ARTEMiS keep its names (`chuni_static_music`). The rows' `version` is the one given with `--version`.
+
+| Table `cozynet_static_idac_` | Id | Saved as |
+| --- | --- | --- |
+| `car` | `carId` | the low 16 bits of `style_car_id` (`style_car_id & 65535`); the high bits are the tuning style, 0 to 2 |
+| `car_color` | `carId`, `colorNumber` | `idac_user_car.color` |
+| `car_part` | `carId`, `partId` | the parts in `idac_user_car`; `isSet` for `parts_set_equip_list` |
+| `course` | `courseId` | `course_id`: course * 4 + direction * 2. Day and night are not part of it |
+| `avatar` | `category`, `itemId` | the columns of `idac_profile_avatar`; `category` is the column's name |
+| `title` | `titleId` | `idac_profile.mytitle_id` |
+| `music` | `musicId`, `rewardId` | `musicId` is the time release data's `music_id`; `bgm_id`, see below |
+| `chapter`, `episode` | `chapterId`, `episodeId` | `chapter` and `episode` in `idac_user_story*` |
+| `item` | `category`, `itemId` | everything else, see below |
+
+The picture folders are `car`, `course`, `avatar`, `title`, `music`, `chapter` and the categories of `item`:
+
+| `category` | Saved as |
+| --- | --- |
+| `papercup`, `tachometer`, `aura`, `aura_color`, `start_menu_bg`, `keyholder` | `idac_profile.<category>_id` and the lists in `idac_profile_stock` |
+| `dx_color`, `under_neon` | `idac_profile_stock.<category>_list` |
+| `stamp` | `idac_profile.stamp_key_assign_0` to `_3`, `stamp_list` |
+| `story_rank`, `time_trial_rank`, `online_battle_rank`, `store_battle_rank`, `theory_rank`, `grade` | the same columns of `idac_profile_rank`; `minValue` is the experience a level starts at |
+| `pride_group` | `idac_profile_rank.pride_group_id`, only pictures |
+| `eval` | `eval_id` of time trials and challenges |
+| `skill_level` | the level of a course's `skill_level_exp`, which starts at `minValue` |
+| `course_reputation` | the level of `idac_user_theory_course.run_count`, which starts at `minValue` |
+| `partner`, `fellowship_lv` | `partner_id` and `fellowship_lv` in `idac_user_theory_partner` |
+| `reward_category` | `idac_user_ticket.ticket_id` |
+| `store_battle_policy` | `idac_profile_config.store_battle_policy` |
+| `team_sticker`, `league_rank` | `sticker_id` and `league_rank_id` in `idac_team` |
+| `part_category`, `parts_maker` | `categoryId` and `makerId` of `car_part`; makers only have a picture, their logo |
+
+- Every car, course, chapter, song and part in the 3.41 time release data has a name. Where the id 0 has no row
+  (titles, team stickers, partners, pride groups), it means that nothing is chosen. The import fails when the game has
+  something it can't name, for example a new course: add its number to `courseNumbers` in `gamedata.go`.
+- `imagePath` is null where the game has no picture: rivals' cars, "nothing worn", the guest's rank.
+- `aura_line_id` has no names. It is the strength of the aura, 0 to 10.
+- Not checked against a played profile yet: whether `bgm_id` is the `musicId` or the `rewardId`. The table has both.
+- The avatar pictures are the game's icons in the item's color. The team stickers are without the text the game
+  writes on some of them.
+- The update pak's index is encrypted, but not its files. `internal/unreal/walk.go` finds them without the index.
+- With `read.asset_hmac_key` in `idac.yaml` the file names are hashed as in the other games. `cdn.paths.idac` in
+  `core.yaml` is the CDN folder the pictures are uploaded to; without it they stay in `titles/`.
+
 ## Rules that are Diana's own
 
 The client shows what the server decides, so these are guesses and easy to change in `team.go`:

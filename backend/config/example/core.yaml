@@ -101,3 +101,4 @@ cdn:
     chuni: ""       # e.g. /myzone/client/assets/chunithm (Bunny paths start with the zone name)
     ongeki: ""
     mai2: ""
+    idac: ""
