@@ -11,16 +11,31 @@ ARTEMiS has nothing after Season 2. The 3.41 request and reply layouts were read
 are sent as zero, unknown ones are dropped. Versions between 1.71 and 3.40 get the same format, which may not
 fit them.
 
-**The 3.x part has not been run against the game.** It is covered by tests that send requests in the client's
-layout.
+**Only the boot has been run against the game** (3.41: configuration, time release data and bookkeeping). The rest
+of the 3.x part is covered by tests that send requests in the client's layout.
 
 ## Setup
 
 1. Copy `config/example/idac.yaml` and set `matching_host` to the address cabinets reach the server at.
 2. Open UDP `port_echo1` and `port_echo2`. `server.listen_address` must not be 127.0.0.1.
-3. Import the game's time release data, or the client falls back to the data it ships with:
+3. Register the keychip with the country the game is set to. An export client gets no server address when
+   ALL.Net answers JPN, which is also the answer for an unregistered keychip.
 
-       bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/InitialD_Game
+## Time release data
+
+This is what is out: cars, courses, story chapters, parts, music, menus, announcements and the battle balance.
+Diana ships with the data of 2026-12-24 for 3.41 (`internal/titles/idac/data`), so 3.41 needs no import. To use newer
+data, or data for an older version:
+
+    bin/diana-read --config config --game SDGT --version 5 --binfolder /path/to/20270101_timeRelease_v0341.json
+
+- The date in the file name is the data's number. The `TimeReleaseData*.bin` files of the game have a number of
+  their own (561 for 3.41), so dated files always win over them.
+- A cabinet gets the newest data for its version, or else for the version before it. An import never replaces
+  newer data.
+- The client asks for the data at boot when the number differs from the one it has saved. With number 0 it uses the
+  data in the game.
+- The client loads the announcement pictures from their URLs, which are on Sega's server.
 
 ## Rules that are Diana's own
 

@@ -31,8 +31,8 @@ var (
 
 // Read is IDACReader. --optfolder imports a profile JSON (a file, or a folder
 // with idac_profile.json) into the player whose access code is in --extra.
-// --binfolder reads the TimeReleaseData files of the game folder; --extra may
-// name the release of the unversioned one (340 = 3.40).
+// --binfolder reads the time release data in the game folder or another one;
+// --extra may name the release of the unversioned file (340 = 3.40).
 func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.ReaderArgs) error {
 	name, ok := VersionNames[args.Version]
 	if !ok {
@@ -113,8 +113,9 @@ func readProfile(ctx context.Context, d *Data, log *logging.Logger, path, access
 	return nil
 }
 
-// readTimeRelease finds the TimeReleaseData files below dir and stores them by
-// game version.
+// readTimeRelease finds the time release data below dir (or the one file dir
+// names) and stores it by game version: the game's TimeReleaseData*.bin and
+// released JSON (20261224_timeRelease_v0341.json). Newer data is kept.
 func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir string, release int) error {
 	found := 0
 	err := filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
@@ -122,30 +123,43 @@ func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir str
 			return err
 		}
 		m := reTimeRelease.FindStringSubmatch(e.Name())
-		if m == nil || e.IsDir() {
+		ver, number, released := releasedName(e.Name())
+		if m == nil && !released || e.IsDir() {
 			return nil
-		}
-		ver := release
-		if m[1] != "" {
-			ver, _ = strconv.Atoi(m[1])
 		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		number, data, err := parseTimeRelease(raw)
+		var data *jsonx.Obj
+		if released {
+			data, err = parseReleased(raw)
+		} else {
+			if ver = release; m[1] != "" {
+				ver, _ = strconv.Atoi(m[1])
+			}
+			number, data, err = parseTimeRelease(raw)
+		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
+		}
+		found++
+		have, err := d.QueryOne(ctx, `SELECT "number" FROM idac_static_data WHERE kind = 'timerelease' AND "version" = $1`, ver)
+		if err != nil {
+			return err
+		}
+		if have != nil && have.Int("number") > number {
+			log.Infof("Time release data for %d.%02d: kept number %d, %s is older (%d)", ver/100, ver%100, have.Int("number"), e.Name(), number)
+			return nil
 		}
 		if _, err := d.UpsertE(ctx, "idac_static_data", jsonx.O("kind", "timerelease", "version", ver, "number", number, "data", data), nil); err != nil {
 			return err
 		}
 		log.Infof("Time release data for %d.%02d (number %d)", ver/100, ver%100, number)
-		found++
 		return nil
 	})
 	if err == nil && found == 0 {
-		err = fmt.Errorf("no TimeReleaseData*.bin below %s", dir)
+		err = fmt.Errorf("no TimeReleaseData*.bin or <date>_timeRelease_v<version>.json in %s", dir)
 	}
 	return err
 }

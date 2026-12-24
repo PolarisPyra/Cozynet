@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -63,6 +64,76 @@ func timeRelease(ver int) (*jsonx.Obj, error) {
 		return nil, err
 	}
 	return jsonx.DecodeObj(b)
+}
+
+// release is time release data the client can download: number tells it whether
+// it already has it.
+type release struct {
+	ver    int
+	number int64
+	data   *jsonx.Obj
+}
+
+// newer reports whether r replaces o: a later game version, else a higher number.
+func (r release) newer(o release) bool {
+	if r.ver != o.ver {
+		return r.ver > o.ver
+	}
+	return r.number > o.number
+}
+
+// reReleased matches the name of released data, 20261224_timeRelease_v0341.json.
+// The date is its number: it grows with every release, and is above the numbers
+// of the files in the game (561 in 3.41).
+var reReleased = regexp.MustCompile(`(?i)^(\d{8})_timeRelease_v(\d{4})\.json$`)
+
+func releasedName(name string) (ver int, number int64, ok bool) {
+	m := reReleased.FindStringSubmatch(name)
+	if m == nil {
+		return 0, 0, false
+	}
+	number, _ = strconv.ParseInt(m[1], 10, 64)
+	ver, _ = strconv.Atoi(m[2])
+	return ver, number, true
+}
+
+// releases are the 3.x files Diana ships with.
+var releases = sync.OnceValues(func() ([]release, error) {
+	files, err := fs.Glob(dataFS, "data/*_timeRelease_v*.json.gz")
+	if err != nil {
+		return nil, err
+	}
+	var out []release
+	for _, f := range files {
+		ver, number, ok := releasedName(strings.TrimSuffix(path.Base(f), ".gz"))
+		if !ok {
+			return nil, errors.New("unexpected file " + f)
+		}
+		b, err := gunzip(f)
+		if err != nil {
+			return nil, err
+		}
+		o, err := parseReleased(b)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, release{ver, number, o})
+	}
+	return out, nil
+})
+
+// parseReleased reads the JSON of released data.
+func parseReleased(raw []byte) (*jsonx.Obj, error) {
+	o, err := jsonx.DecodeObj(bytes.TrimPrefix(raw, []byte("\ufeff")))
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range []string{"car_list", "course_list", "chapter_list"} {
+		if len(o.Objs(k)) == 0 {
+			return nil, errors.New("not time release data: no " + k)
+		}
+	}
+	return o, nil
 }
 
 // eventFile loads data/<kind>/<name>.json with its dates as timestamps.

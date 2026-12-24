@@ -32,20 +32,43 @@ func (s *Season6) HandleBootGetconfigdataRequest(ctx context.Context, data, head
 	}
 	return resp.
 		Set("theory_close_version", "9.99").
-		Set("timerelease_no", s.data.TimeRelease(ctx, deviceVersion(headers), "number").Int("number")).
+		Set("timerelease_no", s.release(ctx, deviceVersion(headers), "number").number).
 		Set("timetrial_event_data", event).
 		Set("cabinet_id", 1)
 }
 
-// HandleBootGettimereleasedataRequest sends the data diana-read imported from
-// the game. Without it timerelease_no is 0 and the client does not ask.
+// release picks the time release data for a device version: the newest of what
+// diana-read imported and what Diana ships with. Number 0 means there is none.
+func (s *Season6) release(ctx context.Context, ver int, col string) release {
+	var best release
+	if row := s.data.TimeRelease(ctx, ver, `"version", "number", `+col); row != nil {
+		best = release{int(row.Int("version")), row.Int("number"), row.Obj("data")}
+	}
+	shipped, err := releases()
+	if err != nil {
+		s.log.Errorf("Time release data: %v", err)
+	}
+	for _, r := range shipped {
+		if r.ver <= ver && r.newer(best) {
+			best = r
+		}
+	}
+	return best
+}
+
+// HandleBootGettimereleasedataRequest sends what is out: cars, courses, story
+// chapters, parts, music, menus, the announcement pictures (the client loads
+// them from their url) and the battle balance. The client asks when
+// timerelease_no is not the number it has; at 0 it uses the game's own data.
 func (s *Season6) HandleBootGettimereleasedataRequest(ctx context.Context, _, headers *jsonx.Obj) any {
-	row := s.data.TimeRelease(ctx, deviceVersion(headers), "data")
-	if row == nil {
+	r := s.release(ctx, deviceVersion(headers), "data")
+	if r.data == nil {
 		s.log.Warnf("No time release data for %d, import it with diana-read --binfolder", deviceVersion(headers))
 		return nil
 	}
-	return jsonx.O("status_code", "0").Update(row.Obj("data"))
+	s.log.Infof("Time release data %d of version %d", r.number, r.ver)
+	// Some of the game's files have "none" as their status.
+	return jsonx.New().Update(r.data).Set("status_code", "0")
 }
 
 // HandleLoginGuestplayRequest starts a play without a card.

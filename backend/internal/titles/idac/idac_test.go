@@ -331,6 +331,30 @@ func TestParseTimeRelease(t *testing.T) {
 	}
 }
 
+func TestReleases(t *testing.T) {
+	rs, err := releases()
+	if err != nil || len(rs) != 1 || rs[0].ver != 341 || rs[0].number != 20261224 {
+		t.Fatalf("got %d files, %v", len(rs), err)
+	}
+	d := rs[0].data
+	for k, n := range map[string]int{"car_list": 140, "course_list": 104, "chapter_list": 28, "annaunce_image": 34, "parts_list": 33, "vs_balance_car": 549} {
+		if got := len(d.Objs(k)); got != n {
+			t.Errorf("%s has %d entries, want %d", k, got, n)
+		}
+	}
+	for _, name := range []string{"timeRelease_v0341.json", "20261224_timeRelease_v0341.json.gz", "20261224_timeRelease_v341.json"} {
+		if _, _, ok := releasedName(name); ok {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if _, err := parseReleased([]byte(`{"car_list":[]}`)); err == nil {
+		t.Error("a file without cars was accepted")
+	}
+	if (release{ver: 341, number: 561}).newer(rs[0]) || !(release{ver: 342, number: 1}).newer(rs[0]) || rs[0].newer(rs[0]) {
+		t.Error("wrong order")
+	}
+}
+
 func TestReader(t *testing.T) {
 	s := testServlet(t, true)
 	ctx, dir := context.Background(), t.TempDir()
@@ -340,7 +364,7 @@ func TestReader(t *testing.T) {
 		}
 	}
 	write("TimeReleaseData.bin", timeReleaseFile(561, `{"status_code":"0","chapter_list":[1]}`))
-	write("TimeReleaseData_v0230.bin", timeReleaseFile(230, `{"chapter_list":[2]}`))
+	write("TimeReleaseData_v0230.bin", timeReleaseFile(230, `{"status_code":"none","chapter_list":[2]}`))
 	code := accessCode()
 	write("idac_profile.json", []byte(`{"idac_profile":[{"id":5,"user":1,"version":1,"username":"Ｉｍｐｏｒｔ","cash":42}],
 		"idac_user_car":[{"style_car_id":30,"car_id":3},{"style_car_id":31,"car_id":3}],"idac_team":[{"name":"x"}],"other":[]}`))
@@ -348,10 +372,31 @@ func TestReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := &player{t: t, s: s, ver: 341}
-	p.want("number", p.call("boot/getconfigdata", "{}").Int("timerelease_no"), 561)
-	p.want("data", jsonx.Dumps(p.call("boot/gettimereleasedata", "{}").Get("chapter_list")), "[1]")
+	release := func(what string, number int64, chapters int) {
+		t.Helper()
+		p.want(what+" number", p.call("boot/getconfigdata", "{}").Int("timerelease_no"), number)
+		p.want(what+" chapters", len(jsonx.AsList(p.call("boot/gettimereleasedata", "{}").Get("chapter_list"))), chapters)
+	}
+	release("shipped", 20261224, 28) // newer than the game's 561
 	p.ver = 240
-	p.want("older data", p.call("boot/getconfigdata", "{}").Int("timerelease_no"), 230)
+	release("older game", 230, 1)
+	p.ver = 341
+
+	released := t.TempDir()
+	path := filepath.Join(released, "20270101_timeRelease_v0341.json")
+	if err := os.WriteFile(path, []byte(`{"car_list":[{"scid":0}],"course_list":[{"course_id":0}],"chapter_list":[{},{}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range []string{path, dir} { // the game's older files do not replace it
+		if err := Read(ctx, s.env, logging.Nop(), title.ReaderArgs{Version: VerSeason6, BinDir: from}); err != nil {
+			t.Fatal(err)
+		}
+		release("imported", 20270101, 2)
+	}
+	if Read(ctx, s.env, logging.Nop(), title.ReaderArgs{Version: VerSeason6, BinDir: t.TempDir()}) == nil {
+		t.Error("an empty folder was accepted")
+	}
+	s.env.Data.DB.Run(ctx, `DELETE FROM idac_static_data`)
 
 	for range 2 { // importing again updates
 		if err := Read(ctx, s.env, logging.Nop(), title.ReaderArgs{Version: VerSeason2, OptDir: dir, Extra: "/work/" + code}); err != nil {
