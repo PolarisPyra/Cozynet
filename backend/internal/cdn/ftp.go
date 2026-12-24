@@ -27,6 +27,7 @@ type Client struct {
 	tp      *textproto.Conn
 	tlsConf *tls.Config // nil: plain FTP
 	timeout time.Duration
+	opts    Options
 }
 
 // Options configure Dial.
@@ -51,7 +52,7 @@ func Dial(o Options) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{host: o.Host, conn: conn, tp: textproto.NewConn(conn), timeout: o.Timeout}
+	c := &Client{host: o.Host, conn: conn, tp: textproto.NewConn(conn), timeout: o.Timeout, opts: o}
 	if _, _, err := c.read(220); err != nil {
 		c.conn.Close()
 		return nil, fmt.Errorf("greeting: %w", err)
@@ -147,11 +148,46 @@ func (c *Client) send(line string) (int, string, error) {
 
 func (c *Client) read(expect int) (int, string, error) {
 	_ = c.conn.SetDeadline(time.Now().Add(c.timeout))
-	code, msg, err := c.tp.ReadResponse(expect)
+	code, msg, err := c.readReply()
+	if err == nil && expect != 0 && code != expect {
+		err = &textproto.Error{Code: code, Msg: msg}
+	}
 	if debug {
 		fmt.Fprintf(os.Stderr, "ftp< %d %s (err=%v)\n", code, msg, err)
 	}
 	return code, msg, err
+}
+
+// readReply reads one reply, which may span lines ("220-..." up to "220 ...").
+// textproto's ReadResponse is not used because it rejects Bunny's 426, which
+// has a tab after the code.
+func (c *Client) readReply() (int, string, error) {
+	line, err := c.tp.ReadLine()
+	if err != nil {
+		return 0, "", err
+	}
+	if len(line) < 3 {
+		return 0, "", fmt.Errorf("ftp: bad reply %q", line)
+	}
+	num, rest := line[:3], line[3:]
+	code, err := strconv.Atoi(num)
+	if err != nil || code < 100 || (rest != "" && !strings.ContainsRune(" \t-", rune(rest[0]))) {
+		return 0, "", fmt.Errorf("ftp: bad reply %q", line)
+	}
+	if rest == "" {
+		return code, "", nil
+	}
+	msg := rest[1:]
+	for more := rest[0] == '-'; more; {
+		if line, err = c.tp.ReadLine(); err != nil {
+			return 0, "", err
+		}
+		if end, ok := strings.CutPrefix(line, num); ok && (end == "" || end[0] == ' ' || end[0] == '\t') {
+			line, more = strings.TrimLeft(end, " \t"), false
+		}
+		msg += "\n" + line
+	}
+	return code, msg, nil
 }
 
 // debug prints the control connection dialogue (DIANA_FTP_DEBUG=1).
@@ -168,7 +204,7 @@ func (c *Client) cmd(expect int, line string) (string, error) {
 		if verb == "PASS" {
 			line = "PASS ****"
 		}
-		return "", fmt.Errorf("%s: %d %s", line, code, msg)
+		return "", &ReplyError{Cmd: line, Code: code, Msg: msg}
 	}
 	return msg, nil
 }
@@ -253,9 +289,26 @@ func (p *pendingTLS) Write(b []byte) (int, error) {
 	return p.Conn.Write(b)
 }
 
-// transfer runs a command that uses a data connection: fn reads or
-// writes it; the 226 reply is read after it is closed.
-func (c *Client) transfer(line string, fn func(net.Conn) error) error {
+// endUpload tells the server that the file is complete but keeps the
+// connection open. Closing it with TLS session tickets unread would reset
+// it, and the server then drops the file (426).
+func endUpload(dc net.Conn) error {
+	if p, ok := dc.(*pendingTLS); ok {
+		if err := p.CloseWrite(); err != nil {
+			return err
+		}
+		dc = p.NetConn()
+	}
+	if t, ok := dc.(*net.TCPConn); ok {
+		return t.CloseWrite()
+	}
+	return nil
+}
+
+// transfer runs a command that uses a data connection, which fn reads or
+// writes. A download is closed before the 226 reply is read, an upload
+// after it (see endUpload).
+func (c *Client) transfer(line string, upload bool, fn func(net.Conn) error) error {
 	dc, err := c.dataConn()
 	if err != nil {
 		return err
@@ -285,12 +338,21 @@ func (c *Client) transfer(line string, fn func(net.Conn) error) error {
 	if debug {
 		fmt.Fprintf(os.Stderr, "ftp: data done after %s (err=%v)\n", time.Since(t0).Round(time.Millisecond), ferr)
 	}
-	cerr := dc.Close()
+	var cerr error
+	if upload && ferr == nil {
+		ferr = endUpload(dc)
+		code, msg, err = c.read(0)
+		dc.Close()
+	} else {
+		cerr = dc.Close()
+		code, msg, err = c.read(0)
+	}
 	if debug {
 		fmt.Fprintf(os.Stderr, "ftp: data closed (err=%v)\n", cerr)
 	}
-	code, msg, err = c.read(0)
 	switch {
+	case ferr != nil && err == nil && code >= 400:
+		return &ReplyError{Cmd: line, Code: code, Msg: msg} // the server says why
 	case ferr != nil:
 		return ferr
 	case cerr != nil:
@@ -312,20 +374,20 @@ type ReplyError struct {
 
 func (e *ReplyError) Error() string { return fmt.Sprintf("%s: %d %s", e.Cmd, e.Code, e.Msg) }
 
-// List returns the names in dir (files and folders). A folder that does
-// not exist gives an empty list.
-func (c *Client) List(dir string) (map[string]bool, error) {
-	names := map[string]bool{}
-	read := func(line string, parse func(string) string) error {
-		return c.transfer(line, func(dc net.Conn) error {
+// List returns the names in dir (files and folders) with their sizes, -1
+// if the server gives none. A folder that does not exist gives an empty list.
+func (c *Client) List(dir string) (map[string]int64, error) {
+	names := map[string]int64{}
+	read := func(line string, parse func(string) (string, int64)) error {
+		return c.transfer(line, false, func(dc net.Conn) error {
 			sc := bufio.NewScanner(dc)
 			sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 			for sc.Scan() {
 				if debug && len(names) < 3 {
 					fmt.Fprintf(os.Stderr, "ftp data: %q\n", sc.Text())
 				}
-				if n := parse(strings.TrimRight(sc.Text(), "\r")); n != "" && n != "." && n != ".." {
-					names[n] = true
+				if n, size := parse(strings.TrimRight(sc.Text(), "\r")); n != "" && n != "." && n != ".." {
+					names[n] = size
 				}
 			}
 			return sc.Err()
@@ -346,24 +408,30 @@ func (c *Client) List(dir string) (map[string]bool, error) {
 	if !c.mlsd {
 		err = read("LIST", parseListLine)
 		if re, ok := err.(*ReplyError); ok && re.Code == 550 {
-			return map[string]bool{}, nil
+			return map[string]int64{}, nil
 		}
 		return names, err
 	}
-	err = read("MLSD", func(l string) string {
-		if _, name, ok := strings.Cut(l, " "); ok {
-			return name
+	err = read("MLSD", func(l string) (string, int64) {
+		facts, name, _ := strings.Cut(l, " ")
+		size := int64(-1)
+		for _, f := range strings.Split(facts, ";") {
+			if k, v, _ := strings.Cut(f, "="); strings.EqualFold(k, "size") {
+				if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+					size = n
+				}
+			}
 		}
-		return ""
+		return name, size
 	})
 	if re, ok := err.(*ReplyError); ok && re.Code >= 400 && re.Code != 550 {
 		// No MLSD: parse a Unix-style LIST. (NLST is skipped on purpose:
 		// Bunny opens its data connection but never sends the 226.)
-		names = map[string]bool{}
+		names = map[string]int64{}
 		err = read("LIST", parseListLine)
 	}
 	if re, ok := err.(*ReplyError); ok && re.Code == 550 {
-		return map[string]bool{}, nil
+		return map[string]int64{}, nil
 	}
 	return names, err
 }
@@ -392,27 +460,33 @@ func (c *Client) MkdirAll(dir string) error {
 
 // Store uploads r to the remote file name.
 func (c *Client) Store(name string, r io.Reader) error {
-	return c.transfer("STOR "+name, func(dc net.Conn) error {
+	return c.transfer("STOR "+name, true, func(dc net.Conn) error {
 		_, err := io.Copy(dc, r)
 		return err
 	})
 }
 
-// parseListLine returns the name from a Unix "ls -l" style LIST line
+// parseListLine returns the name and size from a Unix "ls -l" style LIST line
 // ("drwxr-xr-x 2 user group 4096 Sep 28 2025 name"), or "" if it isn't one.
-func parseListLine(l string) string {
+func parseListLine(l string) (name string, size int64) {
 	rest := l
+	size = -1
 	for i := 0; i < 8; i++ {
 		rest = strings.TrimLeft(rest, " ")
 		sp := strings.IndexByte(rest, ' ')
 		if sp < 0 {
-			return ""
+			return "", -1
+		}
+		if i == 4 {
+			if n, err := strconv.ParseInt(rest[:sp], 10, 64); err == nil {
+				size = n
+			}
 		}
 		rest = rest[sp:]
 	}
-	name := strings.TrimLeft(rest, " ")
+	name = strings.TrimLeft(rest, " ")
 	if strings.HasPrefix(l, "l") {
 		name, _, _ = strings.Cut(name, " -> ")
 	}
-	return name
+	return name, size
 }

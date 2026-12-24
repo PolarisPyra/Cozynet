@@ -54,9 +54,6 @@ func (c *Config) CryptoKeys() map[string]any { return c.T.Map("crypto", "keys") 
 // CryptoEncryptedOnly is crypto.encrypted_only.
 func (c *Config) CryptoEncryptedOnly() bool { return c.T.Bool(false, "crypto", "encrypted_only") }
 
-// ReadAssetHmacKey is read.asset_hmac_key (nil = None).
-func (c *Config) ReadAssetHmacKey() *string { return c.T.OptStr("read", "asset_hmac_key") }
-
 // ChartsEnable is chart_deliver.enable.
 func (c *Config) ChartsEnable() bool { return c.T.Bool(false, "chart_deliver", "enable") }
 

@@ -515,10 +515,15 @@ func TestReader(t *testing.T) {
 	check(`SELECT "version","kind","name","price","enabled" FROM mai2_static_ticket WHERE "ticketId" = 99005`,
 		`[{"version":25,"kind":3,"name":"Test Ticket","price":2,"enabled":true}]`)
 
-	// Running again updates in place.
-	if err := Read(ctx, env, log, title.ReaderArgs{Version: ver, BinDir: bin}); err != nil {
+	// Running again has nothing to write.
+	again, skip := db.SkipUnchanged(ctx)
+	if err := Read(again, env, log, title.ReaderArgs{Version: ver, BinDir: bin}); err != nil {
 		t.Fatal(err)
 	}
+	if created, changed, same := skip.Counts(); created != 0 || changed != 0 || same != 5 {
+		t.Errorf("second import: %d new, %d changed, %d the same", created, changed, same)
+	}
+	check(`SELECT "eventId" FROM mai2_static_event WHERE "eventId" IN (99000001, 99000002) AND enabled`, `[{"eventId":99000001}]`)
 	check(`SELECT count(*) AS n FROM mai2_static_music WHERE "songId" = 99100`, `[{"n":2}]`)
 
 	if err := Read(ctx, env, log, title.ReaderArgs{Version: 26}); err == nil {

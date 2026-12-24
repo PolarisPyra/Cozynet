@@ -35,19 +35,11 @@ func (s *StaticData) GetEnabledEvents(ctx context.Context, version int64) []db.R
 	return s.DB.All(ctx, `SELECT * FROM mai2_static_event WHERE "version" = $1 AND "enabled" = true`, version)
 }
 
-// ToggleGameEvent is toggle_game_event. It returns the updated values
-// (result.last_updated_params()), or nil when the update failed (where the
-// Python raised AttributeError).
-func (s *StaticData) ToggleGameEvent(ctx context.Context, version, eventID int64, toggle bool) *jsonx.Obj {
-	if !s.DB.Run(ctx, `UPDATE mai2_static_event SET "enabled" = $1 WHERE "version" = $2 AND "eventId" = $3`, toggle, version, eventID) {
-		s.warnf("toggle_game_event: Failed to update event! event_id %d toggle %s", eventID, jsonx.ToStr(toggle))
-		return nil
-	}
-	en := int64(0)
-	if toggle {
-		en = 1
-	}
-	return jsonx.O("enabled", en, "version_1", version, "eventId_1", eventID)
+// DisableEvents turns events off: toggle_game_event for many at once.
+func (s *StaticData) DisableEvents(ctx context.Context, version int64, eventIDs []int64) error {
+	_, err := s.DB.Exec(ctx, `UPDATE mai2_static_event SET "enabled" = false
+WHERE "version" = $1 AND "eventId" = ANY($2) AND "enabled" IS DISTINCT FROM false`, version, eventIDs)
+	return err
 }
 
 // PutGameMusic is put_game_music. The string arguments are nil for None
@@ -67,13 +59,20 @@ func (s *StaticData) PutGameMusic(ctx context.Context, version, songID, chartID 
 	return id, true
 }
 
-// UpdateGameMusicJacket is update_game_music_jacket.
-func (s *StaticData) UpdateGameMusicJacket(ctx context.Context, songID int64, jacketPath string) *jsonx.Obj {
-	if !s.DB.Run(ctx, `UPDATE mai2_static_music SET "jacketPath" = $1 WHERE "songId" = $2`, jacketPath, songID) {
-		s.warnf("update_game_music_jacket: failed to set jacket for songId=%d jacketPath=%q", songID, jacketPath)
-		return nil
-	}
-	return jsonx.O("jacketPath", jacketPath, "songId_1", songID)
+// SetJackets records jackets by song id. Deluxe (10xxx) and utage (100xxx)
+// songs without one of their own use the jacket of their last four digits;
+// ARTEMiS only set it for the song with exactly that id.
+func (s *StaticData) SetJackets(ctx context.Context, jackets map[int64]string) error {
+	ids, names := db.PathArgs(jackets)
+	_, err := s.DB.Exec(ctx, `UPDATE mai2_static_music AS t SET "jacketPath" = p.path
+FROM (
+	SELECT DISTINCT ON (m."id") m."id", j.path
+	FROM mai2_static_music AS m
+	JOIN unnest($1::bigint[], $2::text[]) AS j(song, path) ON j.song IN (m."songId", m."songId" % 10000)
+	ORDER BY m."id", j.song = m."songId" DESC
+) AS p
+WHERE t."id" = p."id" AND t."jacketPath" IS DISTINCT FROM p.path`, ids, names)
+	return err
 }
 
 // PutGameTicket is put_game_ticket (price updated on a duplicate).

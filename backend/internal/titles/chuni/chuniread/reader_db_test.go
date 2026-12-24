@@ -5,11 +5,14 @@ import (
 	"context"
 	"image"
 	"image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/assetname"
 	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
@@ -24,7 +27,7 @@ var readerTables = []string{
 	"chuni_static_login_bonus", "chuni_static_login_bonus_preset",
 	"cozynet_static_chuni_nameplate", "cozynet_static_chuni_system_voice", "cozynet_static_chuni_map_icon",
 	"cozynet_static_chuni_trophy", "cozynet_static_chuni_character", "cozynet_static_chuni_ticket",
-	"cozynet_static_chuni_skill", "cozynet_static_chuni_stages", "chuni_static_opts",
+	"cozynet_static_chuni_skill", "cozynet_static_chuni_stages", "cozynet_static_chuni_interface", "chuni_static_opts",
 }
 
 func clearReaderTables(ctx context.Context, d *db.DB) {
@@ -92,12 +95,9 @@ func TestReader(t *testing.T) {
 
 	tmp := t.TempDir()
 	t.Chdir(tmp)
-	cfgDir := filepath.Join(tmp, "config")
-	mkfile(t, filepath.Join(cfgDir, "chuni.yaml"), []byte("read:\n  asset_hmac_key: secret\n"))
-	key := "secret"
-	ob := (&reader{hmacKey: &key}).obfuscateFilename
+	ob := func(name string) string { return assetname.Hash("secret", name) }
 	webpName := func(name string) string {
-		base, _ := pySplitext(ob(name))
+		base, _ := assetname.SplitExt(ob(name))
 		return base + ".webp"
 	}
 
@@ -182,8 +182,16 @@ func TestReader(t *testing.T) {
 		"<defaultHave>false</defaultHave><image><path>stage.png</path></image><enablePlate>false</enablePlate><sortName/><priority>0</priority></StageData>")
 	mkfile(t, filepath.Join(a, "stage/stage00001/stage.png"), pngBytes(t, 4, 4))
 
-	core := config.NewCore(config.FromMap("core", map[string]any{}))
-	env := &title.Env{Core: core, CfgDir: cfgDir, DB: d, Data: store.New(d, core)}
+	// The interface textures are next to A000. This game has only the logos.
+	board := filepath.Join(tmp, "bin", "data", "surfboard")
+	mkfile(t, filepath.Join(board, filepath.FromSlash(logoScene)), join(
+		sceneChunk("TEX ", sceneName(0x61, "logo_tex")),
+		sceneChunk("CROP", sceneCrops(image.Rect(0, 0, 4, 3), image.Rect(4, 0, 9, 7))),
+		sceneChunk("LAYR", sceneName(3, logoLayer)), sceneChunk("CREF", sceneList(cropRef{0, 1}))))
+	mkfile(t, filepath.Join(board, "texture", "logo_tex.dds"), pngBytes(t, 9, 7))
+
+	core := config.NewCore(config.FromMap("core", map[string]any{"cdn": map[string]any{"asset_hmac_key": "secret"}}))
+	env := &title.Env{Core: core, CfgDir: tmp, DB: d, Data: store.New(d, core)}
 	log := logging.New("", "", "chuniread", logging.Warn)
 	args := title.ReaderArgs{Version: testVersion, BinDir: filepath.Join(tmp, "bin")}
 	if err := Read(ctx, env, log, title.ReaderArgs{Version: 99, BinDir: args.BinDir}); err == nil {
@@ -307,10 +315,44 @@ func TestReader(t *testing.T) {
 		t.Errorf("stage image %dx%d", w, h)
 	}
 
-	// A second run reuses the option row.
-	if err := Read(ctx, env, log, args); err != nil {
+	logo := one("cozynet_static_chuni_interface")
+	if logo.Str("kind") != "logos" || logo.Str("key") != "0" ||
+		logo.Str("imagePath") != ob("logos_0_"+strconv.Itoa(testVersion)+".webp") {
+		t.Errorf("logo: %v", logo)
+	}
+	if w, h := webpSize(t, filepath.Join(assetDir, "logos", logo.Str("imagePath"))); w != 5 || h != 7 {
+		t.Errorf("logo image %dx%d", w, h)
+	}
+
+	// A second run reuses the option row, and writes no other row and no
+	// picture.
+	old := time.Now().Add(-time.Hour)
+	pictures := func(fn func(p string) error) {
+		t.Helper()
+		if err := filepath.WalkDir(assetDir, func(p string, e fs.DirEntry, err error) error {
+			if err != nil || e.IsDir() {
+				return err
+			}
+			return fn(p)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pictures(func(p string) error { return os.Chtimes(p, old, old) })
+	again, skip := db.SkipUnchanged(ctx)
+	if err := Read(again, env, log, args); err != nil {
 		t.Fatal(err)
 	}
+	if created, changed, same := skip.Counts(); created != 0 || changed != 0 || same < 15 {
+		t.Errorf("second import: %d new, %d changed, %d the same", created, changed, same)
+	}
+	pictures(func(p string) error {
+		st, err := os.Stat(p)
+		if err == nil && st.ModTime().After(old.Add(time.Minute)) {
+			t.Errorf("%s was written again", p)
+		}
+		return err
+	})
 	if r := one("chuni_static_opts"); r.Int("id") != optID {
 		t.Errorf("opt row changed: %v", r)
 	}

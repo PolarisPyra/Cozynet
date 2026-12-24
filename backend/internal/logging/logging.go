@@ -114,6 +114,10 @@ func (l *Logger) log(lv Level, format string, args ...any) {
 	line := fmt.Sprintf("[%s,%03d] %s | %s | %s\n", now.Format("2006-01-02 15:04:05"), now.Nanosecond()/1e6, l.display, lv, msg)
 	l.mu.Lock()
 	for _, w := range l.out {
+		// A console with a progress bar has no room for every line.
+		if c, ok := w.(interface{ Shows(Level) bool }); ok && !c.Shows(lv) {
+			continue
+		}
 		_, _ = io.WriteString(w, line)
 	}
 	l.mu.Unlock()

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 	"github.com/PolarisPyra/Cozynet/backend/internal/store"
@@ -107,15 +108,17 @@ func TestReader(t *testing.T) {
 
 	bin := fakeDataFolder(t, root, base, "First Name")
 	log := logging.New("", "", "ongeki-read-test", logging.Warn)
-	read := func() {
+	read := func() (created, changed, same int) {
 		t.Helper()
-		r, err := NewReader(ctx, data, t.TempDir(), log, title.ReaderArgs{Version: int(version), BinDir: bin})
+		ctx, skip := db.SkipUnchanged(ctx)
+		r, err := NewReader(ctx, data, "key", log, title.ReaderArgs{Version: int(version), BinDir: bin})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := r.Read(); err != nil {
 			t.Fatal(err)
 		}
+		return skip.Counts()
 	}
 	read()
 
@@ -152,6 +155,14 @@ func TestReader(t *testing.T) {
 	expect(t, "nameplates", rows(`SELECT "nameplateId" - $2 AS n, name, description, "imagePath", opt FROM cozynet_static_ongeki_nameplates WHERE version = $1 AND "nameplateId" BETWEEN $2 AND $2 + 9 ORDER BY "nameplateId"`),
 		fmt.Sprintf(`[{"n":6,"name":"Plate","description":"Plate description","imagePath":null,"opt":%[1]d},{"n":7,"name":"No description","description":null,"imagePath":null,"opt":%[1]d}]`, optID))
 
+	// The same import again has nothing to write, and the picture of a
+	// nameplate stays.
+	d.Exec(ctx, `UPDATE cozynet_static_ongeki_nameplates SET "imagePath" = 'p.webp' WHERE version = $1 AND "nameplateId" = $2 + 6`, version, base)
+	if created, changed, same := read(); created != 0 || changed != 0 || same == 0 {
+		t.Errorf("second import: %d new, %d changed, %d the same", created, changed, same)
+	}
+	expect(t, "nameplate picture", rows(`SELECT "imagePath" FROM cozynet_static_ongeki_nameplates WHERE version = $1 AND "nameplateId" = $2 + 6`), `[{"imagePath":"p.webp"}]`)
+
 	// A second import reuses the opt row and skips the existing card even
 	// though its XML changed.
 	fakeDataFolder(t, root, base, "Changed Name")
@@ -164,25 +175,11 @@ func TestReader(t *testing.T) {
 
 func TestReaderErrors(t *testing.T) {
 	log := logging.New("", "", "ongeki-read-test", logging.Warn)
-	if _, err := NewReader(context.Background(), NewData(&store.Data{}), t.TempDir(), log, title.ReaderArgs{Version: 9}); err == nil {
+	if _, err := NewReader(context.Background(), NewData(&store.Data{}), "key", log, title.ReaderArgs{Version: 9}); err == nil {
 		t.Fatal("version 9 accepted")
 	}
 	// game_ver_to_string accepted negative indexes.
-	if _, err := NewReader(context.Background(), NewData(&store.Data{}), t.TempDir(), log, title.ReaderArgs{Version: -1}); err != nil {
+	if _, err := NewReader(context.Background(), NewData(&store.Data{}), "key", log, title.ReaderArgs{Version: -1}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestObfuscateFilename(t *testing.T) {
-	dir := t.TempDir()
-	r := &Reader{GameCfg: NewConfig(nil)}
-	expect(t, "no key", r.ObfuscateFilename("ui_jacket_000123.webp"), "ui_jacket_000123.webp")
-	writeFile(t, filepath.Join(dir, ConfigName), "read:\n  asset_hmac_key: secret\n")
-	cfg, err := LoadConfig(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.GameCfg = cfg
-	// hmac.digest(b"secret", b"ui_jacket_000123", "sha256")[:16].hex() + ".webp"
-	expect(t, "hmac", r.ObfuscateFilename("ui_jacket_000123.webp"), "97e76f077f8c09983c9c43c9493663bf.webp")
 }

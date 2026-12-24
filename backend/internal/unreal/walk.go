@@ -41,11 +41,10 @@ func contentPath(pkg string) string {
 	return pkg
 }
 
-// walk finds the files before end, where the index starts.
-func (p *Pak) walk(end int64) error {
-	if end < 0 || end > p.size {
-		return errors.New("file is damaged or cut short")
-	}
+// walk finds the files before p.hidden, where the index starts. It says how far
+// it is, in bytes.
+func (p *Pak) walk(at func(pos int64)) error {
+	end := p.hidden
 	type found struct {
 		name string // of the package, "" for a .uexp
 		file pakFile
@@ -53,30 +52,31 @@ func (p *Pak) walk(end int64) error {
 	var list []found
 	name, body := "", int64(-1) // the last .uasset and the size of its .uexp
 	for pos := int64(0); pos < end; {
-		at, e, err := p.nextEntry(pos, end)
+		at(pos)
+		start, e, err := p.nextEntry(pos, end)
 		if err != nil {
 			return err
 		}
-		if at < 0 {
+		if start < 0 {
 			break
 		}
-		pos = e.next(at)
+		pos = e.next(start)
 		if e.encrypted {
 			continue
 		}
 		data, err := p.ends(e)
 		if err != nil {
-			return fmt.Errorf("file at %d: %w", at, err)
+			return fmt.Errorf("file at %d: %w", start, err)
 		}
 		switch magic := binary.LittleEndian.AppendUint32(nil, assetMagic); {
 		case bytes.HasPrefix(data[0], magic):
 			header, err := p.content(e)
 			if err != nil {
-				return fmt.Errorf("file at %d: %w", at, err)
+				return fmt.Errorf("file at %d: %w", start, err)
 			}
 			names, size, err := packageNames(header)
 			if err != nil {
-				return fmt.Errorf("package at %d: %w", at, err)
+				return fmt.Errorf("package at %d: %w", start, err)
 			}
 			name, body = "", size
 			if len(names) != 1 {
@@ -98,6 +98,7 @@ func (p *Pak) walk(end int64) error {
 			name, body = "", -1
 		}
 	}
+	at(end)
 	after := ""
 	for i, f := range list {
 		if f.name != "" {
@@ -166,17 +167,19 @@ func (p *Pak) adopt(older *Pak) {
 // nextEntry returns the first file at or after pos, or -1. There are zeros
 // between the files, and an entry starts with zeros too.
 func (p *Pak) nextEntry(pos, end int64) (int64, pakFile, error) {
-	if e, ok := p.entry(pos, end); ok {
-		return pos, e, nil
-	}
 	z, err := p.nonzero(pos, end)
 	if err != nil || z < 0 {
 		return -1, pakFile{}, err
 	}
-	for at := max(pos, z-15); at <= z; at++ {
+	// z is in the size, after 8 zeros. The last start comes first: each byte
+	// before it makes the size, and what is checked, 256 times as big.
+	for at := z - 8; at >= max(pos, z-15); at-- {
 		if e, ok := p.entry(at, end); ok {
 			return at, e, nil
 		}
+	}
+	if e, ok := p.entry(pos, end); ok { // an empty file
+		return pos, e, nil
 	}
 	return 0, pakFile{}, fmt.Errorf("no file at %d: the pak is damaged", z)
 }

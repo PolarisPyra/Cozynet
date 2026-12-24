@@ -6,9 +6,6 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -17,13 +14,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf16"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/assetname"
 	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/progress"
 	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 	"github.com/PolarisPyra/Cozynet/backend/internal/unity"
 )
@@ -33,11 +33,8 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 	if log == nil {
 		log = logging.Nop()
 	}
-	cfg, err := LoadConfig(env.CfgDir)
-	if err != nil {
-		return err
-	}
-	r := &reader{data: NewData(env.Data), cfg: cfg, log: log, version: args.Version, args: args}
+	r := &reader{data: NewData(env.Data), hmacKey: env.Core.Cdn.AssetHmacKey(), log: log, version: args.Version, args: args,
+		bar: progress.From(ctx), jackets: map[int64]string{}}
 
 	verIdx := args.Version
 	if verIdx < 0 {
@@ -53,10 +50,13 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 
 type reader struct {
 	data    *Data
-	cfg     *Config
+	hmacKey string // cdn.asset_hmac_key
 	log     *logging.Logger
 	version int
 	args    title.ReaderArgs
+	bar     *progress.Bar
+	jackets map[int64]string // pictures by song
+	disable []int64          // events
 }
 
 // optDir is an optional directory argument as Python formatted it into a
@@ -86,12 +86,24 @@ func (r *reader) read(ctx context.Context) error {
 		if r.args.OptDir != "" {
 			dataDirs = append(dataDirs, title.GetDataDirectories(r.args.OptDir)...)
 		}
+		total := 0
+		for _, dir := range dataDirs {
+			for _, sub := range []string{"event", "information", "scoreRanking", "music", "ticket"} {
+				_ = walkSubdirs(dir+"/"+sub, func(string) error {
+					total++
+					return nil
+				})
+			}
+			total += countFiles(dir + "/AssetBundleImages")
+		}
+		r.bar.SetTotal(total)
+		r.disable = slices.Clone(disabledEvents)
 		for _, dir := range dataDirs {
 			r.log.Infof("Read from %s", dir)
 			if err := r.getEvents(ctx, dir+"/event"); err != nil {
 				return err
 			}
-			if err := r.disableEvents(ctx, dir+"/information", dir+"/scoreRanking"); err != nil {
+			if err := r.disableEvents(dir+"/information", dir+"/scoreRanking"); err != nil {
 				return err
 			}
 			if err := r.readMusic(ctx, dir+"/music"); err != nil {
@@ -100,9 +112,13 @@ func (r *reader) read(ctx context.Context) error {
 			if err := r.readTickets(ctx, dir+"/ticket"); err != nil {
 				return err
 			}
-			r.extractAssetBundleImages(ctx, dir+"/AssetBundleImages")
+			r.extractAssetBundleImages(dir + "/AssetBundleImages")
 		}
-		return nil
+		// At the end, as each takes one statement for all folders.
+		if err := r.data.Static.DisableEvents(ctx, int64(r.version), r.disable); err != nil {
+			return err
+		}
+		return r.data.Static.SetJackets(ctx, r.jackets)
 	}
 
 	binDir := optDir(r.args.BinDir)
@@ -144,7 +160,7 @@ func (r *reader) read(ctx context.Context) error {
 		}
 		r.readOldMusic(score, txt)
 	}
-	return nil
+	return r.data.Static.DisableEvents(ctx, int64(r.version), r.disable)
 }
 
 func exists(p string) bool {
@@ -171,6 +187,25 @@ func walkSubdirs(base string, fn func(dir string) error) error {
 		}
 		return fn(p)
 	})
+}
+
+// walk is walkSubdirs that moves the progress bar on.
+func (r *reader) walk(base string, fn func(dir string) error) error {
+	return walkSubdirs(base, func(dir string) error {
+		defer r.bar.Add(1)
+		return fn(dir)
+	})
+}
+
+func countFiles(dir string) int {
+	n := 0
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			n++
+		}
+		return nil
+	})
+	return n
 }
 
 // xnode is an xml.etree.ElementTree element: tag, text (the character data
@@ -318,7 +353,7 @@ func isPySpace(r rune) bool {
 
 func (r *reader) getEvents(ctx context.Context, base string) error {
 	r.log.Infof("Reading events from %s...", base)
-	return walkSubdirs(base, func(dir string) error {
+	return r.walk(base, func(dir string) error {
 		p := dir + "/Event.xml"
 		if !exists(p) {
 			return nil
@@ -348,14 +383,6 @@ func (r *reader) getEvents(ctx context.Context, base string) error {
 	})
 }
 
-func (r *reader) toggleOff(ctx context.Context, eventID int64) error {
-	if r.data.Static.ToggleGameEvent(ctx, int64(r.version), eventID, false) == nil {
-		// result.last_updated_params() on None: AttributeError
-		return fmt.Errorf("toggle_game_event failed for event %d", eventID)
-	}
-	return nil
-}
-
 // disabledEvents are the events read.py always disables (known to be
 // problematic).
 var disabledEvents = []int64{
@@ -364,9 +391,10 @@ var disabledEvents = []int64{
 	22091516, 22091517, 22091518, 22091519,
 }
 
-func (r *reader) disableEvents(ctx context.Context, infoDir, rankingDir string) error {
+// disableEvents collects the events to turn off.
+func (r *reader) disableEvents(infoDir, rankingDir string) error {
 	r.log.Infof("Reading disabled events from %s...", infoDir)
-	err := walkSubdirs(infoDir, func(dir string) error {
+	err := r.walk(infoDir, func(dir string) error {
 		p := dir + "/Information.xml"
 		if !exists(p) {
 			return nil
@@ -379,16 +407,14 @@ func (r *reader) disableEvents(ctx context.Context, infoDir, rankingDir string) 
 		if err != nil {
 			return err
 		}
-		if err := r.toggleOff(ctx, id); err != nil {
-			return err
-		}
+		r.disable = append(r.disable, id)
 		r.log.Infof("Disabled event %d...", id)
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	err = walkSubdirs(rankingDir, func(dir string) error {
+	return r.walk(rankingDir, func(dir string) error {
 		p := dir + "/ScoreRanking.xml"
 		if !exists(p) {
 			return nil
@@ -401,27 +427,15 @@ func (r *reader) disableEvents(ctx context.Context, infoDir, rankingDir string) 
 		if err != nil {
 			return err
 		}
-		if err := r.toggleOff(ctx, id); err != nil {
-			return err
-		}
+		r.disable = append(r.disable, id)
 		r.log.Infof("Disabled event %d...", id)
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	for _, id := range disabledEvents {
-		if err := r.toggleOff(ctx, id); err != nil {
-			return err
-		}
-		r.log.Infof("Disabled event %d...", id)
-	}
-	return nil
 }
 
 func (r *reader) readMusic(ctx context.Context, base string) error {
 	r.log.Infof("Reading music from %s...", base)
-	return walkSubdirs(base, func(dir string) error {
+	return r.walk(base, func(dir string) error {
 		p := dir + "/Music.xml"
 		if !exists(p) {
 			return nil
@@ -508,7 +522,7 @@ func pyText(s *string) string {
 
 func (r *reader) readTickets(ctx context.Context, base string) error {
 	r.log.Infof("Reading tickets from %s...", base)
-	return walkSubdirs(base, func(dir string) error {
+	return r.walk(base, func(dir string) error {
 		p := dir + "/Ticket.xml"
 		if !exists(p) {
 			return nil
@@ -572,92 +586,79 @@ func assetBundleImageName(name string) (assetType, assetID string, ok bool) {
 	return parts[0], parts[1], true
 }
 
-// obfuscateFilename is obfuscate_filename: with read.asset_hmac_key set,
-// the base name becomes the hex of the first 16 bytes of its HMAC-SHA256.
-func (r *reader) obfuscateFilename(filename string) string {
-	key := r.cfg.ReadAssetHmacKey()
-	if key == nil {
-		return filename
-	}
-	ext := pySplitExt(filename)
-	base := filename[:len(filename)-len(ext)]
-	m := hmac.New(sha256.New, []byte(*key))
-	m.Write([]byte(base))
-	return hex.EncodeToString(m.Sum(nil)[:16]) + ext
-}
-
-// pySplitExt is os.path.splitext's extension: leading dots of the base
-// name do not start an extension.
-func pySplitExt(p string) string {
-	base := p[strings.LastIndexByte(p, '/')+1:]
-	i := strings.LastIndexByte(base, '.')
-	if i <= 0 || strings.Trim(base[:i], ".") == "" {
-		return ""
-	}
-	return base[i:]
-}
-
 // extractAssetBundleImages is extract_asset_bundle_images: every chara,
 // frame, icon, jacket and plate Sprite in the AssetBundleImages folder is
-// rendered and saved as titles/mai2/img/{type}/{name}.webp, and jackets are
-// recorded in mai2_static_music. The WebP files are lossless (Pillow wrote
-// lossy quality 85). Python stopped the import on the first broken sprite
-// or bad jacket id; this logs a warning and goes on with the next one, and
-// a jacket is recorded only after its image has been decoded.
-func (r *reader) extractAssetBundleImages(ctx context.Context, dir string) {
+// rendered and saved as titles/mai2/img/{type}/{name}.webp, unless it is
+// already there. Jackets are kept for SetJackets. The WebP files are lossless
+// (Pillow wrote lossy quality 85). Python stopped the import on the first
+// broken sprite or bad jacket id; this logs a warning and goes on with the
+// next one.
+func (r *reader) extractAssetBundleImages(dir string) {
 	if !exists(dir) {
 		return
 	}
 	r.log.Infof("Reading assets from %s", dir)
-	const output = "titles/mai2/img"
+	files := countFiles(dir)
 	env, err := unity.LoadFolder(dir, func(p string, err error) {
 		r.log.Warnf("Could not load Unity file %s: %v", p, err)
 	})
 	if err != nil {
 		r.log.Errorf("Could not read assets from %s: %v", dir, err)
+		r.bar.Add(files)
 		return
 	}
-	for _, o := range env.Objects() {
-		if o.ClassID != unity.ClassSprite {
-			continue
+	objects := env.Objects()
+	if len(objects) == 0 {
+		r.bar.Add(files)
+	}
+	for i, o := range objects {
+		if o.ClassID == unity.ClassSprite {
+			r.extractSprite(o)
 		}
-		s, err := o.Read()
-		if err != nil {
-			r.log.Warnf("Could not read sprite %d in %s: %v", o.PathID, o.File.Name, err)
-			continue
-		}
-		mName, _ := s["m_Name"].(string)
-		if mName == "" || strings.ContainsAny(mName, "/\\") || strings.Contains(mName, "..") {
-			r.log.Warnf("Skipping sprite with unsafe name %q", mName)
-			continue
-		}
-		assetType, assetID, ok := assetBundleImageName(mName)
-		if !ok {
-			continue
-		}
+		r.bar.Add((i+1)*files/len(objects) - i*files/len(objects))
+	}
+}
+
+func (r *reader) extractSprite(o *unity.Object) {
+	s, err := o.Read()
+	if err != nil {
+		r.log.Warnf("Could not read sprite %d in %s: %v", o.PathID, o.File.Name, err)
+		return
+	}
+	mName, _ := s["m_Name"].(string)
+	if mName == "" || strings.ContainsAny(mName, "/\\") || strings.Contains(mName, "..") {
+		r.log.Warnf("Skipping sprite with unsafe name %q", mName)
+		return
+	}
+	assetType, assetID, ok := assetBundleImageName(mName)
+	if !ok {
+		return
+	}
+	name := assetname.Hash(r.hmacKey, mName) + ".webp"
+	file := "titles/mai2/img/" + assetType + "/" + name
+	if !exists(file) {
 		img, err := unity.SpriteImage(o)
 		if err != nil {
 			r.log.Warnf("Could not extract %s: %v", mName, err)
-			continue
+			return
 		}
-		name := mName
-		if assetType == "jacket" {
-			id, err := parsePyInt(assetID)
-			if err != nil {
-				r.log.Warnf("Invalid asset ID found for %s: %s", mName, assetID)
-				continue
-			}
-			name = r.obfuscateFilename(mName)
-			r.data.Static.UpdateGameMusicJacket(ctx, id, name+".webp")
-		}
-		r.log.Infof("Extracted %s -> %s", mName, name)
 		b, err := imgcodec.EncodeWebP(img)
 		if err == nil {
-			err = os.WriteFile(output+"/"+assetType+"/"+name+".webp", b, 0o644)
+			err = imgcodec.Save(file, b)
 		}
 		if err != nil {
 			r.log.Warnf("Could not save %s: %v", mName, err)
+			return
 		}
+		r.log.Infof("Extracted %s -> %s", mName, name)
+	}
+	if assetType == "jacket" {
+		id, err := parsePyInt(assetID)
+		if err != nil {
+			r.log.Warnf("Invalid asset ID found for %s: %s", mName, assetID)
+			return
+		}
+		r.jackets[id] = name
 	}
 }
 
@@ -896,9 +897,7 @@ func (r *reader) readOldEvents(ctx context.Context, events []tableRow) error {
 			return fmt.Errorf("put_game_event failed for event %d", id)
 		}
 		if !(exp != 0 || aou != 0) {
-			if err := r.toggleOff(ctx, id); err != nil {
-				return err
-			}
+			r.disable = append(r.disable, id)
 		}
 	}
 	return nil

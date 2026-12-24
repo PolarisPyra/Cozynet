@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/PolarisPyra/Cozynet/backend/internal/progress"
 )
 
 // fakeFTP is an in-memory FTP server with the commands Client uses.
@@ -30,7 +32,12 @@ type fakeFTP struct {
 	files   map[string][]byte
 	dirs    map[string]bool
 	stors   int
+	abort   int // cut off this many uploads halfway
 	noMLSD  bool
+	conns   int // open now
+	most    int // open at the same time
+	limit   int // refuse more connections than this
+	drop    int // close this many connections in the middle of an upload
 }
 
 func newFakeFTP(t *testing.T, withTLS bool) *fakeFTP {
@@ -41,6 +48,10 @@ func newFakeFTP(t *testing.T, withTLS bool) *fakeFTP {
 	f := &fakeFTP{t: t, ln: ln, files: map[string][]byte{}, dirs: map[string]bool{"/": true}}
 	if withTLS {
 		f.tlsConf = selfSigned(t)
+		// Makes Go send its session tickets after the handshake, as
+		// OpenSSL does.
+		f.tlsConf.ClientAuth = tls.RequestClientCert
+		f.tlsConf.UnwrapSession = func([]byte, tls.ConnectionState) (*tls.SessionState, error) { return nil, nil }
 	}
 	go func() {
 		for {
@@ -61,6 +72,22 @@ func (f *fakeFTP) serve(c net.Conn) {
 	defer c.Close()
 	r, w := bufio.NewReader(c), c
 	reply := func(s string) { fmt.Fprintf(w, "%s\r\n", s) }
+	f.mu.Lock()
+	full := f.limit > 0 && f.conns >= f.limit
+	if !full {
+		f.conns++
+		f.most = max(f.most, f.conns)
+	}
+	f.mu.Unlock()
+	if full {
+		reply("421 Too many connections from this IP, please try again later")
+		return
+	}
+	defer func() {
+		f.mu.Lock()
+		f.conns--
+		f.mu.Unlock()
+	}()
 	reply("220-fake\r\n220 ready")
 	var dataLn net.Listener
 	prot := false
@@ -72,7 +99,9 @@ func (f *fakeFTP) serve(c net.Conn) {
 			return nil
 		}
 		if prot {
-			return tls.Server(dc, f.tlsConf)
+			tc := tls.Server(dc, f.tlsConf)
+			_ = tc.Handshake() // also for an empty listing
+			return tc
 		}
 		return dc
 	}
@@ -129,20 +158,20 @@ func (f *fakeFTP) serve(c net.Conn) {
 				continue
 			}
 			f.mu.Lock()
-			var names []string
-			for p := range f.files {
+			names := map[string]int{}
+			for p, b := range f.files {
 				if path.Dir(p) == cwd {
-					names = append(names, path.Base(p))
+					names[path.Base(p)] = len(b)
 				}
 			}
 			f.mu.Unlock()
 			reply("150 here")
 			dc := accept()
-			for _, n := range names {
+			for n, size := range names {
 				if verb == "MLSD" {
-					fmt.Fprintf(dc, "type=file;size=1; %s\r\n", n)
+					fmt.Fprintf(dc, "type=file;size=%d; %s\r\n", size, n)
 				} else {
-					fmt.Fprintf(dc, "-rwxrwxrwx    2 2003     2003         2964 Sep 28  2025 %s\r\n", n)
+					fmt.Fprintf(dc, "-rwxrwxrwx    2 2003     2003     %8d Sep 28  2025 %s\r\n", size, n)
 				}
 			}
 			dc.Close()
@@ -164,19 +193,43 @@ func (f *fakeFTP) serve(c net.Conn) {
 				reply("257 created")
 			}
 		case "STOR":
-			if !f.dirs[path.Dir(arg)] {
+			f.mu.Lock()
+			ok, drop := f.dirs[path.Dir(arg)], f.drop > 0
+			if drop {
+				f.drop--
+			}
+			f.mu.Unlock()
+			if drop {
+				dataLn.Close()
+				return
+			}
+			if !ok {
 				dataLn.Close()
 				reply("550 no dir")
 				continue
 			}
 			reply("150 send")
 			dc := accept()
-			b, _ := io.ReadAll(dc)
-			dc.Close()
+			b, err := io.ReadAll(dc)
+			if tc, ok := dc.(*tls.Conn); ok && err == nil {
+				// The TCP connection must end cleanly too, not with a reset.
+				_, err = io.Copy(io.Discard, tc.NetConn())
+			}
+			if cerr := dc.Close(); err == nil {
+				err = cerr
+			}
 			f.mu.Lock()
-			f.files[arg] = b
 			f.stors++
+			if err == nil && f.abort > 0 {
+				f.abort--
+				b, err = b[:len(b)/2], io.ErrUnexpectedEOF
+			}
+			f.files[arg] = b
 			f.mu.Unlock()
+			if err != nil {
+				reply("426\tConnection closed; transfer aborted.") // the tab is Bunny's
+				continue
+			}
 			reply("226 stored")
 		case "QUIT":
 			reply("221 bye")
@@ -215,6 +268,39 @@ func writeTree(t *testing.T, files map[string]string) string {
 	return dir
 }
 
+func dialFake(t *testing.T, srv *fakeFTP) *Client {
+	o := Options{Host: "127.0.0.1", Port: srv.port(), User: "zone", Password: "secret", TLS: srv.tlsConf != nil, Timeout: 5 * time.Second}
+	if o.TLS {
+		pool := x509.NewCertPool()
+		cert, _ := x509.ParseCertificate(srv.tlsConf.Certificates[0].Certificate[0])
+		pool.AddCert(cert)
+		o.TLSConfig = &tls.Config{RootCAs: pool, ServerName: "127.0.0.1"}
+	}
+	c, err := Dial(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return c
+}
+
+// Closing an upload while the server's TLS session tickets are unread
+// resets the connection, and the server aborts the transfer (426).
+func TestUploadIsNotReset(t *testing.T) {
+	srv := newFakeFTP(t, true)
+	c := dialFake(t, srv)
+	data := strings.Repeat("x", 20000)
+	for i := range 300 {
+		name := fmt.Sprintf("/%d.webp", i)
+		if err := c.Store(name, strings.NewReader(data)); err != nil {
+			t.Fatalf("file %d: %v", i, err)
+		}
+		if got := len(srv.files[name]); got != len(data) {
+			t.Fatalf("file %d: %d bytes", i, got)
+		}
+	}
+}
+
 func TestSync(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -228,23 +314,14 @@ func TestSync(t *testing.T) {
 			srv.files["/cdn/chunithm/avatar/a.webp"] = []byte("old")
 			local := writeTree(t, map[string]string{
 				"avatar/a.webp": "new", "avatar/b.webp": "bbb", "jacket/c.webp": "ccc",
+				"jacket/.d.webp.part": "half written",
 			})
-			o := Options{Host: "127.0.0.1", Port: srv.port(), User: "zone", Password: "secret", TLS: tc.tls, Timeout: 5 * time.Second}
-			if tc.tls {
-				pool := x509.NewCertPool()
-				cert, _ := x509.ParseCertificate(srv.tlsConf.Certificates[0].Certificate[0])
-				pool.AddCert(cert)
-				o.TLSConfig = &tls.Config{RootCAs: pool, ServerName: "127.0.0.1"}
-			}
-			c, err := Dial(o)
-			if err != nil {
-				t.Fatal(err)
-			}
-			dry, err := Sync(c, local, "/cdn/chunithm", true, testLog{t})
+			c := dialFake(t, srv)
+			dry, err := Sync(c, local, "/cdn/chunithm", true, testLog{t}, nil)
 			if err != nil || dry.Uploaded != 2 || dry.Skipped != 1 || srv.stors != 0 {
 				t.Fatalf("dry run: %+v %v stors=%d", dry, err, srv.stors)
 			}
-			st, err := Sync(c, local, "/cdn/chunithm", false, testLog{t})
+			st, err := Sync(c, local, "/cdn/chunithm", false, testLog{t}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -257,11 +334,81 @@ func TestSync(t *testing.T) {
 			if got := string(srv.files["/cdn/chunithm/jacket/c.webp"]); got != "ccc" {
 				t.Fatalf("jacket/c.webp = %q", got)
 			}
-			again, err := Sync(c, local, "/cdn/chunithm", false, testLog{t})
+			out, err := os.Create(filepath.Join(t.TempDir(), "bar"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer out.Close()
+			bar := progress.New(out)
+			bar.Start("Uploading")
+			again, err := Sync(c, local, "/cdn/chunithm", false, testLog{t}, bar)
+			bar.Stop()
 			if err != nil || again.Uploaded != 0 || again.Skipped != 3 {
 				t.Fatalf("second run: %+v %v", again, err)
 			}
-			c.Close()
+			if b, _ := os.ReadFile(out.Name()); !strings.Contains(string(b), "100%  3/3") {
+				t.Errorf("nothing to upload is not 100%%: %q", b)
+			}
+		})
+	}
+}
+
+func TestSyncAbortedUploads(t *testing.T) {
+	srv := newFakeFTP(t, true)
+	srv.noMLSD = true
+	c := dialFake(t, srv)
+	local := writeTree(t, map[string]string{"a.webp": "aaaa", "b.webp": "bbbb"})
+
+	// One abort: the file is sent again in the same run.
+	srv.abort = 1
+	if st, err := Sync(c, local, "/", false, testLog{t}, nil); err != nil || st.Uploaded != 2 || string(srv.files["/a.webp"]) != "aaaa" {
+		t.Fatalf("%+v %v %q", st, err, srv.files["/a.webp"])
+	}
+
+	// It keeps failing: the reply is in the error, and the next run
+	// replaces the half file instead of skipping it.
+	delete(srv.files, "/b.webp")
+	srv.abort = 3
+	_, err := Sync(c, local, "/", false, testLog{t}, nil)
+	if err == nil || !strings.Contains(err.Error(), "426 Connection closed") || string(srv.files["/b.webp"]) != "bb" {
+		t.Fatalf("%v %q", err, srv.files["/b.webp"])
+	}
+	if st, err := Sync(c, local, "/", false, testLog{t}, nil); err != nil || st.Uploaded != 1 || st.Skipped != 1 || string(srv.files["/b.webp"]) != "bbbb" {
+		t.Fatalf("%+v %v %q", st, err, srv.files["/b.webp"])
+	}
+}
+
+// Files go over several connections, and over fewer if the server refuses
+// some or closes them.
+func TestSyncConnections(t *testing.T) {
+	for _, tc := range []struct{ files, limit, drop int }{{300, 0, 0}, {300, 3, 0}, {300, 1, 0}, {300, 0, 1}, {1, 1, 1}} {
+		t.Run(fmt.Sprintf("files=%d limit=%d drop=%d", tc.files, tc.limit, tc.drop), func(t *testing.T) {
+			srv := newFakeFTP(t, true)
+			srv.mu.Lock()
+			srv.limit, srv.drop = tc.limit, tc.drop
+			srv.mu.Unlock()
+			files := map[string]string{}
+			for i := range tc.files {
+				files[fmt.Sprintf("d%d/%d.webp", i%3, i)] = strings.Repeat("x", i*50+1)
+			}
+			c := dialFake(t, srv)
+			st, err := Sync(c, writeTree(t, files), "/cdn", false, testLog{t}, nil)
+			if err != nil || st.Uploaded != len(files) {
+				t.Fatalf("%+v %v", st, err)
+			}
+			srv.mu.Lock()
+			defer srv.mu.Unlock()
+			for name, data := range files {
+				if string(srv.files["/cdn/"+name]) != data {
+					t.Errorf("%s: %d bytes, want %d", name, len(srv.files["/cdn/"+name]), len(data))
+				}
+			}
+			if srv.stors != len(files) {
+				t.Errorf("%d uploads for %d files", srv.stors, len(files))
+			}
+			if srv.most > maxConns || tc.limit != 1 && srv.most < 2 {
+				t.Errorf("%d connections at once", srv.most)
+			}
 		})
 	}
 }
@@ -300,7 +447,7 @@ func TestParseListLine(t *testing.T) {
 		"lrwxrwxrwx 1 u g 4 Jan 1 12:00 link -> target":                                                 "link",
 		"total 12": "",
 	} {
-		if got := parseListLine(line); got != want {
+		if got, _ := parseListLine(line); got != want {
 			t.Errorf("parseListLine(%q) = %q, want %q", line, got, want)
 		}
 	}

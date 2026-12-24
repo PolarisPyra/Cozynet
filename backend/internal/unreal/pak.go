@@ -30,6 +30,7 @@ type Pak struct {
 	path    string
 	f       *os.File
 	size    int64
+	hidden  int64              // where the files end when the index is encrypted, else 0
 	files   map[string]pakFile // by name in lower case: the game does not care
 	orphans []orphan
 	unsure  map[string]bool // files that may have changed in this pak
@@ -42,7 +43,8 @@ type pakFile struct {
 	encrypted            bool
 }
 
-// OpenPak reads the index of a pak file.
+// OpenPak reads the index of a pak file. If that is encrypted, hidden is set and
+// the files have to be found with walk.
 func OpenPak(path string) (*Pak, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -81,7 +83,11 @@ func (p *Pak) readIndex() error {
 		return fmt.Errorf("pak version %d is not supported", version)
 	}
 	if at > 0 && tail[at-1] != 0 { // the index is encrypted
-		return p.walk(offset)
+		if offset <= 0 || offset > p.size {
+			return errors.New("file is damaged or cut short")
+		}
+		p.hidden = offset
+		return nil
 	}
 	index, err := p.read(offset, size)
 	if err != nil {

@@ -2,13 +2,11 @@ package idac
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
+	"maps"
 	"math"
 	"os"
 	"path"
@@ -19,8 +17,10 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/assetname"
 	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/progress"
 	"github.com/PolarisPyra/Cozynet/backend/internal/unreal"
 )
 
@@ -51,15 +51,9 @@ func (g *gameData) picture(folder, texture string) any {
 	return g.add(folder, path.Base(texture), picture{texture: texture})
 }
 
-// add returns the file name of a picture: name, or with read.asset_hmac_key
-// its hash as in the other games.
+// add returns the file name of a picture, hashed as in the other games.
 func (g *gameData) add(folder, name string, p picture) any {
-	if g.hmacKey != "" {
-		m := hmac.New(sha256.New, []byte(g.hmacKey))
-		m.Write([]byte(name))
-		name = hex.EncodeToString(m.Sum(nil)[:16])
-	}
-	name += ".webp"
+	name = assetname.Hash(g.hmacKey, name+".webp")
 	key := folder + "/" + name
 	if old, ok := g.pictures[key]; ok && !reflect.DeepEqual(old, p) {
 		g.fail(fmt.Errorf("two pictures are called %s", key))
@@ -72,11 +66,20 @@ type textures interface {
 	Texture(path string) (*image.NRGBA, error)
 }
 
+// savePictures writes the pictures that are not there yet.
 func savePictures(ctx context.Context, log *logging.Logger, game textures, pictures map[string]picture) error {
-	log.Infof("Writing %d pictures to %s", len(pictures), pictureDir)
+	todo := maps.Clone(pictures)
+	maps.DeleteFunc(todo, func(name string, _ picture) bool {
+		_, err := os.Stat(filepath.Join(pictureDir, name))
+		return err == nil
+	})
+	log.Infof("Writing %d pictures to %s, %d are already there", len(todo), pictureDir, len(pictures)-len(todo))
+	bar := progress.From(ctx)
+	bar.SetTotal(len(pictures))
+	bar.Skip(len(pictures) - len(todo))
 	work, ctx := errgroup.WithContext(ctx)
 	work.SetLimit(runtime.GOMAXPROCS(0))
-	for name, p := range pictures {
+	for name, p := range todo {
 		work.Go(func() error {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -96,7 +99,11 @@ func savePictures(ctx context.Context, log *logging.Logger, game textures, pictu
 			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 				return err
 			}
-			return os.WriteFile(file, b, 0o644)
+			if err := imgcodec.Save(file, b); err != nil {
+				return err
+			}
+			bar.Add(1)
+			return nil
 		})
 	}
 	return work.Wait()

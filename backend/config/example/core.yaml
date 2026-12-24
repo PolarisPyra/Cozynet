@@ -31,6 +31,9 @@ database:
   name: "aime"
   port: 5432
   protocol: "postgres"
+  # diana-read only: reach the database through an ssh tunnel to this host (an
+  # alias from ~/.ssh/config works), for an import from your PC into a server
+  ssh_host: ""
   ssl_enabled: False
   # ssl_mode is passed to pgx (disable, require, verify-full, ...);
   # empty means "require" when ssl_enabled is True, else "disable"
@@ -85,11 +88,12 @@ eamuse:
   global_paseli_balances: True
   global_infinite_paseli: True
 
-# Diana only: where diana-read uploads the images it extracts (FTP or
-# explicit FTPS, e.g. a Bunny storage zone). Files that already exist on
-# the server are skipped. paths maps a title to its remote folder; a title
-# without a path is not uploaded. diana-read --no-cdn skips the upload,
-# --cdn-dry-run only reports what would be uploaded.
+# Diana only: the images diana-read extracts. It uploads them with FTP or
+# explicit FTPS (e.g. to a Bunny storage zone) to <path>/<folder>/<hash>.webp,
+# where <path> is the game's line in paths. Files that already exist on the
+# server are skipped. diana-read --no-cdn skips the upload, --cdn-dry-run only
+# reports what would be uploaded. asset_hmac_key is also needed without the CDN.
+# Cozynet looks for the folders below in its CDN_URL (here: .../client).
 cdn:
   enable: False
   host: ""          # e.g. ny.storage.bunnycdn.com
@@ -97,8 +101,9 @@ cdn:
   username: ""      # Bunny: the storage zone name
   password: ""      # Bunny: the storage zone password
   tls: True         # explicit FTP over TLS (AUTH TLS)
-  paths:
-    chuni: ""       # e.g. /myzone/client/assets/chunithm (Bunny paths start with the zone name)
-    ongeki: ""
-    mai2: ""
-    idac: ""
+  paths:            # Bunny paths start with the zone name
+    chuni: ""       # e.g. /myzone/client/chunithm/assets
+    ongeki: ""      # e.g. /myzone/client/ongeki/assets
+    mai2: ""        # e.g. /myzone/client/maimai/assets
+    idac: ""        # e.g. /myzone/client/idac/assets
+  asset_hmac_key: ""  # hashes the image names of all games: openssl rand -hex 32, then never change it

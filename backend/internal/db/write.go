@@ -124,6 +124,16 @@ type prepared struct {
 	vals []any
 }
 
+// get is the value of a column, nil when it is not among them.
+func (p prepared) get(col string) any {
+	for i, c := range p.cols {
+		if c == col {
+			return p.vals[i]
+		}
+	}
+	return nil
+}
+
 // prepare filters vals to the table's columns and coerces them. Unknown
 // keys are logged and skipped: the Python code would have failed the whole
 // statement, which silently lost the save.
@@ -271,7 +281,6 @@ func (d *DB) write(ctx context.Context, table string, vals, update *jsonx.Obj, m
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "INSERT INTO %s (%s) VALUES (%s)", Q(t.Name), quoteList(p.cols), placeholders(1, len(p.cols)))
-	args := append([]any{}, p.vals...)
 	if mode != modeInsert {
 		target := conflictTarget(t, p.cols)
 		if target == nil {
@@ -288,38 +297,113 @@ func (d *DB) write(ctx context.Context, table string, vals, update *jsonx.Obj, m
 					return 0, err
 				}
 			}
-			var sets []string
-			seen := map[string]bool{}
+			sets := make([]Set, len(up.cols))
 			for i, c := range up.cols {
-				sets = append(sets, fmt.Sprintf("%s = $%d", Q(c), len(args)+1))
-				args = append(args, up.vals[i])
-				seen[c] = true
+				sets[i] = Set{Col: c, Val: up.vals[i]}
 			}
-			for _, c := range t.Columns {
-				if c.OnUpdateNow && !seen[c.Name] {
-					sets = append(sets, fmt.Sprintf("%s = now()", Q(c.Name)))
-				}
-			}
-			if len(sets) == 0 {
-				fmt.Fprintf(&sb, " ON CONFLICT (%s) DO NOTHING", quoteList(target))
-			} else {
-				fmt.Fprintf(&sb, " ON CONFLICT (%s) DO UPDATE SET %s", quoteList(target), strings.Join(sets, ", "))
-			}
+			return d.upsert(ctx, t, target, p, sets)
 		}
 	}
-	sb.WriteString(returning(t))
-	if t.HasID() {
-		rows, err := query(ctx, d.Pool, sb.String(), args...)
-		if err != nil {
+	return d.writeRow(ctx, t, sb.String(), p.vals)
+}
+
+// How says what an upsert does with a column of a row that is already there.
+type How int
+
+const (
+	Replace     How = iota // take the new value
+	KeepStored             // take the new value only if NULL is stored
+	KeepWhenNil            // take the new value unless it is NULL
+)
+
+// Set is a column an upsert changes in a row that is already there.
+type Set struct {
+	Col string
+	Val any
+	How How
+}
+
+// after is the column's value after the upsert.
+func (s Set) after(stored any) any {
+	if s.How == KeepStored && stored != nil || s.How == KeepWhenNil && s.Val == nil {
+		return stored
+	}
+	return s.Val
+}
+
+// UpsertSets inserts vals or, if target (a unique key) is already there, changes
+// that row as sets say. Returns the row id.
+func (d *DB) UpsertSets(ctx context.Context, table string, target []string, vals *jsonx.Obj, sets []Set) (int64, error) {
+	t := T(table)
+	p, err := d.prepare(t, vals)
+	if err != nil {
+		return 0, err
+	}
+	known := make([]Set, 0, len(sets))
+	for _, s := range sets {
+		c, ok := t.Col(s.Col)
+		if !ok {
+			continue
+		}
+		if s.Val, err = Coerce(c, s.Val); err != nil {
 			return 0, err
 		}
-		if len(rows) == 0 {
-			return 0, nil
-		}
-		return jsonx.ToInt(rows[0].Get("id")), nil
+		known = append(known, s)
 	}
-	_, err = d.Pool.Exec(ctx, sb.String(), normArgs(args)...)
-	return 0, err
+	return d.upsert(ctx, t, target, p, known)
+}
+
+func (d *DB) upsert(ctx context.Context, t *Table, target []string, p prepared, sets []Set) (int64, error) {
+	skip := skipFrom(ctx)
+	if skip != nil {
+		if id, same, err := skip.unchanged(ctx, d, t, target, p, sets); same || err != nil {
+			return id, err
+		}
+	}
+	args := append([]any{}, p.vals...)
+	var list, touched []string
+	seen := map[string]bool{}
+	for _, s := range sets {
+		args = append(args, s.Val)
+		seen[s.Col] = true
+		expr, stored := "$"+strconv.Itoa(len(args)), Q(t.Name)+"."+Q(s.Col)
+		switch s.How {
+		case KeepStored:
+			expr = "COALESCE(" + stored + ", " + expr + ")"
+		case KeepWhenNil:
+			expr = "COALESCE(" + expr + ", " + stored + ")"
+		}
+		list = append(list, Q(s.Col)+" = "+expr)
+	}
+	for _, c := range t.Columns {
+		if c.OnUpdateNow && !seen[c.Name] {
+			list = append(list, Q(c.Name)+" = now()")
+			touched = append(touched, c.Name)
+		}
+	}
+	action := "DO NOTHING"
+	if len(list) > 0 {
+		action = "DO UPDATE SET " + strings.Join(list, ", ")
+	}
+	id, err := d.writeRow(ctx, t, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) %s",
+		Q(t.Name), quoteList(p.cols), placeholders(1, len(p.cols)), quoteList(target), action), args)
+	if err == nil && skip != nil {
+		skip.wrote(ctx, d, t, target, p, sets, touched, id)
+	}
+	return id, err
+}
+
+// writeRow runs an INSERT and returns the row id (0 without one).
+func (d *DB) writeRow(ctx context.Context, t *Table, sql string, args []any) (int64, error) {
+	if !t.HasID() {
+		_, err := d.Pool.Exec(ctx, sql, normArgs(args)...)
+		return 0, err
+	}
+	rows, err := query(ctx, d.Pool, sql+returning(t), args...)
+	if err != nil || len(rows) == 0 {
+		return 0, err
+	}
+	return jsonx.ToInt(rows[0].Get("id")), nil
 }
 
 // UpdateE runs UPDATE table SET <set> WHERE <where>; where uses $1.. for
@@ -394,4 +478,24 @@ func In[T any](start int, vals []T) (string, []any) {
 		args[i] = v
 	}
 	return placeholders(start, len(vals)), args
+}
+
+// SetPaths sets the column col to paths[key column] in all rows that have
+// something else there.
+func (d *DB) SetPaths(ctx context.Context, table, key, col string, paths map[int64]string) error {
+	ids, names := PathArgs(paths)
+	_, err := d.Exec(ctx, fmt.Sprintf(`UPDATE %[1]s AS t SET %[3]s = p.path
+FROM unnest($1::bigint[], $2::text[]) AS p(id, path)
+WHERE t.%[2]s = p.id AND t.%[3]s IS DISTINCT FROM p.path`, Q(table), Q(key), Q(col)), ids, names)
+	return err
+}
+
+// PathArgs are the arguments for unnest($1::bigint[], $2::text[]).
+func PathArgs(paths map[int64]string) ([]int64, []string) {
+	ids, names := make([]int64, 0, len(paths)), make([]string, 0, len(paths))
+	for id, name := range paths {
+		ids = append(ids, id)
+		names = append(names, name)
+	}
+	return ids, names
 }

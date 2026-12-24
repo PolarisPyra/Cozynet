@@ -68,6 +68,3 @@ matching:
   enable: False
   match_time_limit: 60
   match_error_limit: 9999
-
-read:
-  asset_hmac_key: ""  # set your own secret

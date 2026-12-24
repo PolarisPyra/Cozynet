@@ -3,9 +3,6 @@ package ongeki
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -18,9 +15,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/assetname"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/progress"
 	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 	"github.com/PolarisPyra/Cozynet/backend/internal/unity"
 )
@@ -328,17 +328,20 @@ var cardVersionIDs = map[int64]int64{
 // Reader is OngekiReader.
 type Reader struct {
 	Data    *Data
-	GameCfg *Config
+	HmacKey string // cdn.asset_hmac_key
 	Log     *logging.Logger
 	Version int64
 	BinDir  string // "" = None
 	OptDir  string // "" = None
 	ctx     context.Context
+	bar     *progress.Bar
+	cards   map[int64]int64             // the first version with a card, nil until needed
+	paths   map[string]map[int64]string // pictures by asset type and id
 }
 
 // ReadData is the registered importer: OngekiReader(...).read().
 func ReadData(ctx context.Context, env *title.Env, log *logging.Logger, args title.ReaderArgs) error {
-	r, err := NewReader(ctx, NewData(env.Data), env.CfgDir, log, args)
+	r, err := NewReader(ctx, NewData(env.Data), env.Core.Cdn.AssetHmacKey(), log, args)
 	if err != nil {
 		return err
 	}
@@ -347,12 +350,8 @@ func ReadData(ctx context.Context, env *title.Env, log *logging.Logger, args tit
 
 // NewReader is OngekiReader.__init__. An unknown version was logged and
 // exit(1)ed; it is an error here.
-func NewReader(ctx context.Context, data *Data, cfgDir string, log *logging.Logger, args title.ReaderArgs) (*Reader, error) {
-	gameCfg, err := LoadConfig(cfgDir)
-	if err != nil {
-		return nil, err
-	}
-	r := &Reader{Data: data, GameCfg: gameCfg, Log: log, Version: int64(args.Version), BinDir: args.BinDir, OptDir: args.OptDir, ctx: ctx}
+func NewReader(ctx context.Context, data *Data, hmacKey string, log *logging.Logger, args title.ReaderArgs) (*Reader, error) {
+	r := &Reader{Data: data, HmacKey: hmacKey, Log: log, Version: int64(args.Version), BinDir: args.BinDir, OptDir: args.OptDir, ctx: ctx, bar: progress.From(ctx)}
 	// game_ver_to_string indexed a tuple: negative versions count from the end
 	idx := args.Version
 	if idx < 0 {
@@ -441,6 +440,30 @@ func (r *Reader) Read() error {
 		dataDirs = append(dataDirs, title.GetDataDirectories(r.OptDir)...)
 	}
 
+	// terrible hack that's basically
+	// - traverse up bin_dir until it hits mu3_Data
+	// - traverse down to get the root assets dir, since it's not in A000
+	var gameAssets string
+	if r.BinDir != "" {
+		dir, err := streamingAssetsRoot(r.BinDir)
+		if err != nil {
+			return err
+		}
+		gameAssets = filepath.Join(dir, "StreamingAssets", "assets")
+	}
+
+	total := len(assetBundles(gameAssets))
+	for _, dir := range dataDirs {
+		for _, sub := range []string{"event", "music", "card", "reward", "nameplate"} {
+			_ = walkDirs(dir+"/"+sub, func(string, string) error {
+				total++
+				return nil
+			})
+		}
+		total += len(assetBundles(dir + "/assets"))
+	}
+	r.bar.SetTotal(total)
+
 	for _, dir := range dataDirs {
 		optID := r.ReadOptInfo(dir)
 		steps := []func() error{
@@ -458,17 +481,20 @@ func (r *Reader) Read() error {
 		}
 	}
 
-	// terrible hack that's basically
-	// - traverse up bin_dir until it hits mu3_Data
-	// - traverse down to get the root assets dir, since it's not in A000
-	if r.BinDir != "" {
-		dir, err := streamingAssetsRoot(r.BinDir)
-		if err != nil {
+	if gameAssets != "" {
+		if err := r.ExtractAssets(gameAssets); err != nil {
 			return err
 		}
-		return r.ExtractAssets(filepath.Join(dir, "StreamingAssets", "assets"))
 	}
-	return nil
+	return r.savePaths()
+}
+
+// walk is walkDirs that moves the progress bar on.
+func (r *Reader) walk(base string, fn func(root, dir string) error) error {
+	return walkDirs(base, func(root, dir string) error {
+		defer r.bar.Add(1)
+		return fn(root, dir)
+	})
 }
 
 // streamingAssetsRoot finds the mu3_Data directory for a bin_dir.
@@ -513,7 +539,7 @@ func streamingAssetsRoot(binDir string) (string, error) {
 // ReadCard is read_card.
 func (r *Reader) ReadCard(baseDir string, optID any) error {
 	r.Log.Infof("Reading cards from %s...", baseDir)
-	return walkDirs(baseDir, func(root, dir string) error {
+	return r.walk(baseDir, func(root, dir string) error {
 		p := root + "/" + dir + "/Card.xml"
 		if !pyExists(p) {
 			return nil
@@ -544,8 +570,14 @@ func (r *Reader) ReadCard(baseDir string, optID any) error {
 		}
 
 		// skip already existing cards
-		if r.Data.Static.GetCard(r.ctx, version, cardID) != nil {
+		if r.cards == nil {
+			if r.cards, err = r.Data.Static.CardVersions(r.ctx); err != nil {
+				return err
+			}
+		}
+		if first, ok := r.cards[cardID]; ok && first <= version {
 			r.Log.Infof("Card %d already added, skipping", cardID)
+			db.Count(r.ctx, 0, 0, 1)
 			return nil
 		}
 
@@ -619,7 +651,7 @@ func (r *Reader) ReadCard(baseDir string, optID any) error {
 			return fmt.Errorf("%s: %w", p, err)
 		}
 
-		r.Data.Static.PutCard(r.ctx, version, cardID, optID, jsonx.O(
+		_, ok = r.Data.Static.PutCard(r.ctx, version, cardID, optID, jsonx.O(
 			"name", name.Str,
 			"charaId", charaID,
 			"nickName", nick,
@@ -633,6 +665,10 @@ func (r *Reader) ReadCard(baseDir string, optID any) error {
 			"cardNumber", cardNumber,
 			"imagePath", nil,
 		))
+		if !ok {
+			return nil
+		}
+		r.cards[cardID] = version
 		r.Log.Infof("Added card %d", cardID)
 		return nil
 	})
@@ -655,7 +691,7 @@ func (n *xnode) xsiType() string {
 // ReadEvents is read_events.
 func (r *Reader) ReadEvents(baseDir string, optID any) error {
 	r.Log.Infof("Reading events from %s...", baseDir)
-	return walkDirs(baseDir, func(root, dir string) error {
+	return r.walk(baseDir, func(root, dir string) error {
 		p := root + "/" + dir + "/Event.xml"
 		if !pyExists(p) {
 			return nil
@@ -730,7 +766,7 @@ func chartNoteCount(p string) (any, error) {
 // ReadMusic is read_music.
 func (r *Reader) ReadMusic(baseDir string, optID any) error {
 	r.Log.Infof("Reading music from %s...", baseDir)
-	return walkDirs(baseDir, func(root, dir string) error {
+	return r.walk(baseDir, func(root, dir string) error {
 		p := root + "/" + dir + "/Music.xml"
 		if !pyExists(p) {
 			return nil
@@ -815,7 +851,7 @@ func (r *Reader) ReadMusic(baseDir string, optID any) error {
 // ReadReward is read_reward.
 func (r *Reader) ReadReward(baseDir string, optID any) error {
 	r.Log.Infof("Reading rewards from %s...", baseDir)
-	return walkDirs(baseDir, func(root, dir string) error {
+	return r.walk(baseDir, func(root, dir string) error {
 		p := root + "/" + dir + "/Reward.xml"
 		if !pyExists(p) {
 			return nil
@@ -861,7 +897,7 @@ func (r *Reader) ReadReward(baseDir string, optID any) error {
 // ReadNameplates is read_nameplates.
 func (r *Reader) ReadNameplates(baseDir string, optID any) error {
 	r.Log.Infof("Reading nameplates from %s...", baseDir)
-	return walkDirs(baseDir, func(root, dir string) error {
+	return r.walk(baseDir, func(root, dir string) error {
 		p := root + "/" + dir + "/NamePlate.xml"
 		if !pyExists(p) {
 			return nil
@@ -906,34 +942,40 @@ func hasAnyPrefix(s string, prefixes []string) bool {
 	return false
 }
 
+// assetBundles are the names of the bundles with pictures in dir.
+func assetBundles(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		f := e.Name()
+		if hasAnyPrefix(f, assetPrefixes) && !hasAnyPrefix(f, assetSkipPrefixes) && !strings.HasSuffix(f, "_s") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // ExtractAssets is extract_assets: the Texture2D images of every
 // ui_jacket/ui_card/ui_userplate Unity asset bundle are saved as
-// titles/ongeki/img/{type}/{name}.webp and recorded in the static tables.
+// titles/ongeki/img/{type}/{name}.webp, for savePaths to record. Images that
+// are already there are not made again.
 // Bundles are read in name order (Python used os.listdir order). The WebP
 // files are lossless (Pillow wrote lossy quality 85). Python stopped the
 // import on a file it could not read, a broken texture or a name without an
-// id; this logs a warning and goes on, and a path is recorded only after
-// its image has been decoded.
+// id; this logs a warning and goes on.
 func (r *Reader) ExtractAssets(assetsDir string) error {
 	if !pyExists(assetsDir) {
 		return nil
 	}
 	r.Log.Infof("Reading assets from %s", assetsDir)
-	entries, err := os.ReadDir(assetsDir)
-	if err != nil {
-		return err
-	}
-	for _, e := range entries {
-		f := e.Name()
-		if hasAnyPrefix(f, assetSkipPrefixes) {
-			continue
-		}
-		if !hasAnyPrefix(f, assetPrefixes) || strings.HasSuffix(f, "_s") {
-			continue
-		}
+	for _, f := range assetBundles(assetsDir) {
 		env, err := unity.LoadFile(filepath.Join(assetsDir, f))
 		if err != nil {
 			r.Log.Warnf("Could not load Unity file %s: %v", filepath.Join(assetsDir, f), err)
+			r.bar.Add(1)
 			continue
 		}
 		for _, o := range env.Objects() {
@@ -941,8 +983,20 @@ func (r *Reader) ExtractAssets(assetsDir string) error {
 				r.extractTexture(o)
 			}
 		}
+		r.bar.Add(1)
 	}
 	return nil
+}
+
+// savePaths records the pictures ExtractAssets has seen in the static tables.
+func (r *Reader) savePaths() error {
+	if err := r.Data.Static.SetJacketPaths(r.ctx, r.Version, r.paths["jacket"]); err != nil {
+		return err
+	}
+	if err := r.Data.DB.SetPaths(r.ctx, "ongeki_static_cards", "cardId", "imagePath", r.paths["card"]); err != nil {
+		return err
+	}
+	return r.Data.DB.SetPaths(r.ctx, "cozynet_static_ongeki_nameplates", "nameplateId", "imagePath", r.paths["userplate"])
 }
 
 // extractTexture is the body of extract_assets' Texture2D loop.
@@ -968,59 +1022,31 @@ func (r *Reader) extractTexture(o *unity.Object) {
 		r.Log.Warnf("Invalid asset ID found for %s: %s", mName, parts[2])
 		return
 	}
-	r.Log.Infof("Extracted %s", mName)
-	filename := r.ObfuscateFilename(mName + ".webp")
-	dir := ImgDir + "/" + assetType
-	if pyExists(dir + "/" + filename) {
-		return
-	}
-	img, err := unity.TextureImage(o)
-	if err != nil {
-		r.Log.Warnf("Could not extract %s: %v", mName, err)
-		return
-	}
-	switch assetType {
-	case "jacket":
-		r.Data.Static.SetChartJacketPath(r.ctx, r.Version, id, filename)
-	case "card":
-		r.Data.Static.SetCardImagePath(r.ctx, id, filename)
-	case "userplate":
-		r.Data.Cozynet.SetNameplateImagePath(r.ctx, id, filename)
-	}
-	b, err := imgcodec.EncodeWebP(img)
-	if err == nil {
-		if err = os.MkdirAll(dir, 0o755); err == nil {
-			err = os.WriteFile(dir+"/"+filename, b, 0o644)
+	filename := assetname.Hash(r.HmacKey, mName+".webp")
+	file := ImgDir + "/" + assetType + "/" + filename
+	if !pyExists(file) {
+		img, err := unity.TextureImage(o)
+		if err != nil {
+			r.Log.Warnf("Could not extract %s: %v", mName, err)
+			return
 		}
+		b, err := imgcodec.EncodeWebP(img)
+		if err == nil {
+			err = imgcodec.Save(file, b)
+		}
+		if err != nil {
+			r.Log.Warnf("Could not save %s: %v", mName, err)
+			return
+		}
+		r.Log.Infof("Extracted %s", mName)
 	}
-	if err != nil {
-		r.Log.Warnf("Could not save %s: %v", mName, err)
+	if r.paths == nil {
+		r.paths = map[string]map[int64]string{}
 	}
-}
-
-// ObfuscateFilename is obfuscate_filename: with read.asset_hmac_key set,
-// the base name becomes the hex of the first 16 bytes of its HMAC-SHA256.
-func (r *Reader) ObfuscateFilename(filename string) string {
-	key := r.GameCfg.ReadAssetHmacKey()
-	if key == nil {
-		return filename
+	if r.paths[assetType] == nil {
+		r.paths[assetType] = map[int64]string{}
 	}
-	ext := pySplitExt(filename)
-	base := filename[:len(filename)-len(ext)]
-	m := hmac.New(sha256.New, []byte(*key))
-	m.Write([]byte(base))
-	return hex.EncodeToString(m.Sum(nil)[:16]) + ext
-}
-
-// pySplitExt is os.path.splitext's extension: leading dots of the base
-// name do not start an extension.
-func pySplitExt(p string) string {
-	base := p[strings.LastIndexByte(p, '/')+1:]
-	i := strings.LastIndexByte(base, '.')
-	if i <= 0 || strings.Trim(base[:i], ".") == "" {
-		return ""
-	}
-	return base[i:]
+	r.paths[assetType][id] = filename
 }
 
 // ReadOptInfo is read_opt_info: the database id of the option folder, or

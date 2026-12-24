@@ -241,9 +241,18 @@ func writePak(t *testing.T, name string, kind pakKind, files ...file) string {
 
 func openGame(t *testing.T, paks ...string) *Game {
 	t.Helper()
-	g, err := OpenGame(paks)
+	last, all := int64(0), int64(0)
+	g, err := OpenGame(paks, func(done, total int64) {
+		if done < last || done > total || all != 0 && total != all {
+			t.Errorf("progress went from %d/%d to %d/%d", last, all, done, total)
+		}
+		last, all = done, total
+	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if last != all {
+		t.Errorf("progress ended at %d/%d", last, all)
 	}
 	t.Cleanup(func() { g.Close() })
 	return g
@@ -419,7 +428,7 @@ func TestDamaged(t *testing.T) {
 				if err := os.WriteFile(path, raw, 0o600); err != nil {
 					t.Fatal(err)
 				}
-				if g, err := OpenGame([]string{path}); err == nil {
+				if g, err := OpenGame([]string{path}, nil); err == nil {
 					g.DataTable("/Game/A")
 					g.Close()
 				}

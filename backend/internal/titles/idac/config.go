@@ -93,8 +93,5 @@ func (c *Config) TimeTrial() string {
 	return c.T.Str("", "timetrial", "enabled_timetrial")
 }
 
-// AssetHmacKey is read.asset_hmac_key, "" for plain image names.
-func (c *Config) AssetHmacKey() string { return c.T.Str("", "read", "asset_hmac_key") }
-
 // TeamMaxMembers is team.max_members (3.x).
 func (c *Config) TeamMaxMembers() int64 { return int64(max(1, c.T.Int(10, "team", "max_members"))) }

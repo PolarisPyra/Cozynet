@@ -2,94 +2,20 @@ package ongeki
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
-// setExpr is one SET clause of a hand-written ON CONFLICT DO UPDATE: tmpl
-// is a SQL expression with %s standing for the placeholder of val.
-type setExpr struct {
-	col  string
-	tmpl string
-	val  any
-}
-
-// rawUpsert is insert(table).values(vals).on_duplicate_key_update(...) for
-// the statements whose update uses SQL functions (COALESCE). vals is
-// filtered to the table's columns (unknown keys are logged and dropped,
-// like db.Upsert) and coerced per column.
-func rawUpsert(ctx context.Context, d *db.DB, table string, vals *jsonx.Obj, conflict []string, sets []setExpr) (int64, error) {
-	t := db.T(table)
-	var cols []string
-	var raw []any
-	var unknown []string
-	vals.Range(func(k string, v any) bool {
-		if !t.HasCol(k) {
-			unknown = append(unknown, k)
-			return true
-		}
-		cols = append(cols, k)
-		raw = append(raw, v)
-		return true
-	})
-	if len(unknown) > 0 && d.Log != nil {
-		d.Log.Warnf("%s: ignoring unknown fields %s", table, strings.Join(unknown, ", "))
-	}
-	args, err := coerceArgs(table, cols, raw)
-	if err != nil {
-		return 0, err
-	}
-	qc := make([]string, len(cols))
-	ph := make([]string, len(cols))
-	for i, c := range cols {
-		qc[i] = db.Q(c)
-		ph[i] = fmt.Sprintf("$%d", i+1)
-	}
-	var setSQL []string
-	for _, s := range sets {
-		if !t.HasCol(s.col) {
-			continue
-		}
-		expr := s.tmpl
-		if strings.Contains(expr, "%s") {
-			v := s.val
-			if c, ok := t.Col(s.col); ok {
-				if v, err = db.Coerce(c, v); err != nil {
-					return 0, err
-				}
-			}
-			args = append(args, v)
-			expr = fmt.Sprintf(expr, fmt.Sprintf("$%d", len(args)))
-		}
-		setSQL = append(setSQL, db.Q(s.col)+" = "+expr)
-	}
-	qconf := make([]string, len(conflict))
-	for i, c := range conflict {
-		qconf[i] = db.Q(c)
-	}
-	sql := "INSERT INTO " + table + " (" + strings.Join(qc, ", ") + ") VALUES (" + strings.Join(ph, ", ") + ")" +
-		" ON CONFLICT (" + strings.Join(qconf, ", ") + ") DO UPDATE SET " + strings.Join(setSQL, ", ") + " RETURNING id"
-	rows, err := d.Query(ctx, sql, args...)
-	if err != nil {
-		return 0, err
-	}
-	if len(rows) == 0 {
-		return 0, nil
-	}
-	return jsonx.ToInt(rows[0].Get("id")), nil
-}
-
 // dataSets turns the keys of a **data spread into plain "col = value" sets.
-func dataSets(data *jsonx.Obj) []setExpr {
-	var out []setExpr
+func dataSets(data *jsonx.Obj) []db.Set {
+	var out []db.Set
 	if data == nil {
 		return out
 	}
 	data.Range(func(k string, v any) bool {
-		out = append(out, setExpr{k, "%s", v})
+		out = append(out, db.Set{Col: k, Val: v})
 		return true
 	})
 	return out
@@ -106,8 +32,8 @@ func (s *StaticData) logSQLErr(table string, err error) {
 func (s *StaticData) PutCard(ctx context.Context, version, cardID int64, optID any, cardData *jsonx.Obj) (int64, bool) {
 	kwargsDup("values", cardData, "version", "cardId", "opt")
 	vals := withKV(cardData, "version", version, "cardId", cardID, "opt", optID)
-	sets := append([]setExpr{{"opt", "COALESCE(ongeki_static_cards.opt, %s)", optID}}, dataSets(cardData)...)
-	id, err := rawUpsert(ctx, s.DB, "ongeki_static_cards", vals, []string{"version", "cardId"}, sets)
+	sets := append([]db.Set{{Col: "opt", Val: optID, How: db.KeepStored}}, dataSets(cardData)...)
+	id, err := s.DB.UpsertSets(ctx, "ongeki_static_cards", []string{"version", "cardId"}, vals, sets)
 	if err != nil {
 		s.logSQLErr("ongeki_static_cards", err)
 		s.Log.Warnf("Failed to insert card! card_id %d", cardID)
@@ -116,14 +42,22 @@ func (s *StaticData) PutCard(ctx context.Context, version, cardID int64, optID a
 	return id, true
 }
 
-// SetCardImagePath is set_card_image_path.
-func (s *StaticData) SetCardImagePath(ctx context.Context, cardID int64, imagePath string) bool {
-	return s.DB.Run(ctx, `UPDATE ongeki_static_cards SET "imagePath" = $1 WHERE "cardId" = $2`, imagePath, cardID)
-}
-
 // GetCard is get_card.
 func (s *StaticData) GetCard(ctx context.Context, version, cardID int64) db.Row {
 	return s.DB.One(ctx, `SELECT * FROM ongeki_static_cards WHERE version <= $1 AND "cardId" = $2`, version, cardID)
+}
+
+// CardVersions returns the first version that has each card.
+func (s *StaticData) CardVersions(ctx context.Context) (map[int64]int64, error) {
+	rows, err := s.DB.Query(ctx, `SELECT "cardId", min(version) AS version FROM ongeki_static_cards GROUP BY "cardId"`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		out[r.Int("cardId")] = r.Int("version")
+	}
+	return out, nil
 }
 
 // GetCardByCardNumber is get_card_by_card_number.
@@ -194,9 +128,9 @@ func (s *StaticData) GetGachaCards(ctx context.Context, gachaID int64) []db.Row 
 func (s *StaticData) PutEvent(ctx context.Context, version, eventID, eventType int64, eventName string, optID any, enabled bool) (int64, bool) {
 	vals := jsonx.O("version", version, "eventId", eventID, "type", eventType, "name", eventName,
 		"endDate", "2038-01-01 00:00:00", "enabled", enabled, "opt", optID)
-	id, err := rawUpsert(ctx, s.DB, "ongeki_static_events", vals, []string{"version", "eventId", "type"}, []setExpr{
-		{"name", "%s", eventName},
-		{"opt", "COALESCE(ongeki_static_events.opt, %s)", optID},
+	id, err := s.DB.UpsertSets(ctx, "ongeki_static_events", []string{"version", "eventId", "type"}, vals, []db.Set{
+		{Col: "name", Val: eventName},
+		{Col: "opt", Val: optID, How: db.KeepStored},
 	})
 	if err != nil {
 		s.logSQLErr("ongeki_static_events", err)
@@ -226,13 +160,13 @@ func (s *StaticData) GetEnabledEvents(ctx context.Context, version int64) []db.R
 func (s *StaticData) PutChart(ctx context.Context, version, songID, chartID int64, title, artist, genre string, level float64, noteCount, optID any) (int64, bool) {
 	vals := jsonx.O("version", version, "songId", songID, "chartId", chartID, "title", title,
 		"artist", artist, "genre", genre, "level", level, "noteCount", noteCount, "opt", optID)
-	id, err := rawUpsert(ctx, s.DB, "ongeki_static_music", vals, []string{"version", "songId", "chartId"}, []setExpr{
-		{"title", "%s", title},
-		{"artist", "%s", artist},
-		{"genre", "%s", genre},
-		{"level", "%s", level},
-		{"noteCount", "COALESCE(%s, ongeki_static_music.\"noteCount\")", noteCount},
-		{"opt", "COALESCE(ongeki_static_music.opt, %s)", optID},
+	id, err := s.DB.UpsertSets(ctx, "ongeki_static_music", []string{"version", "songId", "chartId"}, vals, []db.Set{
+		{Col: "title", Val: title},
+		{Col: "artist", Val: artist},
+		{Col: "genre", Val: genre},
+		{Col: "level", Val: level},
+		{Col: "noteCount", Val: noteCount, How: db.KeepWhenNil},
+		{Col: "opt", Val: optID, How: db.KeepStored},
 	})
 	if err != nil {
 		s.logSQLErr("ongeki_static_music", err)
@@ -242,9 +176,13 @@ func (s *StaticData) PutChart(ctx context.Context, version, songID, chartID int6
 	return id, true
 }
 
-// SetChartJacketPath is set_chart_jacket_path.
-func (s *StaticData) SetChartJacketPath(ctx context.Context, version, songID int64, jacketPath string) bool {
-	return s.DB.Run(ctx, `UPDATE ongeki_static_music SET "jacketPath" = $1 WHERE version = $2 AND "songId" = $3`, jacketPath, version, songID)
+// SetJacketPaths records the jackets of a version's songs.
+func (s *StaticData) SetJacketPaths(ctx context.Context, version int64, paths map[int64]string) error {
+	ids, names := db.PathArgs(paths)
+	_, err := s.DB.Exec(ctx, `UPDATE ongeki_static_music AS t SET "jacketPath" = p.path
+FROM unnest($1::bigint[], $2::text[]) AS p(id, path)
+WHERE t.version = $3 AND t."songId" = p.id AND t."jacketPath" IS DISTINCT FROM p.path`, ids, names, version)
+	return err
 }
 
 // GetChart is get_chart, which is a stub (pass) in Python: always None.
@@ -269,9 +207,9 @@ func (s *StaticData) GetRankingList(ctx context.Context, version int64) []db.Row
 func (s *StaticData) PutReward(ctx context.Context, version, rewardID int64, rewardname string, itemKind, itemID int64, optID any) (int64, bool) {
 	vals := jsonx.O("version", version, "rewardId", rewardID, "rewardname", rewardname,
 		"itemKind", itemKind, "itemId", itemID, "opt", optID)
-	id, err := rawUpsert(ctx, s.DB, "ongeki_static_rewards", vals, []string{"version", "rewardId"}, []setExpr{
-		{"rewardname", "%s", rewardname},
-		{"opt", "COALESCE(ongeki_static_rewards.opt, %s)", optID},
+	id, err := s.DB.UpsertSets(ctx, "ongeki_static_rewards", []string{"version", "rewardId"}, vals, []db.Set{
+		{Col: "rewardname", Val: rewardname},
+		{Col: "opt", Val: optID, How: db.KeepStored},
 	})
 	if err != nil {
 		s.logSQLErr("ongeki_static_rewards", err)

@@ -91,65 +91,21 @@ func one(ctx context.Context, d *db.DB, q *query) db.Row {
 	return d.One(ctx, q.String(), q.args...)
 }
 
-// upsertCoalesceOpt runs INSERT ... ON CONFLICT (target) DO UPDATE SET
-// <update cols> = EXCLUDED/explicit values, "opt" = COALESCE(table."opt", $opt)
-// which is the on_duplicate_key_update(..., opt=func.coalesce(t.c.opt, opt_id))
-// pattern of the static importers. vals holds every inserted column (with
-// "opt"); update lists the columns updated from vals on conflict.
+// upsertCoalesceOpt inserts vals or updates the columns in update from it. A
+// stored "opt" is kept: on_duplicate_key_update(..., opt=func.coalesce(t.c.opt,
+// opt_id)) of the static importers.
 func upsertCoalesceOpt(ctx context.Context, d *db.DB, table string, target []string, vals *jsonx.Obj, update []string) (int64, bool) {
-	t := db.T(table)
-	var cols, ph []string
-	var args []any
-	idx := map[string]string{}
-	var firstErr error
-	vals.Range(func(k string, v any) bool {
-		c, ok := t.Col(k)
-		if !ok {
-			return true
-		}
-		cv, err := db.Coerce(c, v)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			return true
-		}
-		args = append(args, cv)
-		p := "$" + strconv.Itoa(len(args))
-		cols = append(cols, db.Q(k))
-		ph = append(ph, p)
-		idx[k] = p
-		return true
-	})
-	if firstErr != nil {
-		d.Log.Errorf("%s upsert failed: %v", table, firstErr)
-		return 0, false
-	}
-	sets := make([]string, 0, len(update)+1)
+	sets := make([]db.Set, 0, len(update)+1)
 	for _, c := range update {
-		sets = append(sets, db.Q(c)+" = "+idx[c])
+		sets = append(sets, db.Set{Col: c, Val: vals.Get(c)})
 	}
-	if p, ok := idx["opt"]; ok {
-		sets = append(sets, db.Q("opt")+" = COALESCE("+db.Q(table)+"."+db.Q("opt")+", "+p+")")
-	}
-	tq := make([]string, len(target))
-	for i, c := range target {
-		tq[i] = db.Q(c)
-	}
-	sql := "INSERT INTO " + db.Q(table) + " (" + strings.Join(cols, ", ") + ") VALUES (" + strings.Join(ph, ", ") +
-		") ON CONFLICT (" + strings.Join(tq, ", ") + ") DO UPDATE SET " + strings.Join(sets, ", ")
-	if t.HasID() {
-		sql += " RETURNING " + db.Q("id")
-		row := d.One(ctx, sql, args...)
-		if row == nil {
-			return 0, false
-		}
-		return jsonx.ToInt(row.Get("id")), true
-	}
-	if !d.Run(ctx, sql, args...) {
+	sets = append(sets, db.Set{Col: "opt", Val: vals.Get("opt"), How: db.KeepStored})
+	id, err := d.UpsertSets(ctx, table, target, vals, sets)
+	if err != nil {
+		d.Log.Errorf("%s upsert failed: %v", table, err)
 		return 0, false
 	}
-	return 0, true
+	return id, true
 }
 
 // optAny turns an optional pointer into a value or nil (None).

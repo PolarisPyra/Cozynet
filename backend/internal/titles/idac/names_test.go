@@ -9,10 +9,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/assetname"
+	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 	"github.com/PolarisPyra/Cozynet/backend/internal/unreal"
 )
@@ -171,7 +174,7 @@ func testGame(carName string) *fakeGame {
 }
 
 func TestReadGame(t *testing.T) {
-	data, err := readGame(testGame("Car X "), "")
+	data, err := readGame(testGame("Car X "), "key")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,23 +206,25 @@ func TestReadGame(t *testing.T) {
 			"keyholder|4|Bell|<nil>|bell.webp|\nparts_maker|5|<nil>|<nil>|shop_logo_01_005.webp|\n" +
 			"team_sticker|1|Own|<nil>|T_TeamLogo_001.webp|\nteam_sticker|2|Prize|<nil>|T_TeamLogo_002.webp|\nteam_sticker|3|Plain|<nil>|T_TeamLogo_003.webp|\n",
 	}
+	picture := regexp.MustCompile(`\w+\.webp`)
+	hash := func(name string) string { return assetname.Hash("key", name) }
 	for name, want := range want {
-		if got[name] != want {
+		if want = picture.ReplaceAllStringFunc(want, hash); got[name] != want {
 			t.Errorf("%s:\n got %q\nwant %q", name, got[name], want)
 		}
 	}
 	if len(got) != len(want) {
 		t.Errorf("%d tables, want %d", len(got), len(want))
 	}
-	if p := data.pictures["avatar/T_Hair_01.webp"]; p.mask != "/Game/UI/T_HairMask" || p.colors[0][0] != 1 {
+	if p := data.pictures["avatar/"+hash("T_Hair_01.webp")]; p.mask != "/Game/UI/T_HairMask" || p.colors[0][0] != 1 {
 		t.Errorf("hair in the second color: %+v", p)
 	}
-	if p := data.pictures["team_sticker/T_TeamLogo_002.webp"]; len(p.layers) != 2 || p.layers[1].Top != 40 {
+	if p := data.pictures["team_sticker/"+hash("T_TeamLogo_002.webp")]; len(p.layers) != 2 || p.layers[1].Top != 40 {
 		t.Errorf("sticker of a prize: %+v", p)
 	}
-	for name := range data.pictures {
-		if strings.Contains(name, "dummy") || strings.Contains(name, "unused") || strings.Contains(name, "BG_12") {
-			t.Errorf("%s is saved for nothing", name)
+	for _, p := range data.pictures {
+		if strings.Contains(p.texture, "dummy") || strings.Contains(p.texture, "unused") || strings.Contains(p.texture, "BG_12") {
+			t.Errorf("%s is saved for nothing", p.texture)
 		}
 	}
 }
@@ -279,6 +284,13 @@ func TestSaveNames(t *testing.T) {
 	}
 	if m := d.One(ctx, `SELECT "rewardId" FROM cozynet_static_idac_music WHERE version = $1 AND "musicId" = 0`, version); m == nil || !m.IsNil("rewardId") {
 		t.Errorf("reward of a free song: %v", m)
+	}
+	again, skip := db.SkipUnchanged(ctx)
+	if err := saveNames(again, d, logging.Nop(), version, tables("New name")); err != nil {
+		t.Fatal(err)
+	}
+	if created, changed, same := skip.Counts(); created != 0 || changed != 0 || same == 0 {
+		t.Errorf("the same names again: %d new, %d changed, %d same", created, changed, same)
 	}
 	broken := tables("Third name")
 	broken[len(broken)-1].rows = nil

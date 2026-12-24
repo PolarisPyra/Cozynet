@@ -51,9 +51,12 @@ func (c CdnConfig) Password() string { return c.t.Str("", "cdn", "password") }
 // TLS is explicit FTPS (AUTH TLS); on by default, as in FileZilla.
 func (c CdnConfig) TLS() bool { return c.t.Bool(true, "cdn", "tls") }
 
-// Path is the remote folder for a title module's images (chuni, ongeki,
-// mai2); empty means that title is not uploaded.
+// Path is the remote folder for the images of a title module (chuni,
+// ongeki, mai2, idac).
 func (c CdnConfig) Path(module string) string { return c.t.Str("", "cdn", "paths", module) }
+
+// AssetHmacKey hashes the file names of every game's images.
+func (c CdnConfig) AssetHmacKey() string { return c.t.Str("", "cdn", "asset_hmac_key") }
 
 type ServerConfig struct{ t *Tree }
 
@@ -101,6 +104,9 @@ func (c DatabaseConfig) Port() int {
 	}
 	return p
 }
+
+// SSHHost is the host diana-read reaches the database through (empty: directly).
+func (c DatabaseConfig) SSHHost() string  { return c.t.Str("", "database", "ssh_host") }
 func (c DatabaseConfig) Protocol() string { return c.t.Str("postgres", "database", "protocol") }
 func (c DatabaseConfig) SSLEnabled() bool { return c.t.Bool(false, "database", "ssl_enabled") }
 func (c DatabaseConfig) SSLMode() string {

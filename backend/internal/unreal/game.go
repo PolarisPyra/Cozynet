@@ -18,8 +18,9 @@ type Game struct {
 func IsUpdate(path string) bool { return strings.HasSuffix(strings.ToLower(path), "_p.pak") }
 
 // OpenGame opens the pak files of a game. The ones named *_P.pak are updates
-// and go before the others, as in the game.
-func OpenGame(paths []string) (*Game, error) {
+// and go before the others, as in the game. An update can take a while: progress
+// (or nil) is told how much of it is read, in bytes.
+func OpenGame(paths []string, progress func(done, total int64)) (*Game, error) {
 	paths = slices.Clone(paths)
 	slices.SortFunc(paths, func(a, b string) int {
 		if update := IsUpdate(a); update != IsUpdate(b) {
@@ -38,6 +39,25 @@ func OpenGame(paths []string) (*Game, error) {
 			return nil, err
 		}
 		g.paks = append(g.paks, p)
+	}
+	var done, total int64
+	for _, p := range g.paks {
+		total += p.hidden
+	}
+	for _, p := range g.paks {
+		if p.hidden == 0 {
+			continue
+		}
+		err := p.walk(func(pos int64) {
+			if progress != nil {
+				progress(done+pos, total)
+			}
+		})
+		if err != nil {
+			g.Close()
+			return nil, fmt.Errorf("%s: %w", p.path, err)
+		}
+		done += p.hidden
 	}
 	for i, p := range g.paks {
 		for _, older := range g.paks[i+1:] {

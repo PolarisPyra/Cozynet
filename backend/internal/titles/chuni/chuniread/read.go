@@ -7,18 +7,17 @@ package chuniread
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/PolarisPyra/Cozynet/backend/internal/config"
+	"github.com/PolarisPyra/Cozynet/backend/internal/assetname"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/progress"
 	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chuniconst"
 	"github.com/PolarisPyra/Cozynet/backend/internal/titles/chuni/chunidb"
@@ -44,8 +43,9 @@ type reader struct {
 	log       *logging.Logger
 	data      *chunidb.Data
 	version   int64
-	hmacKey   *string
+	hmacKey   string
 	ddsImages map[string]ddsEntry
+	bar       *progress.Bar
 }
 
 // Read is ChuniReader(...).read().
@@ -61,10 +61,6 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 		log.Errorf("Invalid chunithm version %d", version)
 		return fmt.Errorf("invalid chunithm version %d", version)
 	}
-	cfg, err := config.Load("chuni", filepath.Join(env.CfgDir, chuniconst.ConfigName))
-	if err != nil {
-		return err
-	}
 	log.Infof("Start importer for %s", chuniconst.GameVerToString(version))
 
 	r := &reader{
@@ -72,8 +68,9 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 		log:       log,
 		data:      chunidb.New(env.Data),
 		version:   version,
-		hmacKey:   cfg.OptStr("read", "asset_hmac_key"),
+		hmacKey:   env.Core.Cdn.AssetHmacKey(),
 		ddsImages: map[string]ddsEntry{},
+		bar:       progress.From(ctx),
 	}
 	return r.read(args)
 }
@@ -93,16 +90,37 @@ func (r *reader) read(args title.ReaderArgs) error {
 	}
 
 	for _, d := range []string{"avatar", "jacket", "nameplate", "system_voice_thumbnails", "map_icon",
-		"honorBackgrounds", "characters", "ticket", "stage"} {
+		"characters", "ticket", "stage", kindLogo, kindPlate, kindBadge, kindAvatar} {
 		if err := os.MkdirAll(filepath.Join(assetDir, d), 0o755); err != nil {
 			return err
 		}
 	}
 
+	pictures := r.interfacePictures(dataDirs)
+	total := len(pictures)
+	for _, dir := range dataDirs {
+		for _, sub := range []string{"ddsImage", "event", "music", "chargeItem", "avatarAccessory", "loginBonusPreset"} {
+			_ = walkDirs(filepath.Join(dir, sub), func(_ string, dirs []string) error {
+				total += len(dirs)
+				return nil
+			})
+		}
+		plain := []string{"namePlate", "systemVoice", "mapIcon", "trophy", "chara", "ticket", "skill"}
+		if r.version >= chuniconst.VerChunithmXVerse {
+			plain = append(plain, "stage")
+		}
+		for _, sub := range plain {
+			total += len(listDirs(filepath.Join(dir, sub)))
+		}
+	}
+	r.bar.SetTotal(total)
+
+	r.readInterface(pictures)
+
 	for _, dir := range dataDirs {
 		r.log.Infof("Reading DDSImage from %s", dir)
 		err := walkDirs(filepath.Join(dir, "ddsImage"), func(root string, dirs []string) error {
-			for _, sub := range dirs {
+			for sub := range r.each(dirs) {
 				p := filepath.Join(root, sub, "DDSImage.xml")
 				if !isFile(p) {
 					continue
@@ -156,6 +174,18 @@ func (r *reader) read(args title.ReaderArgs) error {
 	return nil
 }
 
+// each goes through folders and moves the progress bar on.
+func (r *reader) each(dirs []string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, d := range dirs {
+			if !yield(d) {
+				return
+			}
+			r.bar.Add(1)
+		}
+	}
+}
+
 // parsePath is parser.from_path: a missing or unreadable file is an
 // error Python did not catch; parse failures are *parseError.
 func parsePath[T any](p string, build func(*xnode) (*T, error)) (*T, error) {
@@ -203,7 +233,7 @@ func caught(err error, withContext bool) bool {
 
 func (r *reader) readLoginBonus(rootDir string, optID *int64) error {
 	return walkDirs(filepath.Join(rootDir, "loginBonusPreset"), func(root string, dirs []string) error {
-		for _, dir := range dirs {
+		for dir := range r.each(dirs) {
 			p := filepath.Join(root, dir, "LoginBonusPreset.xml")
 			if !exists(p) {
 				continue
@@ -269,7 +299,7 @@ func (r *reader) refuseBlank(table, col string) bool {
 
 func (r *reader) readEvents(evtDir string, optID *int64) error {
 	err := walkDirs(evtDir, func(root string, dirs []string) error {
-		for _, dir := range dirs {
+		for dir := range r.each(dirs) {
 			p := filepath.Join(root, dir, "Event.xml")
 			if !exists(p) {
 				continue
@@ -307,7 +337,7 @@ func (r *reader) readEvents(evtDir string, optID *int64) error {
 func (r *reader) readMusic(musicDir string, weDiff int64, optID *int64) error {
 	jacketAssetsDir := filepath.Join(assetDir, "jacket")
 	return walkDirs(musicDir, func(root string, dirs []string) error {
-		for _, dir := range dirs {
+		for dir := range r.each(dirs) {
 			p := filepath.Join(root, dir, "Music.xml")
 			if !exists(p) {
 				continue
@@ -326,7 +356,7 @@ func (r *reader) readMusic(musicDir string, weDiff int64, optID *int64) error {
 			}
 
 			// jacket_file.path is a required str, so it is never None.
-			jacketPath := withWebPSuffix(pyPathJoin(jacketAssetsDir, r.obfuscateFilename(music.JacketFile)))
+			jacketPath := withWebPSuffix(pyPathJoin(jacketAssetsDir, assetname.Hash(r.hmacKey, music.JacketFile)))
 			r.copyImage(pyOSJoin(filepath.Join(root, dir), music.JacketFile), jacketPath, 0)
 			jacketName := pathName(jacketPath)
 
@@ -388,7 +418,7 @@ func (r *reader) readMusic(musicDir string, weDiff int64, optID *int64) error {
 
 func (r *reader) readCharges(chargeDir string, optID *int64) error {
 	return walkDirs(chargeDir, func(root string, dirs []string) error {
-		for _, dir := range dirs {
+		for dir := range r.each(dirs) {
 			p := filepath.Join(root, dir, "ChargeItem.xml")
 			if !exists(p) {
 				continue
@@ -418,7 +448,7 @@ func (r *reader) readCharges(chargeDir string, optID *int64) error {
 func (r *reader) readAvatar(avatarDir string, optID *int64) error {
 	avatarAssetsPath := filepath.Join(assetDir, "avatar")
 	return walkDirs(avatarDir, func(root string, dirs []string) error {
-		for _, dir := range dirs {
+		for dir := range r.each(dirs) {
 			p := filepath.Join(root, dir, "AvatarAccessory.xml")
 			if !exists(p) {
 				continue
@@ -434,9 +464,9 @@ func (r *reader) readAvatar(avatarDir string, optID *int64) error {
 			id := *acc.Name.ID
 
 			// Icon and texture are resized to 50% of their dimensions.
-			iconPath := withWebPSuffix(pyPathJoin(avatarAssetsPath, r.obfuscateFilename(acc.Image)))
+			iconPath := withWebPSuffix(pyPathJoin(avatarAssetsPath, assetname.Hash(r.hmacKey, acc.Image)))
 			r.copyImage(pyOSJoin(filepath.Join(root, dir), acc.Image), iconPath, 0.5)
-			texturePath := withWebPSuffix(pyPathJoin(avatarAssetsPath, r.obfuscateFilename(acc.Texture)))
+			texturePath := withWebPSuffix(pyPathJoin(avatarAssetsPath, assetname.Hash(r.hmacKey, acc.Texture)))
 			r.copyImage(pyOSJoin(filepath.Join(root, dir), acc.Texture), texturePath, 0.5)
 
 			if r.refuseBlank("chuni_static_avatar", acc.Blank) {
@@ -492,7 +522,7 @@ func (r *reader) readPlateLike(baseDir string, k plateKind, optID *int64) error 
 		return nil
 	}
 	assets := filepath.Join(assetDir, k.assets)
-	for _, sub := range listDirs(baseDir) {
+	for sub := range r.each(listDirs(baseDir)) {
 		p := filepath.Join(baseDir, sub, k.xmlName)
 		x, err := parsePath(p, func(n *xnode) (*plateLikeData, error) { return parsePlateLike(n, k.cls, k.hasCue) })
 		if err != nil {
@@ -510,7 +540,7 @@ func (r *reader) readPlateLike(baseDir string, k plateKind, optID *int64) error 
 			r.log.Warnf("%s/%s does not contain a name", sub, k.xmlName)
 			continue
 		}
-		imagePath := withWebPSuffix(pyPathJoin(assets, r.obfuscateFilename(x.Image)))
+		imagePath := withWebPSuffix(pyPathJoin(assets, assetname.Hash(r.hmacKey, x.Image)))
 		k.put(r, x, pathName(imagePath), optID)
 		r.log.Infof("Inserted %s %d", k.label, *x.Name.ID)
 		r.copyImage(pyOSJoin(filepath.Join(baseDir, sub), x.Image), imagePath, 0)
@@ -523,7 +553,7 @@ func (r *reader) readTrophy(trophyDir string, optID *int64) error {
 	if !isDir(trophyDir) {
 		return nil
 	}
-	for _, trophy := range listDirs(trophyDir) {
+	for trophy := range r.each(listDirs(trophyDir)) {
 		t, err := parsePath(filepath.Join(trophyDir, trophy, "Trophy.xml"), parseTrophy)
 		if err != nil {
 			if caught(err, false) {
@@ -538,7 +568,7 @@ func (r *reader) readTrophy(trophyDir string, optID *int64) error {
 		}
 		var imagePath *string
 		if t.ImagePath != nil {
-			base, _ := pySplitext(r.obfuscateFilename(*t.ImagePath))
+			base, _ := assetname.SplitExt(assetname.Hash(r.hmacKey, *t.ImagePath))
 			s := base + ".webp"
 			imagePath = &s
 		}
@@ -547,7 +577,10 @@ func (r *reader) readTrophy(trophyDir string, optID *int64) error {
 		}
 		r.log.Infof("Inserted trophy %d", *t.Name.ID)
 
-		if imagePath != nil {
+		if imagePath == nil {
+			continue
+		}
+		if file := assetDir + "/honorBackgrounds/" + *imagePath; !exists(file) {
 			// Not wrapped in a try in Python: a missing or unreadable
 			// image aborts the import.
 			b, err := os.ReadFile(pyOSJoin(filepath.Join(trophyDir, trophy), *t.ImagePath))
@@ -559,7 +592,7 @@ func (r *reader) readTrophy(trophyDir string, optID *int64) error {
 				return fmt.Errorf("trophy %d image: %w", *t.Name.ID, err)
 			}
 			w := img.Rect.Dx()
-			if err := saveWebP(cropTop(img, w, w*72/608), assetDir+"/honorBackgrounds/"+*imagePath); err != nil {
+			if err := saveWebP(cropTop(img, w, w*72/608), file); err != nil {
 				return fmt.Errorf("trophy %d image: %w", *t.Name.ID, err)
 			}
 			r.log.Infof("Converted trophy %d", *t.Name.ID)
@@ -573,7 +606,7 @@ func (r *reader) readCharacter(charaDir string, optID *int64) error {
 		return nil
 	}
 	assets := filepath.Join(assetDir, "characters")
-	for _, character := range listDirs(charaDir) {
+	for character := range r.each(listDirs(charaDir)) {
 		c, err := parsePath(filepath.Join(charaDir, character, "Chara.xml"), parseChara)
 		if err != nil {
 			if caught(err, false) {
@@ -600,7 +633,7 @@ func (r *reader) readCharacter(charaDir string, optID *int64) error {
 			r.log.Warnf("%s/DDSImage.xml does not contain a DDS file", key)
 			continue
 		}
-		imagePath := withWebPSuffix(pyPathJoin(assets, r.obfuscateFilename(dds.data.DDSFile1)))
+		imagePath := withWebPSuffix(pyPathJoin(assets, assetname.Hash(r.hmacKey, dds.data.DDSFile1)))
 		r.data.Cozynet.PutCharacter(r.ctx, r.version, *c.Name.ID, *c.Name.Str, c.SortName, c.RareType,
 			c.Works.Str, c.IllustratorName.Str, pathName(imagePath), optID)
 		r.log.Infof("Inserted character %d", *c.Name.ID)
@@ -615,7 +648,7 @@ func (r *reader) readTicket(ticketDir string, optID *int64) error {
 		return nil
 	}
 	assets := filepath.Join(assetDir, "ticket")
-	for _, ticket := range listDirs(ticketDir) {
+	for ticket := range r.each(listDirs(ticketDir)) {
 		t, err := parsePath(filepath.Join(ticketDir, ticket, "Ticket.xml"), parseTicket)
 		if err != nil {
 			if caught(err, false) {
@@ -629,7 +662,7 @@ func (r *reader) readTicket(ticketDir string, optID *int64) error {
 			continue
 		}
 		original := fmt.Sprintf("ticket%08d.webp", *t.Name.ID)
-		imagePath := pyPathJoin(assets, r.obfuscateFilename(original))
+		imagePath := pyPathJoin(assets, assetname.Hash(r.hmacKey, original))
 		r.data.Cozynet.PutTicket(r.ctx, r.version, *t.Name.ID, *t.Name.Str, t.Type, t.Target, t.StockMaxNum,
 			t.ExplainText, pathName(imagePath), optID)
 		r.log.Infof("Inserted ticket %d", *t.Name.ID)
@@ -643,7 +676,7 @@ func (r *reader) readSkill(skillDir string, optID *int64) error {
 	if !isDir(skillDir) {
 		return nil
 	}
-	for _, skill := range listDirs(skillDir) {
+	for skill := range r.each(listDirs(skillDir)) {
 		s, err := parsePath(filepath.Join(skillDir, skill, "Skill.xml"), parseSkill)
 		if err != nil {
 			if caught(err, false) {
@@ -674,7 +707,7 @@ func (r *reader) readStages(stageDir string, optID *int64) error {
 		return nil
 	}
 	assets := filepath.Join(assetDir, "stage")
-	for _, stage := range listDirs(stageDir) {
+	for stage := range r.each(listDirs(stageDir)) {
 		s, err := parsePath(filepath.Join(stageDir, stage, "Stage.xml"), parseStage)
 		if err != nil {
 			if caught(err, false) {
@@ -689,7 +722,7 @@ func (r *reader) readStages(stageDir string, optID *int64) error {
 		}
 		var imageName *string
 		if s.Image != "" {
-			imagePath := withWebPSuffix(pyPathJoin(assets, r.obfuscateFilename(s.Image)))
+			imagePath := withWebPSuffix(pyPathJoin(assets, assetname.Hash(r.hmacKey, s.Image)))
 			r.copyImage(pyOSJoin(filepath.Join(stageDir, stage), s.Image), imagePath, 0)
 			r.log.Infof("Converted stage %d", *s.Name.ID)
 			n := pathName(imagePath)
@@ -712,19 +745,6 @@ func (r *reader) copyImage(src, dst string, resizePercent float64) {
 	if err := convertImage(src, dst, resizePercent); err != nil {
 		r.log.Warnf("Failed to convert %s to WEBP: %v", pathName(src), err)
 	}
-}
-
-// obfuscateFilename is obfuscate_filename: with read.asset_hmac_key set, the
-// name (without extension, directories included) becomes the hex of the
-// first 16 bytes of its HMAC-SHA256.
-func (r *reader) obfuscateFilename(filename string) string {
-	if r.hmacKey == nil {
-		return filename
-	}
-	base, ext := pySplitext(filename)
-	m := hmac.New(sha256.New, []byte(*r.hmacKey))
-	m.Write([]byte(base))
-	return hex.EncodeToString(m.Sum(nil)[:16]) + ext
 }
 
 // readOptInfo is read_opt_info: the option row for this folder (created

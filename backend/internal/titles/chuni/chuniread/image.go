@@ -10,6 +10,8 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+
+	"github.com/PolarisPyra/Cozynet/backend/internal/imgcodec"
 )
 
 // errWebPSource is returned for WebP inputs, which the stdlib cannot decode.
@@ -50,7 +52,7 @@ func convertImage(src, dst string, resizePercent float64) error {
 	if isWebP(b) && resizePercent == 0 {
 		// Pillow re-encoded the WebP; without a decoder the file is
 		// copied as it is.
-		return os.WriteFile(dst, b, 0o644)
+		return imgcodec.Save(dst, b)
 	}
 	img, err := decodeImage(b)
 	if err != nil {
@@ -71,7 +73,7 @@ func saveWebP(img *image.NRGBA, dst string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(dst, out, 0o644)
+	return imgcodec.Save(dst, out)
 }
 
 // cropTop is img.crop((0, 0, width, height)); area outside the source is

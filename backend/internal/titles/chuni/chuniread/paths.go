@@ -135,21 +135,6 @@ func withWebPSuffix(p string) string {
 	return dir + strings.TrimSuffix(name, pySuffix(name)) + ".webp"
 }
 
-// pySplitext is os.path.splitext (leading dots of the last component do not
-// start an extension).
-func pySplitext(p string) (string, string) {
-	sep := strings.LastIndex(p, "/")
-	dot := strings.LastIndex(p, ".")
-	if dot > sep {
-		for i := sep + 1; i < dot; i++ {
-			if p[i] != '.' {
-				return p[:dot], p[dot:]
-			}
-		}
-	}
-	return p, ""
-}
-
 // iniFile is the part of configparser.ConfigParser read_opt_info uses.
 type iniFile struct {
 	sections map[string]map[string]string

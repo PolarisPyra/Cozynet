@@ -149,7 +149,7 @@ PermitTunnel no
 PermitUserEnvironment no
 LogLevel VERBOSE
 
-# diana-read --ssh imports static data through a tunnel to PostgreSQL (section 3.7)
+# diana-read imports static data through a tunnel to PostgreSQL (section 3.7)
 Match User you
     AllowTcpForwarding local
     PermitOpen 127.0.0.1:5432
@@ -214,7 +214,7 @@ provider's automatic backups or take a snapshot.
 
 ### 1.6 ssh alias **(PC)**
 
-`scripts/setup-server.sh`, `scripts/setup-ci.sh` and `diana-read --ssh` use this alias. Add it to `~/.ssh/config`:
+`scripts/setup-server.sh`, `scripts/setup-ci.sh` and `diana-read` use this alias. Add it to `~/.ssh/config`:
 
 ```
 Host vps
@@ -338,8 +338,8 @@ database:
   name: "aime"
 ```
 
-The game yaml files need `read.asset_hmac_key` if you import static data with images
-(section 3.7). Keep the same key you used before, or image names won't match earlier imports.
+`core.yaml` needs `cdn.asset_hmac_key` if you import static data with images (section 3.7).
+All games share it. Keep the same key you used before, or image names won't match earlier imports.
 
 ### 3.5 Database schema
 
@@ -407,12 +407,12 @@ Then point each cabinet's `segatools.ini` (`[dns] default=`) at `YOUR_IP`.
 
 ### 3.7 Static data (song lists, images) **(PC)**
 
-Run `diana-read` on your PC, with the game files there. `--ssh` tunnels the database
-connection through the alias from step 1.6. The `--config` folder needs `core.yaml` (with the
-database password) and the game's yaml:
+Run `diana-read` on your PC, with the game files there. The `--config` folder needs a
+`core.yaml` with the database password, `cdn.asset_hmac_key` and the alias from step 1.6 as
+`database.ssh_host`. diana-read opens the ssh tunnel to the database by itself:
 
 ```sh
-bin/diana-read --ssh vps --config path/to/config --game SDHD --version 21 \
+bin/diana-read --config path/to/config --game SDHD --version 21 \
   --binfolder "/path/to/App/data" --optfolder "/path/to/option"
 ```
 
@@ -565,7 +565,8 @@ both Diana and the Cozynet folders above exist:
    `frontend/.env.production.local` (gitignored). `make setup-ci` copies them to GitHub repo variables:
 
    ```
-   CDN_URL=https://your-cdn.example
+   # the public address of the folder that holds <game>/assets (cdn.paths in core.yaml)
+   CDN_URL=https://your-cdn.example/client
    TURNSTILE_SITE_KEY=...
    ```
 
@@ -644,4 +645,4 @@ And:
 | Cloudflare error 521/526 | nginx isn't listening on 443, ufw is missing the Cloudflare rules, or the origin cert doesn't match the domain |
 | Diana won't start: `open cert/billing.key` | `/opt/diana/cert` is missing the ARTEMiS cert files (3.4) |
 | Cabinet can't reach the network | ufw is missing 80/8443/22345, `hostname` in core.yaml or `segatools.ini` is wrong, or something is proxying the game ports |
-| `diana-read --ssh` can't connect | the `Match User` block from 1.2 is missing (`AllowTcpForwarding local`, `PermitOpen 127.0.0.1:5432`) |
+| `diana-read` can't connect to the database | `database.ssh_host` in the PC's `core.yaml` is missing or wrong, or the `Match User` block from 1.2 is missing (`AllowTcpForwarding local`, `PermitOpen 127.0.0.1:5432`) |

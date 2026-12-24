@@ -56,11 +56,7 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 			return err
 		}
 		if args.Version == VerSeason6 { // the older games have other tables
-			cfg, err := LoadConfig(env.CfgDir)
-			if err != nil {
-				return err
-			}
-			if err := readNames(ctx, env.Data.DB, log, args.BinDir, args.Version, cfg.AssetHmacKey()); err != nil {
+			if err := readNames(ctx, env.Data.DB, log, args.BinDir, args.Version, env.Core.Cdn.AssetHmacKey()); err != nil {
 				return err
 			}
 		}

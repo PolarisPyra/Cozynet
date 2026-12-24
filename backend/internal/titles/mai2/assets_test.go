@@ -3,13 +3,13 @@ package mai2
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
 
-	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
 
@@ -40,23 +40,42 @@ func TestAssetBundleImageName(t *testing.T) {
 	}
 }
 
-func TestMai2ObfuscateFilename(t *testing.T) {
-	r := &reader{cfg: NewConfig(nil)}
-	if got := r.obfuscateFilename("UI_Jacket_000123"); got != "UI_Jacket_000123" {
-		t.Errorf("no key: %s", got)
+// Deluxe and utage songs have the jacket of their last four digits.
+func TestSetJackets(t *testing.T) {
+	sd, d := testEnv(t)
+	ctx := context.Background()
+	songs := []int64{9321, 19321, 109321, 9322, 19322}
+	clean := func() { d.Exec(ctx, `DELETE FROM mai2_static_music WHERE "songId" = ANY($1)`, songs) }
+	clean()
+	t.Cleanup(clean)
+	for _, id := range songs {
+		if !d.Run(ctx, `INSERT INTO mai2_static_music (version, "songId", "chartId") VALUES (1, $1, 0)`, id) {
+			t.Fatal("insert music")
+		}
 	}
-	r.cfg = NewConfig(config.FromMap("mai2", map[string]any{"read": map[string]any{"asset_hmac_key": "secret"}}))
-	// hmac.digest(b"secret", b"ui_jacket_000123", "sha256")[:16].hex()
-	if got := r.obfuscateFilename("ui_jacket_000123"); got != "97e76f077f8c09983c9c43c9493663bf" {
-		t.Errorf("hmac: %s", got)
+	if err := NewData(sd).Static.SetJackets(ctx, map[int64]string{9321: "a.webp", 109322: "other.webp"}); err != nil {
+		t.Fatal(err)
+	}
+	var got []any
+	for _, row := range d.All(ctx, `SELECT "songId" FROM mai2_static_music WHERE "jacketPath" = 'a.webp' ORDER BY "songId"`) {
+		got = append(got, row.Get("songId"))
+	}
+	if fmt.Sprint(got) != "[9321 19321 109321]" {
+		t.Errorf("songs with the jacket: %v", got)
+	}
+	// A song's own jacket wins.
+	if err := NewData(sd).Static.SetJackets(ctx, map[int64]string{9321: "a.webp", 19321: "dx.webp"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := d.One(ctx, `SELECT "jacketPath" FROM mai2_static_music WHERE "songId" = 19321`); r.Str("jacketPath") != "dx.webp" {
+		t.Errorf("jacket of 19321: %v", r.Get("jacketPath"))
 	}
 }
 
 // TestExtractAssetBundleImagesFixtures runs extract_asset_bundle_images on
 // the mai2/AssetBundleImages folder made by
-// tools/unitydump/make_reader_fixtures.py (UNITY_READER_FIXTURES), with and
-// without an asset_hmac_key. With UNITY_READER_OUT set, each run's output
-// folder and a manifest.json of the saved files and database updates are
+// tools/unitydump/make_reader_fixtures.py (UNITY_READER_FIXTURES), with
+// an asset_hmac_key. With UNITY_READER_OUT set, the output folder and a manifest.json of the saved files and database updates are
 // kept there for comparing with the Python reader.
 func TestExtractAssetBundleImagesFixtures(t *testing.T) {
 	fixtures := os.Getenv("UNITY_READER_FIXTURES")
@@ -70,7 +89,7 @@ func TestExtractAssetBundleImagesFixtures(t *testing.T) {
 	clean()
 	t.Cleanup(clean)
 
-	for _, key := range []string{"none", "test-key"} {
+	for _, key := range []string{"test-key"} {
 		t.Run(key, func(t *testing.T) {
 			clean()
 			if !d.Run(ctx, `INSERT INTO mai2_static_music (version, "songId", "chartId") VALUES (1, $1, 0)`, songID) {
@@ -88,12 +107,11 @@ func TestExtractAssetBundleImagesFixtures(t *testing.T) {
 				}
 			}
 			t.Chdir(out)
-			cfg := map[string]any{}
-			if key != "none" {
-				cfg["read"] = map[string]any{"asset_hmac_key": key}
+			r := &reader{data: NewData(sd), hmacKey: key, log: logging.New("", "", "mai2-assets-test", logging.Warn), jackets: map[int64]string{}}
+			r.extractAssetBundleImages(filepath.Join(fixtures, "mai2", "AssetBundleImages"))
+			if err := r.data.Static.SetJackets(ctx, r.jackets); err != nil {
+				t.Fatal(err)
 			}
-			r := &reader{data: NewData(sd), cfg: NewConfig(config.FromMap("mai2", cfg)), log: logging.New("", "", "mai2-assets-test", logging.Warn)}
-			r.extractAssetBundleImages(ctx, filepath.Join(fixtures, "mai2", "AssetBundleImages"))
 
 			var calls [][]any
 			for _, row := range d.All(ctx, `SELECT "songId", "jacketPath" FROM mai2_static_music WHERE "songId" = $1 AND "jacketPath" IS NOT NULL`, songID) {

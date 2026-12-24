@@ -46,7 +46,8 @@ For a Linux server from another machine: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 
 
 Copy `config/example` to `config` and edit `config/core.yaml`. The files have the same
 layout as the Python server's, so existing `chuni.yaml`, `ongeki.yaml`, `mai2.yaml`,
-`cardmaker.yaml`, `idac.yaml` and `popn.yaml` files work as they are. Only the `database` section of `core.yaml`
+`cardmaker.yaml`, `idac.yaml` and `popn.yaml` files work, except that a `read.asset_hmac_key` in one of them
+moves to `cdn.asset_hmac_key` in `core.yaml`, one key for every game. In `core.yaml`, the `database` section
 is different:
 
     database:
@@ -113,31 +114,40 @@ images (`titles/`) and `logs/` go to the per-user data folder: `$XDG_DATA_HOME/d
 (normally `~/.local/share/diana`), `%LocalAppData%\diana` on Windows, or the same macOS
 folder. `--workdir` picks a different folder for them.
 
-To import from your own machine into a server's database, add `--ssh <host>`. diana-read
-starts `ssh -N -L` to that host (aliases and keys from `~/.ssh/config` work), points
-the database connection at the tunnel and closes it when the import ends. `--ssh-db`
-is the database address as seen from the host (default `127.0.0.1:5432`). The ssh
+Like `read.py`, it writes to the database in `core.yaml`. To import from your own machine into
+a server's database, use the username and password from the server's `core.yaml` and set
+`database.ssh_host` to the server's ssh name (aliases and keys from `~/.ssh/config` work):
+
+    database:
+      ssh_host: "myserver"
+
+diana-read then opens an ssh tunnel for the import by itself and closes it at the end. The tunnel
+replaces the host and port in `core.yaml`. `--ssh <host>` does the same for one import, and
+`--ssh-db` is the database address as seen from the server (default `127.0.0.1:5432`). The ssh
 server must allow forwarding to it, for example in `/etc/ssh/sshd_config.d/`:
 
     Match User <you>
         AllowTcpForwarding local
         PermitOpen 127.0.0.1:5432
 
-The `--config` folder needs the server's `core.yaml` (its host and port are replaced by
-the tunnel's) and the game's yaml. For CHUNITHM, O.N.G.E.K.I. and maimai DX the
-importer stops when the game's yaml is missing, because without `read.asset_hmac_key`
-the image names would not be hashed and would not match earlier imports
-(`--allow-plain-names` imports anyway). `--assets-to <dest>` copies the extracted
-`titles/` folder into `dest` with rsync after a successful import.
+For games with images it must have `cdn.asset_hmac_key`: that one key hashes
+the image names of every game, and the importer stops without it. Make it once with
+`openssl rand -hex 32` and keep it. With another key the names no longer match earlier
+imports. `--assets-to <dest>` copies the extracted `titles/` folder into `dest` with rsync
+after a successful import.
 
-    bin/diana-read --ssh myserver --game SDHD --version 21 \
+    bin/diana-read --game SDHD --version 21 \
       --binfolder "/path/to/App/data" --optfolder "/path/to/options"
 
 To upload the extracted images to a CDN after the import, fill in the `cdn:` section of
-`core.yaml` (host, port, username, password, `tls`, and a remote folder per game under
-`paths`) and set `enable: True`. The upload uses FTP, over explicit TLS unless `tls: False`. It
-lists each remote folder once and only uploads files that are not already there, so
-existing files are never overwritten and an interrupted upload can be run again. Flags:
+`core.yaml` (host, port, username, password, `tls` and the game's line in `paths`) and set
+`enable: True`. The images go to `<path>/<folder>/<hash>.webp`. Cozynet reads them from
+`<CDN_URL>/<game>/assets`, where `<game>` is `chunithm`, `ongeki`, `maimai` or `idac`, so the
+paths must end like that (`mai2: "/myzone/client/maimai/assets"`). The upload uses FTP, over
+explicit TLS unless `tls: False`. It lists each remote folder once and only uploads files that are not already there,
+16 at a time (fewer if the server allows fewer), so
+an interrupted upload can be run again. Existing files are never overwritten, unless they are
+smaller than the local file (an upload that was cut off). Flags:
 `--no-cdn` skips the upload, `--cdn-dry-run` shows what would be uploaded without
 uploading anything, and `--cdn-only` uploads the images already in `titles/` without
 importing (only `--game` is needed). `DIANA_FTP_DEBUG=1` prints the FTP dialogue, with
@@ -145,11 +155,20 @@ the password masked.
 
     bin/diana-read --game SDHD --cdn-only --cdn-dry-run
 
+In a terminal, the import and the upload each show one progress bar with the time taken and
+the time left. Only warnings are printed above it; the details are in `logs/reader.log`.
+
+An import can be run again at any time, for example after adding an option folder. It only
+writes rows that are new or different and only makes pictures that are not in `titles/` yet.
+To make a game's pictures again, delete its folder in `titles/`.
+
 Like the Python reader, the importer extracts the games' images to `titles/<game>/img/`
 under the working directory and records their file names in the static tables:
 
-- CHUNITHM: the images its tables reference (jackets, nameplates, avatar parts, map icons
-  and so on), converted from DDS.
+- CHUNITHM: the images its tables reference (jackets, stages, characters, nameplates, avatar parts,
+  map icons and so on), converted from DDS. The version logos, trophy plates, clear badges and the
+  bare avatar are cut out of the game's interface textures (`data/surfboard` next to `A000`), as the
+  game's own scene files describe them, and listed in `cozynet_static_chuni_interface`.
 - O.N.G.E.K.I.: jackets, cards and user plates, read from the Texture2D objects of the
   `ui_jacket*`, `ui_card*` and `ui_userplate*` Unity asset bundles in `assets` and
   `StreamingAssets/assets`.
@@ -160,8 +179,8 @@ under the working directory and records their file names in the static tables:
 
 The Unity reader (`internal/unity`) is a port of the parts of UnityPy 1.23 the importers
 need. It decodes uncompressed textures and BC1–BC7; a texture in another format (ETC,
-ASTC, PVRTC, crunched) is logged and skipped. With `read.asset_hmac_key` set in the
-game's yaml, file names are obfuscated the same way as in Python.
+ASTC, PVRTC, crunched) is logged and skipped. File names are hashed the same
+way as in Python, but with one key for all games (`cdn.asset_hmac_key` in `core.yaml`).
 
 ## Deploying
 

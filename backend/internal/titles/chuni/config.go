@@ -19,7 +19,6 @@ type ChuniConfig struct {
 	Version  ChuniVersionConfig
 	Crypto   ChuniCryptoConfig
 	Matching ChuniMatchingConfig
-	Read     ChuniReadConfig
 }
 
 // NewChuniConfig wraps a parsed chuni.yaml.
@@ -35,7 +34,6 @@ func NewChuniConfig(t *config.Tree) *ChuniConfig {
 		Version:  ChuniVersionConfig{t},
 		Crypto:   ChuniCryptoConfig{t},
 		Matching: ChuniMatchingConfig{t},
-		Read:     ChuniReadConfig{t},
 	}
 }
 
@@ -129,9 +127,3 @@ func (c ChuniMatchingConfig) MatchTimeLimit() any { return c.t.Get(60, "matching
 func (c ChuniMatchingConfig) MatchErrorLimit() any {
 	return c.t.Get(9999, "matching", "match_error_limit")
 }
-
-// ChuniReadConfig is the read section.
-type ChuniReadConfig struct{ t *config.Tree }
-
-// AssetHmacKey is read.asset_hmac_key (default None = nil).
-func (c ChuniReadConfig) AssetHmacKey() *string { return c.t.OptStr("read", "asset_hmac_key") }

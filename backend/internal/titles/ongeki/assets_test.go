@@ -8,16 +8,16 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
+	"time"
 
-	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
 
 // TestExtractAssetsFixtures runs extract_assets on the ongeki/assets folder
 // made by tools/unitydump/make_reader_fixtures.py (UNITY_READER_FIXTURES),
-// with and without an asset_hmac_key. With UNITY_READER_OUT set, each run's
-// output folder and a manifest.json of the saved files and database updates
-// are kept there for comparing with the Python reader.
+// with an asset_hmac_key. With UNITY_READER_OUT set, the output folder and a
+// manifest.json of the saved files and database updates are kept there for
+// comparing with the Python reader.
 func TestExtractAssetsFixtures(t *testing.T) {
 	fixtures := os.Getenv("UNITY_READER_FIXTURES")
 	if fixtures == "" {
@@ -35,7 +35,7 @@ func TestExtractAssetsFixtures(t *testing.T) {
 	clean()
 	t.Cleanup(clean)
 
-	for _, key := range []string{"none", "test-key"} {
+	for _, key := range []string{"test-key"} {
 		t.Run(key, func(t *testing.T) {
 			clean()
 			for _, id := range songs {
@@ -60,14 +60,17 @@ func TestExtractAssetsFixtures(t *testing.T) {
 				}
 			}
 			t.Chdir(out)
-			cfg := map[string]any{}
-			if key != "none" {
-				cfg["read"] = map[string]any{"asset_hmac_key": key}
+			r := &Reader{Data: data, HmacKey: key, Log: logging.New("", "", "ongeki-assets-test", logging.Warn), Version: version, ctx: ctx}
+			extract := func() {
+				t.Helper()
+				if err := r.ExtractAssets(filepath.Join(fixtures, "ongeki", "assets")); err != nil {
+					t.Fatal(err)
+				}
+				if err := r.savePaths(); err != nil {
+					t.Fatal(err)
+				}
 			}
-			r := &Reader{Data: data, GameCfg: NewConfig(config.FromMap("ongeki", cfg)), Log: logging.New("", "", "ongeki-assets-test", logging.Warn), Version: version, ctx: ctx}
-			if err := r.ExtractAssets(filepath.Join(fixtures, "ongeki", "assets")); err != nil {
-				t.Fatal(err)
-			}
+			extract()
 
 			var calls [][]any
 			for _, row := range d.All(ctx, `SELECT version, "songId", "jacketPath" FROM ongeki_static_music WHERE version = $1 AND "songId" = ANY($2) AND "jacketPath" IS NOT NULL`, version, songs) {
@@ -98,13 +101,23 @@ func TestExtractAssetsFixtures(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			// a second run keeps the existing files and records nothing new
-			d.Exec(ctx, `UPDATE ongeki_static_cards SET "imagePath" = NULL WHERE "cardId" = ANY($1)`, cards)
-			if err := r.ExtractAssets(filepath.Join(fixtures, "ongeki", "assets")); err != nil {
-				t.Fatal(err)
+			// a second run keeps the files and records them again
+			old := time.Now().Add(-time.Hour)
+			for _, p := range saves {
+				if err := os.Chtimes(p, old, old); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if n := len(d.All(ctx, `SELECT id FROM ongeki_static_cards WHERE "cardId" = ANY($1) AND "imagePath" IS NOT NULL`, cards)); n != 0 {
-				t.Errorf("existing images were recorded again: %d", n)
+			r.paths = nil
+			d.Exec(ctx, `UPDATE ongeki_static_cards SET "imagePath" = NULL WHERE "cardId" = ANY($1)`, cards)
+			extract()
+			for _, p := range saves {
+				if st, err := os.Stat(p); err != nil || st.ModTime().After(old.Add(time.Minute)) {
+					t.Errorf("%s was written again (%v)", p, err)
+				}
+			}
+			if n := len(d.All(ctx, `SELECT id FROM ongeki_static_cards WHERE "cardId" = ANY($1) AND "imagePath" IS NOT NULL`, cards)); n != 2 {
+				t.Errorf("want 2 recorded cards, got %d", n)
 			}
 		})
 	}

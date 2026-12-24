@@ -165,6 +165,14 @@ func (z *CozynetData) PutStage(ctx context.Context, version int64, stageID int64
 		[]string{"name", "imagePath"})
 }
 
+// PutInterface stores the file name of a picture from the game's interface
+// (not in ARTEMiS).
+func (z *CozynetData) PutInterface(ctx context.Context, version int64, kind, key, imagePath string) (int64, bool) {
+	return z.DB.Upsert(ctx, "cozynet_static_chuni_interface",
+		jsonx.O("version", version, "kind", kind, "key", key, "imagePath", imagePath),
+		jsonx.O("imagePath", imagePath))
+}
+
 // PutWebPermission is put_web_permission (username nil is None).
 func (z *CozynetData) PutWebPermission(ctx context.Context, userID int64, username *string, status int64) (int64, bool) {
 	u := optAny(username)

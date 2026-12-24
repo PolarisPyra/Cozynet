@@ -28,19 +28,6 @@ func TestPyInt(t *testing.T) {
 }
 
 func TestPathHelpers(t *testing.T) {
-	split := map[string][2]string{
-		"CHU_UI_Jacket_0001.dds": {"CHU_UI_Jacket_0001", ".dds"},
-		"x.tar.gz":               {"x.tar", ".gz"},
-		".hidden":                {".hidden", ""},
-		"a/.b":                   {"a/.b", ""},
-		"a.b/c":                  {"a.b/c", ""},
-		"dir/a.b.png":            {"dir/a.b", ".png"},
-	}
-	for in, want := range split {
-		if b, e := pySplitext(in); b != want[0] || e != want[1] {
-			t.Errorf("pySplitext(%q) = %q, %q", in, b, e)
-		}
-	}
 	joins := []struct{ dir, name, want string }{
 		{"titles/chuni/assets/img/jacket", "CHU_UI.dds", "titles/chuni/assets/img/jacket/CHU_UI.dds"},
 		{"a", "./b//c", "a/b/c"},
@@ -71,25 +58,6 @@ func TestPathHelpers(t *testing.T) {
 	}
 	if got := pathName("a/b/c.webp"); got != "c.webp" {
 		t.Errorf("pathName = %q", got)
-	}
-}
-
-func TestObfuscateFilename(t *testing.T) {
-	// Reference values from hmac.digest(b"secret", basename, "sha256")[:16].hex().
-	key := "secret"
-	r := &reader{hmacKey: &key}
-	want := map[string]string{
-		"CHU_UI_Jacket_0001.dds": "a98f13ed9b54837e4e5da5da7e64af76.dds",
-		"dir/a.b.png":            "e3986dac11ad187dfa5b756bff046e36.png",
-		".hidden":                "0f43e72ac6ada15f6d72323cb79ccbe8",
-	}
-	for in, w := range want {
-		if got := r.obfuscateFilename(in); got != w {
-			t.Errorf("obfuscateFilename(%q) = %q, want %q", in, got, w)
-		}
-	}
-	if got := (&reader{}).obfuscateFilename("x.dds"); got != "x.dds" {
-		t.Errorf("without a key: %q", got)
 	}
 }
 

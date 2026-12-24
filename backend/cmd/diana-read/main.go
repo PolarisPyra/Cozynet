@@ -17,6 +17,7 @@ import (
 	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/progress"
 	"github.com/PolarisPyra/Cozynet/backend/internal/server"
 	"github.com/PolarisPyra/Cozynet/backend/internal/store"
 	"github.com/PolarisPyra/Cozynet/backend/internal/title"
@@ -33,13 +34,12 @@ func run(argv []string) int {
 	cfgDir := fs.String("config", "", "Folder containing core.yaml and the game yamls. Defaults to ./config if it has a core.yaml, otherwise the user config folder ($XDG_CONFIG_HOME/diana, %AppData%\\diana on Windows).")
 	workDir := fs.String("workdir", "", "Folder the images (titles/) and logs/ are written to. Defaults to the current folder with ./config, otherwise the user data folder ($XDG_DATA_HOME/diana, %LocalAppData%\\diana on Windows).")
 	extra := fs.String("extra", "", "Any extra data that a reader might require.")
-	sshHost := fs.String("ssh", "", "Reach the database through an ssh tunnel to this host (an alias from ~/.ssh/config works). The tunnel is opened and closed by diana-read.")
-	sshDB := fs.String("ssh-db", "127.0.0.1:5432", "With --ssh: the database address as seen from the ssh host.")
+	sshHost := fs.String("ssh", "", "Reach the database through an ssh tunnel to this host (an alias from ~/.ssh/config works). The tunnel is opened and closed by diana-read. Defaults to database.ssh_host in core.yaml.")
+	sshDB := fs.String("ssh-db", "127.0.0.1:5432", "With an ssh tunnel: the database address as seen from the ssh host.")
 	assetsTo := fs.String("assets-to", "", "After a successful import, rsync the extracted titles/ folder into this destination (local path or host:path), e.g. the folder holding the frontend's titles/.")
 	noCdn := fs.Bool("no-cdn", false, "Do not upload the extracted images to the CDN set in core.yaml.")
 	cdnDry := fs.Bool("cdn-dry-run", false, "List what would be uploaded to the CDN; upload nothing.")
 	cdnOnly := fs.Bool("cdn-only", false, "Only upload the images already extracted in the working directory to the CDN; import nothing (--version and the data folders are not needed).")
-	allowPlain := fs.Bool("allow-plain-names", false, "Import even when the game's yaml (read.asset_hmac_key) is missing from --config; image names are then not hashed.")
 	if err := fs.Parse(argv); err != nil {
 		return 2
 	}
@@ -99,12 +99,30 @@ func run(argv []string) int {
 		fmt.Fprintf(os.Stderr, "diana-read: config %s, writing images to %s\n", *cfgDir, filepath.Join(wd, "titles"))
 	}
 
-	if p, missing := missingAssetKey(*game, *cfgDir); missing && !*allowPlain && !*cdnOnly {
-		fmt.Fprintf(os.Stderr, "diana-read: %s not found: without its read.asset_hmac_key the image names would not be hashed.\n"+
-			"Copy the server's %s into %s, or pass --allow-plain-names.\n", p, filepath.Base(p), *cfgDir)
+	cfg, err := config.LoadCore(*cfgDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	// Checked before an import that takes minutes.
+	pictures, hasPictures := pictureGameFor(*game)
+	upload := hasPictures && (*cdnOnly || (cfg.Cdn.Enable() || *cdnDry) && !*noCdn)
+	if hasPictures && !*cdnOnly {
+		if err := pictures.checkAssetKey(cfg, *cfgDir); err != nil {
+			fmt.Fprintln(os.Stderr, "diana-read:", err)
+			return 1
+		}
+	}
+	if upload {
+		if err := pictures.checkUpload(cfg); err != nil {
+			fmt.Fprintln(os.Stderr, "diana-read:", err)
+			return 1
+		}
+	}
 
+	if !seen["ssh"] {
+		*sshHost = cfg.Database.SSHHost()
+	}
 	var tunnel *sshTunnel
 	if *sshHost != "" && !*cdnOnly {
 		fmt.Fprintf(os.Stderr, "diana-read: opening ssh tunnel to %s (%s)...\n", *sshHost, *sshDB)
@@ -120,14 +138,16 @@ func run(argv []string) int {
 		os.Setenv("CFG_core_database_port", strconv.Itoa(tunnel.Port))
 	}
 
-	cfg, err := config.LoadCore(*cfgDir)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
 	lv := logging.Info
 	if cfg.Server.IsDevelop() {
 		lv = logging.Debug
+	}
+	bar := progress.New(os.Stdout)
+	if bar.Terminal() {
+		logging.Console = bar
+		if file, err := filepath.Abs(filepath.Join(cfg.Server.LogDir(), "reader.log")); err == nil {
+			fmt.Fprintln(os.Stderr, "diana-read: details are written to", file)
+		}
 	}
 	log := logging.New(cfg.Server.LogDir(), "reader", "Reader", lv)
 
@@ -136,7 +156,11 @@ func run(argv []string) int {
 			log.Errorf("--cdn-only: cdn.enable is not True in %s/core.yaml", *cfgDir)
 			return 1
 		}
-		if err := uploadAssets(cfg, *game, *cdnDry, log); err != nil {
+		if !hasPictures {
+			log.Infof("CDN: %s has no images to upload", *game)
+			return 0
+		}
+		if err := uploadAssets(cfg, pictures, *cdnDry, log, bar); err != nil {
 			log.Errorf("%v", err)
 			return 1
 		}
@@ -164,7 +188,7 @@ func run(argv []string) int {
 
 	log.Infof("Starting importer...")
 
-	ctx := context.Background()
+	ctx, skip := db.SkipUnchanged(progress.With(context.Background(), bar))
 	readers := title.ReadersFor(*game)
 	if len(readers) > 0 {
 		dbLog := logging.New(cfg.Server.LogDir(), "db", "Database", cfg.Database.Loglevel())
@@ -181,16 +205,22 @@ func run(argv []string) int {
 		}
 		defer database.Close()
 		env := &title.Env{Core: cfg, CfgDir: *cfgDir, DB: database, Data: store.New(database, cfg)}
+		bar.Start("Importing")
 		for _, fn := range readers {
 			if err := fn(ctx, env, log, args); err != nil {
+				bar.Stop()
 				log.Errorf("%v", err)
 				return 1
 			}
 		}
+		bar.Finish()
+		if created, changed, same := skip.Counts(); created+changed+same > 0 {
+			log.Infof("Database: %d new, %d changed, %d already up to date", created, changed, same)
+		}
 	}
 
-	if (cfg.Cdn.Enable() || *cdnDry) && !*noCdn {
-		if err := uploadAssets(cfg, *game, *cdnDry, log); err != nil {
+	if upload {
+		if err := uploadAssets(cfg, pictures, *cdnDry, log, bar); err != nil {
 			log.Errorf("%v", err)
 			return 1
 		}

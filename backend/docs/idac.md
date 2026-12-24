@@ -89,8 +89,8 @@ The picture folders are `car`, `course`, `avatar`, `title`, `music`, `chapter` a
 - The avatar pictures are the game's icons in the item's color. The team stickers are without the text the game
   writes on some of them.
 - The update pak's index is encrypted, but not its files. `internal/unreal/walk.go` finds them without the index.
-- With `read.asset_hmac_key` in `idac.yaml` the file names are hashed as in the other games. `cdn.paths.idac` in
-  `core.yaml` is the CDN folder the pictures are uploaded to; without it they stay in `titles/`.
+- The file names are hashed with `cdn.asset_hmac_key` in `core.yaml`, as in the other games. With `cdn.enable` the
+  pictures are uploaded to `<cdn.paths.idac>/<folder>`; without it they stay in `titles/`.
 
 ## Rules that are Diana's own
 

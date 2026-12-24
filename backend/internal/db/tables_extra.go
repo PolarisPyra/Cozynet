@@ -18,4 +18,16 @@ func init() {
 		PK:      []string{"id"},
 		Uniques: [][]string{{"user", "version", "challengeId"}},
 	})
+	register(&Table{
+		Name: "cozynet_static_chuni_interface",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true, OnUpdateNow: false},
+			{Name: "version", Kind: KInt, Nullable: false, HasDefault: false, OnUpdateNow: false},
+			{Name: "kind", Kind: KString, Nullable: false, HasDefault: false, OnUpdateNow: false},
+			{Name: "key", Kind: KString, Nullable: false, HasDefault: false, OnUpdateNow: false},
+			{Name: "imagePath", Kind: KString, Nullable: false, HasDefault: false, OnUpdateNow: false},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "kind", "key"}},
+	})
 }
