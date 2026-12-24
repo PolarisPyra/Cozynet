@@ -39,9 +39,6 @@ database:
   max_connections: 8
   loglevel: "info"
 
-frontend:
-  enable: False
-
 allnet:
   standalone: False
   port: 80

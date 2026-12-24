@@ -30,7 +30,7 @@ Also included:
 - Deployment files for a small VPS: a systemd unit, nightly backups, logrotate and
   PostgreSQL settings.
 
-Not ported: SAO and the other titles, the web frontend, memcached
+Not ported: SAO and the other titles, the web frontend (Cozynet is the website here), memcached
 and alembic. The `/` route always answers the "Service OK" page.
 
 ## Building
@@ -200,8 +200,8 @@ from a Python server to Diana over ssh. Run it from a machine that can reach bot
 backs up the old files to `/opt/diana/config-backups/<stamp>/` and never copies
 `core.yaml`. The hosts and paths are environment variables (see `--help`).
 
-    deploy/sync-config.sh --dry-run    # which files differ; nothing installed
-    deploy/sync-config.sh --restart    # install and restart diana
+    SRC=old DST=vps deploy/sync-config.sh --dry-run    # which files differ; nothing installed
+    SRC=old DST=vps deploy/sync-config.sh --restart    # install and restart diana
 
 ## Tests
 

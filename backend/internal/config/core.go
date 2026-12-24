@@ -13,7 +13,6 @@ type Core struct {
 	Server   ServerConfig
 	Title    TitleConfig
 	Database DatabaseConfig
-	Frontend FrontendConfig
 	Allnet   AllnetConfig
 	Billing  BillingConfig
 	Aimedb   AimedbConfig
@@ -35,7 +34,7 @@ func LoadCore(dir string) (*Core, error) {
 // NewCore wraps a tree.
 func NewCore(t *Tree) *Core {
 	return &Core{T: t, Server: ServerConfig{t}, Title: TitleConfig{t}, Database: DatabaseConfig{t},
-		Frontend: FrontendConfig{t}, Allnet: AllnetConfig{t}, Billing: BillingConfig{t},
+		Allnet: AllnetConfig{t}, Billing: BillingConfig{t},
 		Aimedb: AimedbConfig{t}, Chimedb: ChimedbConfig{t}, Mucha: MuchaConfig{t}, Cdn: CdnConfig{t}, Eamuse: EamuseConfig{t}}
 }
 
@@ -117,12 +116,6 @@ func (c DatabaseConfig) MaxConns() int { return c.t.Int(8, "database", "max_conn
 func (c DatabaseConfig) Loglevel() logging.Level {
 	return logging.ParseLevel(c.t.Str("info", "database", "loglevel"))
 }
-
-type FrontendConfig struct{ t *Tree }
-
-func (c FrontendConfig) Enable() bool   { return c.t.Bool(false, "frontend", "enable") }
-func (c FrontendConfig) Port() int      { return c.t.Int(8080, "frontend", "port") }
-func (c FrontendConfig) Secret() string { return c.t.Str("", "frontend", "secret") }
 
 type AllnetConfig struct{ t *Tree }
 
