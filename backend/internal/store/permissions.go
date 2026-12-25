@@ -31,17 +31,18 @@ type GameVersionPolicy struct {
 	EnforceCabinetGate       bool
 }
 
-// Strict n-1 defaults across all 5 supported games:
+// Strict retail n-1 defaults across all 5 supported games:
 //   - chunithm: MATE (v20, ROM <= 254) public; MATE PLUS (v21, ROM 255+) gated
 //   - ongeki:   Re:Fresh (v8, ROM <= 159) public; Re:Fresh Act.2 (v9, ROM 160+) gated
-//   - maimaidx: PRiSM PLUS (v24, ROM <= 159) public; CiRCLE (v25, ROM 160+) gated
-//   - idac:     Season 2 (v1, ROM <= 340) public; Season 6 (v5, ROM 341+) gated
+//   - maimaidx: CiRCLE PLUS (v26, ROM <= 169) public; MAGiCAL (v27, ROM 170+) gated
+//               (CiRCLE v25 / ROM 160-164 is retail n-2 and public)
+//   - idac:     Season 5 (v4, 3.00-3.21, ROM <= 329) public; Season 6 (v5, 3.30-3.41, ROM 330+) gated
 //   - popn:     Jam&Fizz (v28) public; High☆Cheers!! (v29) gated
 var defaultGameVersionPolicies = map[string]GameVersionPolicy{
 	"chunithm": {Game: "chunithm", PublicMaxInternalVersion: 20, PublicMaxROMVersion: 254, EnforceWebGate: true, EnforceCabinetGate: true},
 	"ongeki":   {Game: "ongeki", PublicMaxInternalVersion: 8, PublicMaxROMVersion: 159, EnforceWebGate: true, EnforceCabinetGate: true},
-	"maimaidx": {Game: "maimaidx", PublicMaxInternalVersion: 24, PublicMaxROMVersion: 159, EnforceWebGate: true, EnforceCabinetGate: true},
-	"idac":     {Game: "idac", PublicMaxInternalVersion: 1, PublicMaxROMVersion: 340, EnforceWebGate: true, EnforceCabinetGate: true},
+	"maimaidx": {Game: "maimaidx", PublicMaxInternalVersion: 26, PublicMaxROMVersion: 169, EnforceWebGate: true, EnforceCabinetGate: true},
+	"idac":     {Game: "idac", PublicMaxInternalVersion: 4, PublicMaxROMVersion: 329, EnforceWebGate: true, EnforceCabinetGate: true},
 	"popn":     {Game: "popn", PublicMaxInternalVersion: 28, PublicMaxROMVersion: 28, EnforceWebGate: true, EnforceCabinetGate: true},
 }
 

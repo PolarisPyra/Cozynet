@@ -431,7 +431,12 @@ func TestHeaders(t *testing.T) {
 	if userID(h) != 12 || deviceVersion(h) != 341 || InternalVersion(341) != VerSeason6 || InternalVersion(150) != VerSeason2 {
 		t.Errorf("got %s", jsonx.Dumps(h))
 	}
-	if InternalVersion(139) != VerSeason1 || InternalVersion(140) != VerSeason2 || InternalVersion(170) != VerSeason2 || InternalVersion(199) != VerSeason2 || InternalVersion(200) != VerSeason6 {
+	if InternalVersion(139) != VerSeason1 ||
+		InternalVersion(140) != VerSeason2 || InternalVersion(170) != VerSeason2 || InternalVersion(199) != VerSeason2 ||
+		InternalVersion(200) != VerSeason3 || InternalVersion(231) != VerSeason3 ||
+		InternalVersion(240) != VerSeason4 || InternalVersion(280) != VerSeason4 ||
+		InternalVersion(300) != VerSeason5 || InternalVersion(321) != VerSeason5 || InternalVersion(329) != VerSeason5 ||
+		InternalVersion(330) != VerSeason6 || InternalVersion(340) != VerSeason6 || InternalVersion(341) != VerSeason6 {
 		t.Errorf("unexpected InternalVersion boundary mapping")
 	}
 	if n := earnedAction(900, 5200); n != 5 {
@@ -449,12 +454,15 @@ func TestVersionAllowed(t *testing.T) {
 		wantAllow bool
 		wantValid bool
 	}{
-		{"default allows 340", 340, nil, true, true},
-		{"default blocks 341", 341, nil, false, true},
+		{"default allows Season 5 3.21", 321, nil, true, true},
+		{"default allows Season 5 cap 329", 329, nil, true, true},
+		{"default blocks Season 6 3.30", 330, nil, false, true},
+		{"default blocks Season 6 3.40", 340, nil, false, true},
+		{"default blocks Season 6 3.41", 341, nil, false, true},
 		{"override allows 341", 341, jsonx.O("max_idac_version", 341), true, true},
 		{"override blocks 342", 342, jsonx.O("max_idac_version", 341), false, true},
 		{"null disables cap", 999, jsonx.O("max_idac_version", nil), true, true},
-		{"lower override blocks 340", 340, jsonx.O("max_idac_version", 170), false, true},
+		{"lower override blocks 321", 321, jsonx.O("max_idac_version", 170), false, true},
 		{"invalid override rejected", 170, jsonx.O("max_idac_version", "341"), false, false},
 	}
 	for _, tc := range cases {

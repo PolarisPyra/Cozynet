@@ -24,8 +24,8 @@ func TestHasCabinetVersionAccessLegacyAndPublicCap(t *testing.T) {
 		{
 			name:      "default allows up to public cap",
 			machine:   jsonx.O("arcade", int64(1), "data", nil),
-			romVer:    340,
-			publicCap: 340,
+			romVer:    329,
+			publicCap: 329,
 			legacyKey: "max_idac_version",
 			wantAllow: true,
 			wantValid: true,
@@ -33,8 +33,8 @@ func TestHasCabinetVersionAccessLegacyAndPublicCap(t *testing.T) {
 		{
 			name:      "default blocks above public cap without grant",
 			machine:   jsonx.O("arcade", int64(1), "data", nil),
-			romVer:    341,
-			publicCap: 340,
+			romVer:    330,
+			publicCap: 329,
 			legacyKey: "max_idac_version",
 			wantAllow: false,
 			wantValid: true,
@@ -43,7 +43,7 @@ func TestHasCabinetVersionAccessLegacyAndPublicCap(t *testing.T) {
 			name:      "legacy numeric override raises cap",
 			machine:   jsonx.O("arcade", int64(1), "data", jsonx.O("max_idac_version", int64(341))),
 			romVer:    341,
-			publicCap: 340,
+			publicCap: 329,
 			legacyKey: "max_idac_version",
 			wantAllow: true,
 			wantValid: true,
@@ -100,11 +100,11 @@ func TestDefaultPoliciesAndNilOptions(t *testing.T) {
 		t.Fatalf("unexpected ongeki policy: %+v", ongekiPol)
 	}
 	maiPol := p.GetGameVersionPolicy(ctx, "maimaidx", 0)
-	if maiPol.PublicMaxInternalVersion != 24 || maiPol.PublicMaxROMVersion != 159 || !maiPol.EnforceCabinetGate || !maiPol.EnforceWebGate {
+	if maiPol.PublicMaxInternalVersion != 26 || maiPol.PublicMaxROMVersion != 169 || !maiPol.EnforceCabinetGate || !maiPol.EnforceWebGate {
 		t.Fatalf("unexpected maimaidx policy: %+v", maiPol)
 	}
 	idacPol := p.GetGameVersionPolicy(ctx, "idac", 0)
-	if idacPol.PublicMaxInternalVersion != 1 || idacPol.PublicMaxROMVersion != 340 || !idacPol.EnforceCabinetGate || !idacPol.EnforceWebGate {
+	if idacPol.PublicMaxInternalVersion != 4 || idacPol.PublicMaxROMVersion != 329 || !idacPol.EnforceCabinetGate || !idacPol.EnforceWebGate {
 		t.Fatalf("unexpected idac policy: %+v", idacPol)
 	}
 	popnPol := p.GetGameVersionPolicy(ctx, "popn", 0)

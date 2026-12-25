@@ -12,32 +12,43 @@ const (
 	GameCode   = "SDGT"
 	ConfigName = "idac.yaml"
 
-	VerSeason1 = 0
-	VerSeason2 = 1
-	// VerSeason6 is not in ARTEMiS. It serves 2.00 and later (Season 3-6) in
-	// the 3.41 format; the number follows "season id minus one", which the past
-	// season requests rely on.
-	VerSeason6 = 5
+	VerSeason1 = 0 // 1.05 - 1.31 (ROM < 140)
+	VerSeason2 = 1 // 1.40 - 1.70 (ROM 140 - 199)
+	VerSeason3 = 2 // 2.00 - 2.31 (ROM 200 - 239)
+	VerSeason4 = 3 // 2.40 - 2.80 (ROM 240 - 299)
+	VerSeason5 = 4 // 3.00 - 3.21 (ROM 300 - 329, retail n-1)
+	VerSeason6 = 5 // 3.30 - 3.41 (ROM 330+, retail n-0)
 
-	// PublicDataVersion is the highest SDGT version allowed for cabinets
-	// without a per-machine max_idac_version override (3.40; 3.41 is current).
-	PublicDataVersion = 340
+	// PublicDataVersion is the highest SDGT ROM version allowed for cabinets
+	// without a per-machine override or preview grant (Season 5 <= 3.29;
+	// Season 6 3.30-3.41 is retail n-0).
+	PublicDataVersion = 329
 )
 
 // VersionNames holds the versions that can be imported into.
 var VersionNames = map[int]string{
 	VerSeason1: "Initial D THE ARCADE Season 1",
 	VerSeason2: "Initial D THE ARCADE Season 2",
+	VerSeason3: "Initial D THE ARCADE Season 3",
+	VerSeason4: "Initial D THE ARCADE Season 4",
+	VerSeason5: "Initial D THE ARCADE Season 5",
 	VerSeason6: "Initial D THE ARCADE Season 6",
 }
 
-// InternalVersion maps the version in the URL (150 = 1.50) to a season.
+// InternalVersion maps the version in the URL (150 = 1.50, 321 = 3.21, 341 = 3.41)
+// to its retail season index (season id minus one).
 func InternalVersion(ver int) int {
 	switch {
 	case ver < 140:
 		return VerSeason1
 	case ver < 200:
 		return VerSeason2
+	case ver < 240:
+		return VerSeason3
+	case ver < 300:
+		return VerSeason4
+	case ver < 330:
+		return VerSeason5
 	}
 	return VerSeason6
 }

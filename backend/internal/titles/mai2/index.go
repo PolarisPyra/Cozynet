@@ -206,9 +206,9 @@ func (s *Servlet) buildHashTable() {
 	}
 }
 
-// PublicDataVersion is the default public n-1 ROM version cap for maimai DX
-// (PRiSM PLUS <= 1.59; CiRCLE 1.60+ requires preview role or explicit grant).
-const PublicDataVersion = 159
+// PublicDataVersion is the default retail n-1 ROM version cap for maimai DX
+// (CiRCLE PLUS <= 1.69; MAGiCAL 1.70+ is retail n-0, so CiRCLE 1.60-1.64 is public).
+const PublicDataVersion = 169
 
 // AllnetInfo is get_allnet_info.
 func (s *Servlet) AllnetInfo(gameCode string, gameVer int, keychip string) (string, string) {

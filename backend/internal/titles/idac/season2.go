@@ -56,7 +56,7 @@ func newSeason2(env *title.Env, cfg *Config, log *logging.Logger, ver int) *Seas
 	return s
 }
 
-func (s *Season2) modern() bool { return s.ver == VerSeason6 }
+func (s *Season2) modern() bool { return s.ver >= VerSeason3 }
 
 // deviceVersion turns the device_version header 1.50.00 into 150.
 func deviceVersion(headers *jsonx.Obj) int {

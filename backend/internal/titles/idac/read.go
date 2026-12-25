@@ -55,7 +55,7 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 		if err := readTimeRelease(ctx, env.Data.DB, log, args.BinDir, release); err != nil {
 			return err
 		}
-		if args.Version == VerSeason6 { // the older games have other tables
+		if args.Version >= VerSeason3 { // Season 1-2 use different static tables
 			if err := readNames(ctx, env.Data.DB, log, args.BinDir, args.Version, env.Core.Cdn.AssetHmacKey()); err != nil {
 				return err
 			}

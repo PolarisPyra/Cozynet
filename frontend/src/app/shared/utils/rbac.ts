@@ -27,10 +27,10 @@ export const DIANA_ROLE_SLUGS = ["member", "preview", "moderator", "admin", "own
 export type DianaRoleSlug = (typeof DIANA_ROLE_SLUGS)[number]
 
 export const ROLE_BADGE_STYLES: Record<string, string> = {
-	owner: "bg-amber-500/20 text-amber-300 border-amber-500/30",
-	admin: "bg-primary/20 text-primary border-primary/30",
-	moderator: "bg-sky-500/20 text-sky-300 border-sky-500/30",
-	preview: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+	owner: "bg-amber-900 text-white border-amber-700/80",
+	admin: "bg-primary text-on-primary border-primary",
+	moderator: "bg-blue-900 text-white border-blue-700/80",
+	preview: "bg-violet-900 text-white border-violet-700/80",
 	member: "bg-surface-container-highest text-on-surface-variant border-transparent"
 }
 
@@ -147,7 +147,7 @@ export const RESTRICTION_SCOPE_LABELS: Record<
 export const DEFAULT_GAME_VERSION_POLICIES = {
 	chunithm: { publicMaxInternalVersion: 20, publicMaxRomVersion: 254, enforceWebGate: true, enforceCabinetGate: true },
 	ongeki: { publicMaxInternalVersion: 8, publicMaxRomVersion: 159, enforceWebGate: true, enforceCabinetGate: true },
-	maimaidx: { publicMaxInternalVersion: 24, publicMaxRomVersion: 159, enforceWebGate: true, enforceCabinetGate: true },
-	idac: { publicMaxInternalVersion: 1, publicMaxRomVersion: 340, enforceWebGate: true, enforceCabinetGate: true },
+	maimaidx: { publicMaxInternalVersion: 26, publicMaxRomVersion: 169, enforceWebGate: true, enforceCabinetGate: true },
+	idac: { publicMaxInternalVersion: 4, publicMaxRomVersion: 329, enforceWebGate: true, enforceCabinetGate: true },
 	popn: { publicMaxInternalVersion: 28, publicMaxRomVersion: 28, enforceWebGate: true, enforceCabinetGate: true }
 } as const

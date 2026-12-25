@@ -33,7 +33,9 @@ export const MaimaiDxVersions: Record<number, string> = {
 	22: "maimai DX BUDDiES PLUS",
 	23: "maimai DX PRiSM",
 	24: "maimai DX PRiSM PLUS",
-	25: "maimai DX CIRCLE"
+	25: "maimai DX CiRCLE",
+	26: "maimai DX CiRCLE PLUS",
+	27: "maimai DX MAGiCAL"
 }
 
 export enum MaimaiDxDifficulty {

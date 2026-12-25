@@ -55,6 +55,9 @@ func New(env *title.Env) (*Servlet, error) {
 		env: env, cfg: cfg, log: log,
 		versions: map[int]any{
 			VerSeason2: newSeason2(env, cfg, log, VerSeason2),
+			VerSeason3: &Season6{newSeason2(env, cfg, log, VerSeason3)},
+			VerSeason4: &Season6{newSeason2(env, cfg, log, VerSeason4)},
+			VerSeason5: &Season6{newSeason2(env, cfg, log, VerSeason5)},
 			VerSeason6: &Season6{newSeason2(env, cfg, log, VerSeason6)},
 		},
 	}, nil
@@ -245,7 +248,7 @@ func (s *Servlet) handle(ctx context.Context, version int, category, endpoint st
 	if resp == nil {
 		resp = okReply()
 	}
-	if key := "@" + strings.ToLower(category+"_"+endpoint); ver == VerSeason6 && schemaV341[key] != nil && resp.Len() > 1 {
+	if key := "@" + strings.ToLower(category+"_"+endpoint); ver >= VerSeason3 && schemaV341[key] != nil && resp.Len() > 1 {
 		if !resp.Has("status_code") {
 			resp.Set("status_code", "0")
 		}

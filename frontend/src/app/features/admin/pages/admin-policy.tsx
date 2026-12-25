@@ -42,6 +42,8 @@ import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
 import {
 	getPermissionVersionLabel,
+	getRetailTierEntry,
+	getVersionCatalogEntry,
 	PERMISSION_GAME_KEYS,
 	PERMISSION_GAMES,
 	type PermissionGameKey
@@ -78,12 +80,29 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 		webGate !== policy.enforceWebGate ||
 		cabGate !== policy.enforceCabinetGate
 
-	const versionOptions = Object.entries(gameMeta.versions)
-		.map(([id, name]) => ({ id: Number(id), name }))
-		.sort((a, b) => b.id - a.id)
+	const retailN1 = getRetailTierEntry(policy.game, "n-1")
+	const retailN0 = getRetailTierEntry(policy.game, "n-0")
+	const selectedCatalogEntry = Number.isInteger(parsedInternal)
+		? getVersionCatalogEntry(policy.game, parsedInternal)
+		: undefined
+	const isRomMismatched =
+		selectedCatalogEntry !== undefined && Number.isInteger(parsedRom) && parsedRom !== selectedCatalogEntry.maxRom
+	const isAtRetailN1 =
+		retailN1 !== undefined &&
+		parsedInternal === retailN1.internalVersion &&
+		parsedRom === retailN1.maxRom
 
 	const romSelectValue =
 		!useCustomRom && gameMeta.romOptions.some(opt => String(opt.value) === romVer) ? romVer : CUSTOM_ROM_OPTION
+
+	const handleInternalChange = (value: string) => {
+		setInternalVer(value)
+		const matched = getVersionCatalogEntry(policy.game, Number(value))
+		if (matched) {
+			setUseCustomRom(false)
+			setRomVer(String(matched.maxRom))
+		}
+	}
 
 	const handleRomSelectChange = (value: string) => {
 		if (value === CUSTOM_ROM_OPTION) {
@@ -92,6 +111,19 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 		}
 		setUseCustomRom(false)
 		setRomVer(value)
+	}
+
+	const handleResetRetailN1 = () => {
+		if (!retailN1) return
+		setInternalVer(String(retailN1.internalVersion))
+		setRomVer(String(retailN1.maxRom))
+		setUseCustomRom(false)
+	}
+
+	const handleSyncRomToInternal = () => {
+		if (!selectedCatalogEntry) return
+		setRomVer(String(selectedCatalogEntry.maxRom))
+		setUseCustomRom(false)
 	}
 
 	const handleSave = (e: React.FormEvent) => {
@@ -111,16 +143,20 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 	return (
 		<form onSubmit={handleSave} className="bg-surface-container space-y-4 rounded-[24px] p-5">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="flex items-center gap-3">
-					<div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-xl">
+				<div className="flex min-w-0 items-center gap-3">
+					<div className="bg-surface-container-high text-on-surface flex size-9 shrink-0 items-center justify-center rounded-xl">
 						<SlidersHorizontalIcon className="size-4.5 shrink-0" />
 					</div>
-					<div className="flex flex-col justify-center">
-						<h2 className="font-display text-on-surface text-base leading-tight font-semibold">{gameMeta.label}</h2>
-						<p className="text-on-surface-variant mt-0.5 text-xs leading-tight">
-							{policy.updatedAt
-								? `Updated ${new Date(policy.updatedAt).toLocaleString()}${policy.updatedByUsername ? ` by ${policy.updatedByUsername}` : ""}`
-								: "Default seeded n-1 policy"}
+					<div className="flex min-w-0 flex-col justify-center">
+						<h2 className="font-display text-on-surface truncate text-base leading-tight font-semibold">
+							{gameMeta.label}
+						</h2>
+						<p className="text-on-surface-variant mt-0.5 truncate text-xs leading-tight">
+							{retailN1 && retailN0
+								? `Retail n-1: ${retailN1.name}${retailN1.romRange ? ` (${retailN1.romRange})` : ""} · n-0: ${retailN0.name}${retailN0.romRange ? ` (${retailN0.romRange})` : ""}`
+								: policy.updatedAt
+									? `Updated ${new Date(policy.updatedAt).toLocaleString()}${policy.updatedByUsername ? ` by ${policy.updatedByUsername}` : ""}`
+									: "Default seeded n-1 policy"}
 						</p>
 					</div>
 				</div>
@@ -151,17 +187,19 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<div className="space-y-1.5">
 					<Label htmlFor={`internal-${policy.game}`} className="text-on-surface-variant text-xs font-medium">
-						Public Max Internal Version (n-1 web cap)
+						Public Max Internal Version (web cap)
 					</Label>
-					{versionOptions.length > 0 ? (
-						<Select value={internalVer} onValueChange={setInternalVer} disabled={!canEdit}>
+					{gameMeta.versionCatalog.length > 0 ? (
+						<Select value={internalVer} onValueChange={handleInternalChange} disabled={!canEdit}>
 							<SelectTrigger id={`internal-${policy.game}`} className="w-full">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								{versionOptions.map(opt => (
-									<SelectItem key={opt.id} value={String(opt.id)}>
-										{opt.name} (v{opt.id})
+								{gameMeta.versionCatalog.map(opt => (
+									<SelectItem key={opt.internalVersion} value={String(opt.internalVersion)}>
+										{opt.name} (v{opt.internalVersion}
+										{opt.romRange ? ` · ${opt.romRange}` : ""}
+										{opt.retailTier ? ` · ${opt.retailTier}` : ""})
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -182,7 +220,7 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 
 				<div className="space-y-1.5">
 					<Label htmlFor={`rom-${policy.game}`} className="text-on-surface-variant text-xs font-medium">
-						Public Max ROM Version (n-1 cabinet cap)
+						Public Max ROM Version (cabinet cap)
 					</Label>
 					<Select value={romSelectValue} onValueChange={handleRomSelectChange} disabled={!canEdit}>
 						<SelectTrigger id={`rom-${policy.game}`} className="w-full">
@@ -216,6 +254,32 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 				</div>
 			</div>
 
+			{isRomMismatched && selectedCatalogEntry && (
+				<div className="bg-surface-container-low flex flex-wrap items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5">
+					<div className="flex min-w-0 items-center gap-2 text-xs">
+						<span className="inline-flex h-5 shrink-0 items-center rounded-full border border-amber-700/80 bg-amber-900 px-2 text-[10px] leading-none font-semibold text-white">
+							Override
+						</span>
+						<span className="text-on-surface-variant truncate">
+							Cabinet ROM cap (<span className="text-on-surface font-mono tabular-nums">&le; {parsedRom}</span>) differs
+							from {selectedCatalogEntry.name} (
+							<span className="text-on-surface font-mono tabular-nums">&le; {selectedCatalogEntry.maxRom}</span>)
+						</span>
+					</div>
+					{canEdit && (
+						<Button
+							type="button"
+							size="sm"
+							variant="ghost"
+							onClick={handleSyncRomToInternal}
+							className="h-7 shrink-0 text-xs leading-none"
+						>
+							Match ROM
+						</Button>
+					)}
+				</div>
+			)}
+
 			<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
 				<div className="flex flex-wrap items-center gap-6">
 					<label className="flex cursor-pointer items-center gap-2.5">
@@ -239,15 +303,28 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 				</div>
 
 				{canEdit && (
-					<Button
-						type="submit"
-						size="sm"
-						disabled={!isDirty || !isValid || updateMutation.isPending}
-						className="inline-flex items-center justify-center gap-1.5 leading-none"
-					>
-						<FloppyDiskIcon className="size-3.5 shrink-0" />
-						<span className="leading-none">{updateMutation.isPending ? "Saving..." : "Save Policy"}</span>
-					</Button>
+					<div className="flex items-center gap-2">
+						{retailN1 && !isAtRetailN1 && (
+							<Button
+								type="button"
+								size="sm"
+								variant="ghost"
+								onClick={handleResetRetailN1}
+								className="h-9 text-xs leading-none"
+							>
+								Reset to Retail n-1
+							</Button>
+						)}
+						<Button
+							type="submit"
+							size="sm"
+							disabled={!isDirty || !isValid || updateMutation.isPending}
+							className="inline-flex h-9 items-center justify-center gap-1.5 leading-none"
+						>
+							<FloppyDiskIcon className="size-3.5 shrink-0" />
+							<span className="leading-none">{updateMutation.isPending ? "Saving..." : "Save Policy"}</span>
+						</Button>
+					</div>
 				)}
 			</div>
 		</form>
