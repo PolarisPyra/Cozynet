@@ -19,12 +19,12 @@ export default function ChunithmRivals() {
 		useRivalsManagement()
 
 	const { containerRef, pageSize, gridStyle } = useViewportGrid({
-		minWidth: 260,
-		minHeight: 146,
+		minWidth: 280,
+		minHeight: 156,
 		gap: 14,
 		minCols: 2,
 		maxCols: 4,
-		minRows: 2,
+		minRows: 1,
 		maxRows: 6,
 		fallback: 12
 	})

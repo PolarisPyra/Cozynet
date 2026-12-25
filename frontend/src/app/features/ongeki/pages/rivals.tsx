@@ -33,13 +33,13 @@ export function OngekiRivals() {
 
 	const { containerRef, pageSize, gridStyle } = useViewportGrid({
 		minWidth: 280,
-		minHeight: 84,
+		minHeight: 156,
 		gap: 14,
 		minCols: 2,
 		maxCols: 4,
-		minRows: 3,
-		maxRows: 8,
-		fallback: 16
+		minRows: 1,
+		maxRows: 6,
+		fallback: 12
 	})
 
 	const filtered = useMemo(
