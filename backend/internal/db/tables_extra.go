@@ -261,4 +261,53 @@ func init() {
 		PK:      []string{"id"},
 		Uniques: [][]string{{"preset_id", "game", "version"}},
 	})
+	register(&Table{
+		Name: "diana_game_versions",
+		Columns: []Column{
+			{Name: "game", Kind: KString, Nullable: false},
+			{Name: "internal_version", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "retail_tier", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "primary_game_code", Kind: KString, Nullable: false},
+			{Name: "jp_min_rom", Kind: KInt, Nullable: false},
+			{Name: "jp_max_rom", Kind: KInt, Nullable: false},
+			{Name: "released_at", Kind: KTime, Nullable: true},
+			{Name: "is_supported", Kind: KBool, Nullable: false, HasDefault: true},
+			{Name: "updated_at", Kind: KTime, Nullable: false, HasDefault: true, OnUpdateNow: true},
+		},
+		PK: []string{"game", "internal_version"},
+	})
+	register(&Table{
+		Name: "diana_game_rom_ranges",
+		Columns: []Column{
+			{Name: "game_code", Kind: KString, Nullable: false},
+			{Name: "min_rom", Kind: KInt, Nullable: false},
+			{Name: "max_rom", Kind: KInt, Nullable: false},
+			{Name: "game", Kind: KString, Nullable: false},
+			{Name: "internal_version", Kind: KInt, Nullable: false},
+			{Name: "region", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "label", Kind: KString, Nullable: true},
+		},
+		PK: []string{"game_code", "min_rom"},
+	})
+	register(&Table{
+		Name: "diana_version_feed_observations",
+		Columns: []Column{
+			{Name: "id", Kind: KBigInt, Nullable: false, HasDefault: true},
+			{Name: "source", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "game", Kind: KString, Nullable: false},
+			{Name: "game_code", Kind: KString, Nullable: false},
+			{Name: "observed_title", Kind: KString, Nullable: false},
+			{Name: "observed_rom", Kind: KInt, Nullable: false},
+			{Name: "observed_patch", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "observed_date", Kind: KTime, Nullable: true},
+			{Name: "status", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "first_seen_at", Kind: KTime, Nullable: false, HasDefault: true},
+			{Name: "last_seen_at", Kind: KTime, Nullable: false, HasDefault: true},
+			{Name: "resolved_by", Kind: KInt, Nullable: true},
+			{Name: "resolved_at", Kind: KTime, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"source", "game", "observed_rom", "observed_patch"}},
+	})
 }

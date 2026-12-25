@@ -33,10 +33,6 @@ import (
 // HoneypotHeaderName is HONEYPOT_HEADER_NAME.
 const HoneypotHeaderName = "X-Cozynet-Version"
 
-// PublicDataVersion is PUBLIC_DATA_VERSION: CHUNITHM MATE (v20, ROM <= 254)
-// is publicly supported (n-1); MATE PLUS (v21, ROM 255+) requires preview or grant.
-const PublicDataVersion = 254
-
 func init() {
 	title.Register(title.Module{
 		Name:      "chuni",
@@ -99,6 +95,9 @@ var versionToInternalVersion = map[string][]versionRange{
 		{135, 140, chuniconst.VerChunithmLuminousPlus},
 		{140, 150, chuniconst.VerChunithmVerse},
 		{150, 155, chuniconst.VerChunithmXVerse},
+		{155, 160, chuniconst.VerChunithmXVerseX},
+		{160, 165, chuniconst.VerChunithmMate},
+		{165, 170, chuniconst.VerChunithmMatePlus},
 	},
 	chuniconst.GameCodeCn: {
 		{100, 110, chuniconst.VerChunithmNew},
@@ -108,28 +107,32 @@ var versionToInternalVersion = map[string][]versionRange{
 	},
 }
 
-// defaultInternalVersion is the fallback render_POST uses per game code.
-var defaultInternalVersion = map[string]int{
-	chuniconst.GameCode:    chuniconst.VerChunithmParadise,
-	chuniconst.GameCodeNew: chuniconst.VerChunithmVerse,
-	chuniconst.GameCodeInt: chuniconst.VerChunithmVerse,
-	chuniconst.GameCodeCn:  chuniconst.VerChunithmVerse,
-}
-
-// InternalVersion maps a game code and client version to the internal
-// version (version_map.get(version, default)). ok is false for an unknown
-// game code.
+// InternalVersion maps a game code and client ROM version to its internal
+// version. Returns (-1, false) for unknown game codes or out-of-range ROMs so
+// future unmapped builds fail closed instead of downgrading to an older release.
 func InternalVersion(gameCode string, version int) (int, bool) {
-	def, ok := defaultInternalVersion[gameCode]
+	ranges, ok := versionToInternalVersion[gameCode]
 	if !ok {
-		return 0, false
+		return -1, false
 	}
-	for _, r := range versionToInternalVersion[gameCode] {
+	for _, r := range ranges {
 		if version >= r.lo && version < r.hi {
 			return r.internal, true
 		}
 	}
-	return def, true
+	return -1, false
+}
+
+// resolveInternalVersion prefers the DB-backed diana_game_rom_ranges catalog
+// when available and falls back to compiled ranges in DB-less unit tests.
+func (s *ChuniServlet) resolveInternalVersion(ctx context.Context, gameCode string, version int) (int, bool) {
+	if s != nil && s.Data != nil && s.Data.Data != nil && s.Data.Versions != nil && s.Data.Versions.HasCatalog(ctx, gameCode) {
+		if rr, ok := s.Data.Versions.ResolveROM(ctx, gameCode, version); ok {
+			return rr.InternalVersion, true
+		}
+		return -1, false
+	}
+	return InternalVersion(gameCode, version)
 }
 
 // knownIterCounts is known_iter_counts (int keys written as strings).
@@ -409,11 +412,11 @@ func (s *ChuniServlet) RenderPOST(w http.ResponseWriter, r *http.Request) {
 		}
 
 		internalVerForPerm := -1
-		if iv, ok := InternalVersion(gameCode, version); ok {
+		if iv, ok := s.resolveInternalVersion(ctx, gameCode, version); ok {
 			internalVerForPerm = iv
 		}
 		allowed, maxAllowed, valid := s.Data.Perm.HasCabinetVersionAccess(
-			ctx, machine, "chunithm", internalVerForPerm, version, PublicDataVersion, "max_chuni_version",
+			ctx, machine, "chunithm", gameCode, internalVerForPerm, version, "max_chuni_version",
 		)
 		if !valid {
 			// int > str: TypeError outside any try block
@@ -443,9 +446,9 @@ func (s *ChuniServlet) RenderPOST(w http.ResponseWriter, r *http.Request) {
 	encryptedRequest := len(r.Header.Values("Chuni-Encoding")) > 0
 	compressedRequest := r.Header.Get("Content-Encoding") == "deflate"
 
-	internalVer, known := InternalVersion(gameCode, version)
+	internalVer, known := s.resolveInternalVersion(ctx, gameCode, version)
 	if !known {
-		s.Logger.Warnf("Received request for unknown game code %s", gameCode)
+		s.Logger.Warnf("Received request for unknown game code %s v%d", gameCode, version)
 		sendDeflate(defaultErrorResponse)
 		return
 	}

@@ -25,10 +25,6 @@ const (
 	VerUnilab   = 27
 	VerJamFizz  = 28
 	VerHiCheers = 29
-
-	// PublicDataVersion is the strict n-1 public version cap for pop'n music:
-	// Jam&Fizz (28) is public; High☆Cheers!! (29) requires preview or explicit grant.
-	PublicDataVersion = VerJamFizz
 )
 
 // VersionNames is PopnConstants.VERSION_NAMES.
@@ -191,15 +187,14 @@ func (d *Dispatcher) checkMachineVersion(ctx context.Context, p *eamuse.Protocol
 	}
 	machine := d.env.Data.Arcade.GetBemaniMachine(ctx, p.PCBID)
 	if machine == nil {
-		policy := d.env.Data.Perm.GetGameVersionPolicy(ctx, "popn", PublicDataVersion)
-		if !policy.EnforceCabinetGate || ver <= policy.PublicMaxROMVersion {
+		if ok, _ := d.env.Data.Perm.PublicCabinetAllowed(ctx, "popn", GameCode, ver, ver); ok {
 			return true
 		}
 		d.log.Warnf("Unrecognized PCBID %s attempted connecting to Pop'n v%d", p.PCBID, ver)
 		return false
 	}
 	allowed, maxAllowed, valid := d.env.Data.Perm.HasCabinetVersionAccess(
-		ctx, machine, "popn", ver, ver, PublicDataVersion, "max_popn_version",
+		ctx, machine, "popn", GameCode, ver, ver, "max_popn_version",
 	)
 	if !valid {
 		d.log.Warnf("PCBID %s has invalid max_popn_version in machine data", p.PCBID)

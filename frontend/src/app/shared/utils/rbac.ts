@@ -143,11 +143,3 @@ export const RESTRICTION_SCOPE_LABELS: Record<
 		description: "Blocks adding or modifying rivals"
 	}
 }
-
-export const DEFAULT_GAME_VERSION_POLICIES = {
-	chunithm: { publicMaxInternalVersion: 20, publicMaxRomVersion: 254, enforceWebGate: true, enforceCabinetGate: true },
-	ongeki: { publicMaxInternalVersion: 8, publicMaxRomVersion: 159, enforceWebGate: true, enforceCabinetGate: true },
-	maimaidx: { publicMaxInternalVersion: 26, publicMaxRomVersion: 169, enforceWebGate: true, enforceCabinetGate: true },
-	idac: { publicMaxInternalVersion: 4, publicMaxRomVersion: 329, enforceWebGate: true, enforceCabinetGate: true },
-	popn: { publicMaxInternalVersion: 28, publicMaxRomVersion: 28, enforceWebGate: true, enforceCabinetGate: true }
-} as const

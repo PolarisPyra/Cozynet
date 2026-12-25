@@ -17,12 +17,7 @@ const (
 	VerSeason3 = 2 // 2.00 - 2.31 (ROM 200 - 239)
 	VerSeason4 = 3 // 2.40 - 2.80 (ROM 240 - 299)
 	VerSeason5 = 4 // 3.00 - 3.21 (ROM 300 - 329, retail n-1)
-	VerSeason6 = 5 // 3.30 - 3.41 (ROM 330+, retail n-0)
-
-	// PublicDataVersion is the highest SDGT ROM version allowed for cabinets
-	// without a per-machine override or preview grant (Season 5 <= 3.29;
-	// Season 6 3.30-3.41 is retail n-0).
-	PublicDataVersion = 329
+	VerSeason6 = 5 // 3.30 - 3.41 (ROM 330 - 349, retail n-0)
 )
 
 // VersionNames holds the versions that can be imported into.
@@ -49,8 +44,10 @@ func InternalVersion(ver int) int {
 		return VerSeason4
 	case ver < 330:
 		return VerSeason5
+	case ver < 350:
+		return VerSeason6
 	}
-	return VerSeason6
+	return -1
 }
 
 // Config is IDACConfig.

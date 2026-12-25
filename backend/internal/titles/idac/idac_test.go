@@ -445,7 +445,14 @@ func TestHeaders(t *testing.T) {
 }
 
 func TestVersionAllowed(t *testing.T) {
-	var perm *store.PermissionData
+	perm := &store.PermissionData{}
+	perm.SetPolicyForTest(store.GameVersionPolicy{
+		Game:                     "idac",
+		PublicMaxInternalVersion: VerSeason5,
+		PublicMaxROMVersion:      329,
+		EnforceWebGate:           true,
+		EnforceCabinetGate:       true,
+	})
 	ctx := context.Background()
 	cases := []struct {
 		name      string
@@ -459,6 +466,7 @@ func TestVersionAllowed(t *testing.T) {
 		{"default blocks Season 6 3.30", 330, nil, false, true},
 		{"default blocks Season 6 3.40", 340, nil, false, true},
 		{"default blocks Season 6 3.41", 341, nil, false, true},
+		{"unmapped future 350 fails closed", 350, nil, false, true},
 		{"override allows 341", 341, jsonx.O("max_idac_version", 341), true, true},
 		{"override blocks 342", 342, jsonx.O("max_idac_version", 341), false, true},
 		{"null disables cap", 999, jsonx.O("max_idac_version", nil), true, true},
@@ -467,7 +475,7 @@ func TestVersionAllowed(t *testing.T) {
 	}
 	for _, tc := range cases {
 		machine := jsonx.O("arcade", int64(1), "data", tc.data)
-		allowed, _, valid := perm.HasCabinetVersionAccess(ctx, machine, "idac", InternalVersion(tc.ver), tc.ver, PublicDataVersion, "max_idac_version")
+		allowed, _, valid := perm.HasCabinetVersionAccess(ctx, machine, "idac", GameCode, InternalVersion(tc.ver), tc.ver, "max_idac_version")
 		if allowed != tc.wantAllow || valid != tc.wantValid {
 			t.Errorf("%s: got allowed=%v valid=%v, want allowed=%v valid=%v", tc.name, allowed, valid, tc.wantAllow, tc.wantValid)
 		}

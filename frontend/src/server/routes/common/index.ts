@@ -5,6 +5,7 @@ import { ArcadeRoutes } from "./arcades"
 import { KeychipRoutes } from "./keychip"
 import { ProfileRoutes } from "./profile"
 import { UserRoutes } from "./users"
+import { VersionCatalogRoutes } from "./versions"
 
 export const AllCommonRoutes = new Hono()
 
@@ -13,3 +14,4 @@ export const AllCommonRoutes = new Hono()
 	.route("aime", AimeCardRoute)
 	.route("keychip", KeychipRoutes)
 	.route("profile", ProfileRoutes)
+	.route("versions", VersionCatalogRoutes)

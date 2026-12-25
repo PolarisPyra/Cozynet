@@ -315,7 +315,6 @@ func TestVersionRouting(t *testing.T) {
 		{"SDBT", 107, chuniconst.VerChunithmPlus},
 		{"SDBT", 149, chuniconst.VerChunithmCrystalPlus},
 		{"SDBT", 150, chuniconst.VerChunithmParadise},
-		{"SDBT", 99, chuniconst.VerChunithmParadise},
 		{"SDHD", 200, chuniconst.VerChunithmNew},
 		{"SDHD", 212, chuniconst.VerChunithmSun},
 		{"SDHD", 239, chuniconst.VerChunithmVerse},
@@ -324,12 +323,13 @@ func TestVersionRouting(t *testing.T) {
 		{"SDHD", 250, chuniconst.VerChunithmMate},
 		{"SDHD", 255, chuniconst.VerChunithmMatePlus},
 		{"SDHD", 259, chuniconst.VerChunithmMatePlus},
-		{"SDHD", 260, chuniconst.VerChunithmVerse},
 		{"SDGS", 100, chuniconst.VerChunithmCrystalPlus},
 		{"SDGS", 105, chuniconst.VerChunithmParadise},
 		{"SDGS", 110, chuniconst.VerChunithmNew},
 		{"SDGS", 150, chuniconst.VerChunithmXVerse},
-		{"SDGS", 160, chuniconst.VerChunithmVerse},
+		{"SDGS", 155, chuniconst.VerChunithmXVerseX},
+		{"SDGS", 160, chuniconst.VerChunithmMate},
+		{"SDGS", 165, chuniconst.VerChunithmMatePlus},
 		{"SDHJ", 125, chuniconst.VerChunithmLuminous},
 	}
 	for _, c := range cases {
@@ -337,8 +337,18 @@ func TestVersionRouting(t *testing.T) {
 			t.Errorf("InternalVersion(%s, %d) = %d, %v; want %d", c.game, c.version, got, ok, c.want)
 		}
 	}
-	if _, ok := InternalVersion("SDXX", 100); ok {
-		t.Error("unknown game code accepted")
+	for _, bad := range []struct {
+		game    string
+		version int
+	}{
+		{"SDXX", 100},
+		{"SDBT", 99},
+		{"SDHD", 260},
+		{"SDGS", 170},
+	} {
+		if got, ok := InternalVersion(bad.game, bad.version); ok || got != -1 {
+			t.Errorf("InternalVersion(%s, %d) = %d, %v; want -1, false", bad.game, bad.version, got, ok)
+		}
 	}
 
 	s, h := newTestServlet(t, nil)
@@ -381,7 +391,6 @@ func TestVersionRouting(t *testing.T) {
 		{"/SDBT/112/K/ChuniServlet/GetGameSettingApi", "1.10.00"},
 		{"/SDBT/138/K/ChuniServlet/GetGameSettingApi", "1.35.00"},
 		{"/SDBT/199/K/ChuniServlet/GetGameSettingApi", "1.50.00"},
-		{"/SDBT/42/K/ChuniServlet/GetGameSettingApi", "1.50.00"},
 		{"/SDGS/100/K/ChuniServlet/GetGameSettingApiExp", "1.45.00"},
 		{"/SDGS/107/K/ChuniServlet/GetGameSettingApiExp", "1.50.00"},
 	} {
@@ -389,6 +398,9 @@ func TestVersionRouting(t *testing.T) {
 		if got := o.Obj("gameSetting").Str("dataVersion"); got != c.dataVersion {
 			t.Errorf("%s: dataVersion %q, want %q", c.path, got, c.dataVersion)
 		}
+	}
+	if got := post(t, h, "/SDBT/42/K/ChuniServlet/GetGameSettingApi", jsonx.O()); got != `{"returnCode": 0}` {
+		t.Errorf("unmapped SDBT version should fail closed: %s", got)
 	}
 	if got := post(t, h, "/SDXX/100/K/ChuniServlet/GetGameSettingApi", jsonx.O()); got != `{"returnCode": 0}` {
 		t.Errorf("unknown game: %s", got)

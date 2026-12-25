@@ -17,6 +17,7 @@ import { AdminAuditRoutes } from "./admin-audit"
 import { AdminPolicyRoutes } from "./admin-policy"
 import { AdminPresetRoutes } from "./admin-presets"
 import { AdminUserRoutes } from "./admin-users"
+import { AdminVersionRoutes } from "./admin-versions"
 
 const AdminRoutes = new Hono()
 	.get("/roles", async c => {
@@ -141,6 +142,7 @@ const AdminRoutes = new Hono()
 	.route("/arcades", AdminArcadeRoutes)
 	.route("/users", AdminUserRoutes)
 	.route("/policy", AdminPolicyRoutes)
+	.route("/versions", AdminVersionRoutes)
 	.route("/presets", AdminPresetRoutes)
 	.route("/audit", AdminAuditRoutes)
 

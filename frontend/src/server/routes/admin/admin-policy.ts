@@ -3,7 +3,6 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
 import { PERMISSION_GAME_KEYS, type PermissionGameKey } from "@/app/shared/utils/permissions"
-import { DEFAULT_GAME_VERSION_POLICIES } from "@/app/shared/utils/rbac"
 import { db } from "@/server/db"
 import type { ResultHeader, Row } from "@/server/db"
 import { requireAnyCapability, requireCapability } from "@/server/middleware/requireCapability"
@@ -11,6 +10,7 @@ import { validateJson, validateParams } from "@/server/middleware/validator"
 import { getRequestIp, recordAudit } from "@/server/utils/audit"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { invalidateGameVersionPolicyCache } from "@/server/utils/permissions"
+import { getRetailTierVersion, getVersionCatalog } from "@/server/utils/version-catalog"
 
 const gameParamSchema = z.object({
 	game: z.enum(PERMISSION_GAME_KEYS)
@@ -39,20 +39,23 @@ type PolicyRow = {
 const AdminPolicyRoutes = new Hono()
 	.get("/", requireAnyCapability(["policy.manage", "users.read"]), async c => {
 		try {
-			const [rows] = await db.execute<PolicyRow[]>(
-				`SELECT
-					p.game,
-					p.public_max_internal_version,
-					p.public_max_rom_version,
-					p.enforce_web_gate,
-					p.enforce_cabinet_gate,
-					p.updated_by,
-					u.username AS "updatedByUsername",
-					p.updated_at
-				FROM diana_game_version_policy p
-				LEFT JOIN aime_user u ON u.id = p.updated_by
-				ORDER BY p.game ASC`
-			)
+			const [catalog, [rows]] = await Promise.all([
+				getVersionCatalog(),
+				db.execute<PolicyRow[]>(
+					`SELECT
+						p.game,
+						p.public_max_internal_version,
+						p.public_max_rom_version,
+						p.enforce_web_gate,
+						p.enforce_cabinet_gate,
+						p.updated_by,
+						u.username AS "updatedByUsername",
+						p.updated_at
+					FROM diana_game_version_policy p
+					LEFT JOIN aime_user u ON u.id = p.updated_by
+					ORDER BY p.game ASC`
+				)
+			])
 
 			const byGame = new Map<string, PolicyRow>()
 			for (const row of rows) {
@@ -61,14 +64,14 @@ const AdminPolicyRoutes = new Hono()
 
 			const policies = PERMISSION_GAME_KEYS.map((game: PermissionGameKey) => {
 				const row = byGame.get(game)
-				const def = DEFAULT_GAME_VERSION_POLICIES[game]
+				const retailN1 = catalog.byGame[game]?.find(v => v.retailTier === "n-1")
 				if (!row) {
 					return {
 						game,
-						publicMaxInternalVersion: def.publicMaxInternalVersion,
-						publicMaxRomVersion: def.publicMaxRomVersion,
-						enforceWebGate: def.enforceWebGate,
-						enforceCabinetGate: def.enforceCabinetGate,
+						publicMaxInternalVersion: retailN1 ? retailN1.internalVersion : -1,
+						publicMaxRomVersion: retailN1 ? retailN1.jpMaxRom : -1,
+						enforceWebGate: true,
+						enforceCabinetGate: true,
 						updatedBy: null,
 						updatedByUsername: null,
 						updatedAt: null
@@ -102,7 +105,7 @@ const AdminPolicyRoutes = new Hono()
 				const body = c.req.valid("json")
 				const actorUserId = c.auth.userId
 
-				const def = DEFAULT_GAME_VERSION_POLICIES[game]
+				const retailN1 = await getRetailTierVersion(game, "n-1")
 				const connection = await db.getConnection()
 				try {
 					await connection.beginTransaction()
@@ -128,25 +131,25 @@ const AdminPolicyRoutes = new Hono()
 							? body.publicMaxInternalVersion
 							: existing
 								? Number(existing.public_max_internal_version)
-								: def.publicMaxInternalVersion
+								: (retailN1?.internalVersion ?? 0)
 					const nextRom =
 						body.publicMaxRomVersion !== undefined
 							? body.publicMaxRomVersion
 							: existing
 								? Number(existing.public_max_rom_version)
-								: def.publicMaxRomVersion
+								: (retailN1?.jpMaxRom ?? 0)
 					const nextWebGate =
 						body.enforceWebGate !== undefined
 							? body.enforceWebGate
 							: existing
 								? Boolean(existing.enforce_web_gate)
-								: def.enforceWebGate
+								: true
 					const nextCabGate =
 						body.enforceCabinetGate !== undefined
 							? body.enforceCabinetGate
 							: existing
 								? Boolean(existing.enforce_cabinet_gate)
-								: def.enforceCabinetGate
+								: true
 
 					await connection.execute<ResultHeader>(
 						`INSERT INTO diana_game_version_policy

@@ -29,6 +29,7 @@ import { Label } from "@/app/shared/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { Switch } from "@/app/shared/components/ui/switch"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
+import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
 	ALL_VERSIONS,
 	PERMISSION_GAME_KEYS,
@@ -61,6 +62,7 @@ export function UsersBulkActionBar({ selectedUserIds, allRoles, presets, onClear
 	const actorRank = currentUser?.maxRank ?? 0
 
 	const bulkMutation = useAdminBulkAction()
+	const { getVersions, getRomHint } = useVersionCatalog(selectedUserIds.length > 0)
 	const [dialogKind, setDialogKind] = useState<BulkDialogKind>(null)
 
 	// Role state
@@ -94,10 +96,7 @@ export function UsersBulkActionBar({ selectedUserIds, allRoles, presets, onClear
 	if (selectedUserIds.length === 0) return null
 
 	const assignableRoles = allRoles.filter(r => canManageSystemRoles || r.rank < actorRank)
-	const gameConfig = PERMISSION_GAMES[verGame]
-	const versionOptions = Object.entries(gameConfig.versions)
-		.map(([id, name]) => ({ id: Number(id), name }))
-		.sort((a, b) => b.id - a.id)
+	const versionOptions = getVersions(verGame).map(v => ({ id: v.internalVersion, name: v.name }))
 
 	const scopeNeedsGame = restrScope === "game"
 	const scopeAllowsGame =
@@ -479,7 +478,7 @@ export function UsersBulkActionBar({ selectedUserIds, allRoles, presets, onClear
 									max={99999}
 									value={verMaxRom}
 									onChange={e => setVerMaxRom(e.target.value)}
-									placeholder={gameConfig.romHint ?? "Any ROM"}
+									placeholder={getRomHint(verGame)}
 									className="font-mono text-xs"
 								/>
 							</div>

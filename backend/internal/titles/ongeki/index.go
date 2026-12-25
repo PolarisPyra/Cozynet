@@ -231,10 +231,6 @@ func (s *OngekiServlet) Routes() []router.Route {
 	}
 }
 
-// PublicDataVersion is the default public n-1 ROM version cap for O.N.G.E.K.I.
-// (Re:Fresh <= 1.59; Re:Fresh Act.2 1.60+ requires preview role or explicit grant).
-const PublicDataVersion = 159
-
 // AllnetInfo is get_allnet_info.
 func (s *OngekiServlet) AllnetInfo(gameCode string, gameVer int, keychip string) (string, string) {
 	if !s.checkMachineVersion(context.Background(), keychip, gameVer, "allnet") {
@@ -257,6 +253,16 @@ func (s *OngekiServlet) AllnetInfo(gameCode string, gameVer int, keychip string)
 		fmt.Sprintf("%s%s/", host, tPort)
 }
 
+func (s *OngekiServlet) resolveInternalVersion(ctx context.Context, version int) int {
+	if s != nil && s.Data != nil && s.Data.Data != nil && s.Data.Versions != nil && s.Data.Versions.HasCatalog(ctx, GameCode) {
+		if rr, ok := s.Data.Versions.ResolveROM(ctx, GameCode, version); ok {
+			return rr.InternalVersion
+		}
+		return -1
+	}
+	return InternalVersion(version)
+}
+
 func (s *OngekiServlet) checkMachineVersion(ctx context.Context, keychip string, version int, clientIP string) bool {
 	if s.CoreCfg == nil || s.CoreCfg.Server.AllowUnregisteredSerials() {
 		return true
@@ -264,9 +270,9 @@ func (s *OngekiServlet) checkMachineVersion(ctx context.Context, keychip string,
 	if s.Data == nil || s.Data.Data == nil || s.Data.DB == nil || s.Data.DB.Pool == nil || s.Data.Perm == nil {
 		return true
 	}
-	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
+	internalVer := s.resolveInternalVersion(ctx, version)
 	if keychip == "" {
-		if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		if ok, _ := s.Data.Perm.PublicCabinetAllowed(ctx, "ongeki", GameCode, internalVer, version); ok {
 			return true
 		}
 		s.Logger.Warnf("Request without keychip attempted connecting to Ongeki v%d from %s", version, clientIP)
@@ -274,14 +280,14 @@ func (s *OngekiServlet) checkMachineVersion(ctx context.Context, keychip string,
 	}
 	machine := s.Data.Arcade.GetMachine(ctx, keychip, 0)
 	if machine == nil {
-		if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		if ok, _ := s.Data.Perm.PublicCabinetAllowed(ctx, "ongeki", GameCode, internalVer, version); ok {
 			return true
 		}
 		s.Logger.Warnf("Unrecognized serial %s attempted connecting to Ongeki v%d from %s", keychip, version, clientIP)
 		return false
 	}
 	allowed, maxAllowed, valid := s.Data.Perm.HasCabinetVersionAccess(
-		ctx, machine, "ongeki", InternalVersion(version), version, PublicDataVersion, "max_ongeki_version",
+		ctx, machine, "ongeki", GameCode, internalVer, version, "max_ongeki_version",
 	)
 	if !valid {
 		s.Logger.Warnf("Serial %s has invalid max_ongeki_version in machine data", keychip)
@@ -310,7 +316,7 @@ func (s *OngekiServlet) checkRequestVersion(ctx context.Context, reqData *jsonx.
 		if pid, ok := reqData.Lookup("placeId"); ok && pid != nil {
 			if arcadeID := jsonx.ToInt(pid); arcadeID > 0 {
 				allowed, _, valid := s.Data.Perm.HasCabinetVersionAccess(
-					ctx, jsonx.O("arcade", arcadeID), "ongeki", internalVer, version, PublicDataVersion, "",
+					ctx, jsonx.O("arcade", arcadeID), "ongeki", GameCode, internalVer, version, "",
 				)
 				if valid && allowed {
 					return true
@@ -320,8 +326,7 @@ func (s *OngekiServlet) checkRequestVersion(ctx context.Context, reqData *jsonx.
 			}
 		}
 	}
-	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
-	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+	if ok, _ := s.Data.Perm.PublicCabinetAllowed(ctx, "ongeki", GameCode, internalVer, version); ok {
 		return true
 	}
 	s.Logger.Warnf("Unauthenticated Ongeki v%d request blocked from %s", version, clientIP)
@@ -349,8 +354,10 @@ func InternalVersion(version int) int {
 		return VerOngekiBrightMemory
 	case version < 160: // Re:Fresh
 		return VerOngekiRefresh
+	case version < 170: // Re:Fresh Act.2
+		return VerOngekiRefreshAct2
 	}
-	return VerOngekiRefreshAct2 // Re:Fresh Act.2, not in ARTEMiS
+	return -1
 }
 
 func zlibCompress(b []byte) []byte {
@@ -560,7 +567,7 @@ func (s *OngekiServlet) RenderPOST(w http.ResponseWriter, r *http.Request) {
 	}
 	encrypted := false
 	clientIP := httpx.ClientIP(r)
-	internalVer := InternalVersion(version)
+	internalVer := s.resolveInternalVersion(r.Context(), version)
 
 	if isHexEndpoint(endpoint) {
 		// If we get a 32 character long hex string, it's a hash and we're

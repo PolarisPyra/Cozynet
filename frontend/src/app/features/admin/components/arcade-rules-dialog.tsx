@@ -26,12 +26,12 @@ import { Label } from "@/app/shared/components/ui/label"
 import { ScrollArea } from "@/app/shared/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { Switch } from "@/app/shared/components/ui/switch"
+import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
 	ALL_VERSIONS,
 	PERMISSION_GAME_KEYS,
 	PERMISSION_GAMES,
 	type PermissionGameKey,
-	getPermissionVersionLabel,
 	isPermissionGameKey
 } from "@/app/shared/utils/permissions"
 
@@ -86,10 +86,8 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 	const [ruleExpires, setRuleExpires] = useState("")
 	const [ruleNote, setRuleNote] = useState("")
 
-	const ruleGameConfig = PERMISSION_GAMES[ruleGame]
-	const versionOptions = Object.entries(ruleGameConfig.versions)
-		.map(([id, name]) => ({ id: Number(id), name }))
-		.sort((a, b) => b.id - a.id)
+	const { getVersions, getVersionLabel, getRomHint } = useVersionCatalog()
+	const versionOptions = getVersions(ruleGame).map(v => ({ id: v.internalVersion, name: v.name }))
 
 	const handleSaveMachine = (e: React.FormEvent) => {
 		e.preventDefault()
@@ -408,7 +406,7 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 														{PERMISSION_GAMES[rule.game]?.label ?? rule.game}
 													</span>
 													<span className="text-on-surface-variant text-xs">
-														· {getPermissionVersionLabel(rule.game, rule.version)}
+														· {getVersionLabel(rule.game, rule.version)}
 													</span>
 													{rule.maxRomVersion !== null && (
 														<Badge variant="outline" className="h-5 rounded-md font-mono text-[10px]">
@@ -509,7 +507,7 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 												required={ruleEffect === "cap"}
 												value={ruleMaxRom}
 												onChange={e => setRuleMaxRom(e.target.value)}
-												placeholder={ruleGameConfig.romHint ?? "e.g. 340"}
+												placeholder={getRomHint(ruleGame)}
 												className="font-mono text-xs"
 											/>
 										</div>

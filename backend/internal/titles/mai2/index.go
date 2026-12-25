@@ -206,10 +206,6 @@ func (s *Servlet) buildHashTable() {
 	}
 }
 
-// PublicDataVersion is the default retail n-1 ROM version cap for maimai DX
-// (CiRCLE PLUS <= 1.69; MAGiCAL 1.70+ is retail n-0, so CiRCLE 1.60-1.64 is public).
-const PublicDataVersion = 169
-
 // AllnetInfo is get_allnet_info.
 func (s *Servlet) AllnetInfo(gameCode string, gameVer int, keychip string) (string, string) {
 	if !s.checkMachineVersion(context.Background(), gameCode, keychip, gameVer, "allnet") {
@@ -222,6 +218,16 @@ func (s *Servlet) AllnetInfo(gameCode string, gameVer int, keychip string) (stri
 	return fmt.Sprintf("http://%s/%s/%d/", host, gameCode, gameVer), host
 }
 
+func (s *Servlet) resolveDXInternalVersion(ctx context.Context, gameCode string, version int) int {
+	if s != nil && s.Data != nil && s.Data.Data != nil && s.Data.Versions != nil && s.Data.Versions.HasCatalog(ctx, gameCode) {
+		if rr, ok := s.Data.Versions.ResolveROM(ctx, gameCode, version); ok {
+			return rr.InternalVersion
+		}
+		return -1
+	}
+	return DXInternalVersion(gameCode, version)
+}
+
 func (s *Servlet) checkMachineVersion(ctx context.Context, gameCode, keychip string, version int, clientIP string) bool {
 	if s.Core == nil || s.Core.Server.AllowUnregisteredSerials() {
 		return true
@@ -232,9 +238,9 @@ func (s *Servlet) checkMachineVersion(ctx context.Context, gameCode, keychip str
 	if gameCode != GameCodeDX && gameCode != GameCodeDXInt && gameCode != GameCodeDXCN {
 		return true
 	}
-	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "maimaidx", PublicDataVersion)
+	internalVer := s.resolveDXInternalVersion(ctx, gameCode, version)
 	if keychip == "" {
-		if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		if ok, _ := s.Data.Perm.PublicCabinetAllowed(ctx, "maimaidx", gameCode, internalVer, version); ok {
 			return true
 		}
 		s.Logger.Warnf("Request without keychip attempted connecting to Mai2 v%d from %s", version, clientIP)
@@ -242,14 +248,14 @@ func (s *Servlet) checkMachineVersion(ctx context.Context, gameCode, keychip str
 	}
 	machine := s.Data.Arcade.GetMachine(ctx, keychip, 0)
 	if machine == nil {
-		if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		if ok, _ := s.Data.Perm.PublicCabinetAllowed(ctx, "maimaidx", gameCode, internalVer, version); ok {
 			return true
 		}
 		s.Logger.Warnf("Unrecognized serial %s attempted connecting to Mai2 v%d from %s", keychip, version, clientIP)
 		return false
 	}
 	allowed, maxAllowed, valid := s.Data.Perm.HasCabinetVersionAccess(
-		ctx, machine, "maimaidx", DXInternalVersion(gameCode, version), version, PublicDataVersion, "max_mai2_version",
+		ctx, machine, "maimaidx", gameCode, internalVer, version, "max_mai2_version",
 	)
 	if !valid {
 		s.Logger.Warnf("Serial %s has invalid max_mai2_version in machine data", keychip)
@@ -278,7 +284,7 @@ func (s *Servlet) checkRequestVersion(ctx context.Context, gameCode string, reqD
 		if pid, ok := reqData.Lookup("placeId"); ok && pid != nil {
 			if arcadeID := jsonx.ToInt(pid); arcadeID > 0 {
 				allowed, _, valid := s.Data.Perm.HasCabinetVersionAccess(
-					ctx, jsonx.O("arcade", arcadeID), "maimaidx", internalVer, version, PublicDataVersion, "",
+					ctx, jsonx.O("arcade", arcadeID), "maimaidx", gameCode, internalVer, version, "",
 				)
 				if valid && allowed {
 					return true
@@ -288,8 +294,7 @@ func (s *Servlet) checkRequestVersion(ctx context.Context, gameCode string, reqD
 			}
 		}
 	}
-	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "maimaidx", PublicDataVersion)
-	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+	if ok, _ := s.Data.Perm.PublicCabinetAllowed(ctx, "maimaidx", gameCode, internalVer, version); ok {
 		return true
 	}
 	s.Logger.Warnf("Unauthenticated Mai2 v%d request blocked from %s", version, clientIP)
@@ -429,22 +434,23 @@ func OldInternalVersion(version int) int {
 
 type verRange struct{ hi, ver int }
 
-// dxVersions is handle_mai2's version table per game code: the first
-// range whose upper bound is above the client version wins; past the last
-// one the internal version stays 0 (Mai2Base).
+// dxVersions is handle_mai2's compiled fallback version table per game code:
+// the first range whose upper bound is above the client version wins; unknown
+// or future versions above all known ranges return -1 (fail closed).
 var dxVersions = map[string][]verRange{
 	GameCodeDX: {
 		{110, VerMaimaiDX}, {114, VerMaimaiDXPlus}, {117, VerMaimaiDXSplash},
 		{120, VerMaimaiDXSplashPlus}, {125, VerMaimaiDXUniverse}, {130, VerMaimaiDXUniversePlus},
 		{135, VerMaimaiDXFestival}, {140, VerMaimaiDXFestivalPlus}, {145, VerMaimaiDXBuddies},
 		{150, VerMaimaiDXBuddiesPlus}, {155, VerMaimaiDXPrism}, {160, VerMaimaiDXPrismPlus},
-		{165, VerMaimaiDXCircle},
+		{165, VerMaimaiDXCircle}, {170, VerMaimaiDXCirclePlus}, {175, VerMaimaiDXMagical},
 	},
 	GameCodeDXInt: {
 		{105, VerMaimaiDX}, {110, VerMaimaiDXPlus}, {115, VerMaimaiDXSplash},
 		{120, VerMaimaiDXSplashPlus}, {125, VerMaimaiDXUniverse}, {130, VerMaimaiDXUniversePlus},
 		{135, VerMaimaiDXFestival}, {140, VerMaimaiDXFestivalPlus}, {145, VerMaimaiDXBuddies},
 		{150, VerMaimaiDXBuddiesPlus}, {155, VerMaimaiDXPrism}, {160, VerMaimaiDXPrismPlus},
+		{165, VerMaimaiDXCircle}, {170, VerMaimaiDXCirclePlus}, {175, VerMaimaiDXMagical},
 	},
 	GameCodeDXCN: {
 		{105, VerMaimaiDX}, {110, VerMaimaiDXPlus}, {115, VerMaimaiDXSplash},
@@ -455,14 +461,14 @@ var dxVersions = map[string][]verRange{
 }
 
 // DXInternalVersion is handle_mai2's game code + client version -> internal
-// version mapping.
+// version mapping. Returns -1 for unknown game codes or out-of-range ROMs.
 func DXInternalVersion(gameCode string, version int) int {
 	for _, r := range dxVersions[gameCode] {
 		if version < r.hi {
 			return r.ver
 		}
 	}
-	return 0
+	return -1
 }
 
 func isHex32(s string) bool {
@@ -652,7 +658,7 @@ func (s *Servlet) HandleMai2(w http.ResponseWriter, r *http.Request) {
 		internalServerError(w)
 		return
 	}
-	internalVer := DXInternalVersion(gameCode, version)
+	internalVer := s.resolveDXInternalVersion(r.Context(), gameCode, version)
 	encrypted := false
 
 	if isHex32(endpoint) {

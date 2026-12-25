@@ -22,12 +22,12 @@ import { Label } from "@/app/shared/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { Switch } from "@/app/shared/components/ui/switch"
 import { EmptyState } from "@/app/shared/pages/layout/layout"
+import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
 	ALL_VERSIONS,
 	PERMISSION_GAME_KEYS,
 	PERMISSION_GAMES,
 	type PermissionGameKey,
-	getPermissionVersionLabel,
 	isPermissionGameKey
 } from "@/app/shared/utils/permissions"
 
@@ -75,12 +75,11 @@ export function AdminVersionPermissions({ userId }: Props) {
 	const [expiresAt, setExpiresAt] = useState("")
 	const [note, setNote] = useState("")
 
-	const gameConfig = PERMISSION_GAMES[game]
-	const versionOptions = useMemo(() => {
-		return Object.entries(gameConfig.versions)
-			.map(([id, name]) => ({ id: Number(id), name }))
-			.sort((a, b) => b.id - a.id)
-	}, [gameConfig])
+	const { getVersions, getVersionLabel, getRomHint } = useVersionCatalog()
+	const versionOptions = useMemo(
+		() => getVersions(game).map(v => ({ id: v.internalVersion, name: v.name })),
+		[getVersions, game]
+	)
 
 	const groupedPermissions = useMemo(() => {
 		const groups = new Map<string, AdminVersionPermission[]>()
@@ -240,7 +239,7 @@ export function AdminVersionPermissions({ userId }: Props) {
 								max={99999}
 								value={maxRomVersion}
 								onChange={e => setMaxRomVersion(e.target.value)}
-								placeholder={gameConfig.romHint ?? "Any ROM"}
+								placeholder={getRomHint(game)}
 								className="font-mono text-xs"
 							/>
 						</div>
@@ -374,7 +373,7 @@ export function AdminVersionPermissions({ userId }: Props) {
 															{grant.effect}
 														</Badge>
 														<span className="text-on-surface text-sm font-semibold">
-															{getPermissionVersionLabel(grant.game, grant.version)}
+															{getVersionLabel(grant.game, grant.version)}
 														</span>
 														{grant.maxRomVersion !== null && (
 															<Badge variant="outline" className="h-5 rounded-md font-mono text-[10px]">

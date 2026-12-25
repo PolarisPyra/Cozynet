@@ -11,10 +11,11 @@ ARTEMiS has nothing after Season 2. The 3.41 request and reply layouts were read
 are sent as zero, unknown ones are dropped. Versions between 2.00 and 3.40 get the same format, which may not
 fit them.
 
-When `allow_unregistered_serials` is false, cabinets are capped at `PublicDataVersion` (`340` / 3.40) unless
-an owner of the cabinet's arcade holds an active `diana_version_permissions` grant for `idac` with
-`game_access = true` (configurable in the Admin Users panel), or the cabinet's legacy `machine.data` JSON sets
-`max_idac_version` (e.g. `341`, or `null` to disable the cap).
+When `allow_unregistered_serials` is false, cabinets are capped by the `idac` row in `diana_game_version_policies`
+(seeded to Season 5 `n-1` / ROM `321` from `diana_game_versions`) unless an owner of the cabinet's arcade holds the
+Preview/Admin/Owner role or an active `diana_version_permissions` grant for `idac` with `game_access = true`
+(configurable in the Admin Users panel), or the cabinet's legacy `machine.data` JSON sets `max_idac_version`
+(e.g. `341`, or `null` to disable the cap).
 
 **Only the boot has been run against the game** (3.41: configuration, time release data and bookkeeping). The rest
 of the 3.x part is covered by tests that send requests in the client's layout.

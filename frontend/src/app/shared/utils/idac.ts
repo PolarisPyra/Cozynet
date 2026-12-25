@@ -1,6 +1,6 @@
 import { ASSETS } from "./constants"
 
-export { IDAC_PUBLIC_MAX_VERSION, IdacVersions } from "./idac-versions"
+export { IdacVersions } from "./idac-versions"
 
 export function idacAssetUrl(folder: string, imagePath: string | null | undefined): string | null {
 	if (!imagePath) return null

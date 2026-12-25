@@ -13,8 +13,10 @@ import {
 
 import {
 	type AdminAccessPreset,
+	type AdminFeedObservation,
 	type AdminVersionPolicy,
 	useAdminPresets,
+	useAdminVersionCatalog,
 	useAdminVersionPolicies,
 	useDeleteAdminPreset,
 	useHasCapability,
@@ -38,29 +40,47 @@ import {
 } from "@/app/shared/components/ui/select"
 import { Switch } from "@/app/shared/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
+import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
 import {
-	getPermissionVersionLabel,
-	getRetailTierEntry,
-	getVersionCatalogEntry,
+	buildRomHintFromCatalog,
+	buildRomOptionsFromCatalog,
+	type GameVersionCatalogEntry,
+	getRetailTierFromList,
+	getVersionCatalogEntryFromList,
 	PERMISSION_GAME_KEYS,
 	PERMISSION_GAMES,
 	type PermissionGameKey
 } from "@/app/shared/utils/permissions"
 import { DIANA_ROLE_SLUGS, ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 
+import {
+	type PromotePrefill,
+	PromoteReleaseDialog,
+	RetailFeedStrip,
+	VersionCatalogPanel
+} from "../components/version-catalog-panel"
+
 const CUSTOM_ROM_OPTION = "__custom__"
 
-function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: boolean }) {
+function PolicyCard({
+	policy,
+	catalogEntries,
+	canEdit
+}: {
+	policy: AdminVersionPolicy
+	catalogEntries: readonly GameVersionCatalogEntry[]
+	canEdit: boolean
+}) {
 	const updateMutation = useUpdateAdminVersionPolicy()
 	const gameMeta = PERMISSION_GAMES[policy.game]
+	const romOptions = buildRomOptionsFromCatalog(policy.game, catalogEntries)
+	const romHint = buildRomHintFromCatalog(policy.game, catalogEntries)
 
 	const [internalVer, setInternalVer] = useState(String(policy.publicMaxInternalVersion))
 	const [romVer, setRomVer] = useState(String(policy.publicMaxRomVersion))
-	const [useCustomRom, setUseCustomRom] = useState(
-		() => !gameMeta.romOptions.some(opt => opt.value === policy.publicMaxRomVersion)
-	)
+	const [forceCustomRom, setForceCustomRom] = useState(false)
 	const [webGate, setWebGate] = useState(policy.enforceWebGate)
 	const [cabGate, setCabGate] = useState(policy.enforceCabinetGate)
 
@@ -80,50 +100,51 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 		webGate !== policy.enforceWebGate ||
 		cabGate !== policy.enforceCabinetGate
 
-	const retailN1 = getRetailTierEntry(policy.game, "n-1")
-	const retailN0 = getRetailTierEntry(policy.game, "n-0")
+	const retailN1 = getRetailTierFromList(catalogEntries, "n-1")
+	const retailN0 = getRetailTierFromList(catalogEntries, "n-0")
 	const selectedCatalogEntry = Number.isInteger(parsedInternal)
-		? getVersionCatalogEntry(policy.game, parsedInternal)
+		? getVersionCatalogEntryFromList(catalogEntries, parsedInternal)
 		: undefined
 	const isRomMismatched =
-		selectedCatalogEntry !== undefined && Number.isInteger(parsedRom) && parsedRom !== selectedCatalogEntry.maxRom
+		selectedCatalogEntry !== undefined && Number.isInteger(parsedRom) && parsedRom !== selectedCatalogEntry.jpMaxRom
 	const isAtRetailN1 =
 		retailN1 !== undefined &&
 		parsedInternal === retailN1.internalVersion &&
-		parsedRom === retailN1.maxRom
+		parsedRom === retailN1.jpMaxRom
 
-	const romSelectValue =
-		!useCustomRom && gameMeta.romOptions.some(opt => String(opt.value) === romVer) ? romVer : CUSTOM_ROM_OPTION
+	const hasMatchingRomOption = romOptions.some(opt => String(opt.value) === romVer)
+	const useCustomRom = forceCustomRom || (romOptions.length > 0 && !hasMatchingRomOption)
+	const romSelectValue = !useCustomRom && hasMatchingRomOption ? romVer : CUSTOM_ROM_OPTION
 
 	const handleInternalChange = (value: string) => {
 		setInternalVer(value)
-		const matched = getVersionCatalogEntry(policy.game, Number(value))
+		const matched = getVersionCatalogEntryFromList(catalogEntries, Number(value))
 		if (matched) {
-			setUseCustomRom(false)
-			setRomVer(String(matched.maxRom))
+			setForceCustomRom(false)
+			setRomVer(String(matched.jpMaxRom))
 		}
 	}
 
 	const handleRomSelectChange = (value: string) => {
 		if (value === CUSTOM_ROM_OPTION) {
-			setUseCustomRom(true)
+			setForceCustomRom(true)
 			return
 		}
-		setUseCustomRom(false)
+		setForceCustomRom(false)
 		setRomVer(value)
 	}
 
 	const handleResetRetailN1 = () => {
 		if (!retailN1) return
 		setInternalVer(String(retailN1.internalVersion))
-		setRomVer(String(retailN1.maxRom))
-		setUseCustomRom(false)
+		setRomVer(String(retailN1.jpMaxRom))
+		setForceCustomRom(false)
 	}
 
 	const handleSyncRomToInternal = () => {
 		if (!selectedCatalogEntry) return
-		setRomVer(String(selectedCatalogEntry.maxRom))
-		setUseCustomRom(false)
+		setRomVer(String(selectedCatalogEntry.jpMaxRom))
+		setForceCustomRom(false)
 	}
 
 	const handleSave = (e: React.FormEvent) => {
@@ -189,17 +210,20 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 					<Label htmlFor={`internal-${policy.game}`} className="text-on-surface-variant text-xs font-medium">
 						Public Max Internal Version (web cap)
 					</Label>
-					{gameMeta.versionCatalog.length > 0 ? (
+					{catalogEntries.length > 0 ? (
 						<Select value={internalVer} onValueChange={handleInternalChange} disabled={!canEdit}>
 							<SelectTrigger id={`internal-${policy.game}`} className="w-full">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								{gameMeta.versionCatalog.map(opt => (
+								{catalogEntries.map(opt => (
 									<SelectItem key={opt.internalVersion} value={String(opt.internalVersion)}>
 										{opt.name} (v{opt.internalVersion}
 										{opt.romRange ? ` · ${opt.romRange}` : ""}
-										{opt.retailTier ? ` · ${opt.retailTier}` : ""})
+										{opt.retailTier === "n-0" || opt.retailTier === "n-1" || opt.retailTier === "upcoming"
+											? ` · ${opt.retailTier}`
+											: ""}
+										)
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -227,7 +251,7 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							{gameMeta.romOptions.map(opt => (
+							{romOptions.map(opt => (
 								<SelectItem key={opt.value} value={String(opt.value)}>
 									{opt.label}
 								</SelectItem>
@@ -247,7 +271,7 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 							value={romVer}
 							disabled={!canEdit}
 							onChange={e => setRomVer(e.target.value)}
-							placeholder={gameMeta.romHint ?? "e.g. 259"}
+							placeholder={romHint}
 							className="font-mono text-xs"
 						/>
 					)}
@@ -263,7 +287,7 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 						<span className="text-on-surface-variant truncate">
 							Cabinet ROM cap (<span className="text-on-surface font-mono tabular-nums">&le; {parsedRom}</span>) differs
 							from {selectedCatalogEntry.name} (
-							<span className="text-on-surface font-mono tabular-nums">&le; {selectedCatalogEntry.maxRom}</span>)
+							<span className="text-on-surface font-mono tabular-nums">&le; {selectedCatalogEntry.jpMaxRom}</span>)
 						</span>
 					</div>
 					{canEdit && (
@@ -342,6 +366,7 @@ interface DraftVersionRule {
 
 function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 	const { data: presets = [], isLoading, error } = useAdminPresets()
+	const { getVersions, getVersionLabel } = useVersionCatalog()
 	const upsertMutation = useUpsertAdminPreset()
 	const deleteMutation = useDeleteAdminPreset()
 
@@ -360,10 +385,10 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 	const [ruleWeb, setRuleWeb] = useState(true)
 	const [ruleCab, setRuleCab] = useState(true)
 
-	const ruleGameMeta = PERMISSION_GAMES[ruleGame]
-	const ruleVersionOptions = Object.entries(ruleGameMeta.versions)
-		.map(([id, label]) => ({ id: Number(id), label }))
-		.sort((a, b) => b.id - a.id)
+	const ruleVersionOptions = getVersions(ruleGame).map(v => ({
+		id: v.internalVersion,
+		label: v.name
+	}))
 
 	const resetForm = () => {
 		setSlug("")
@@ -650,7 +675,7 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 											<CheckCircleIcon className="size-3.5" />
 										)}
 										<span>
-											{PERMISSION_GAMES[rule.game].label}: {getPermissionVersionLabel(rule.game, rule.version)}
+											{PERMISSION_GAMES[rule.game].label}: {getVersionLabel(rule.game, rule.version)}
 											{rule.maxRomVersion ? ` (ROM <= ${rule.maxRomVersion})` : ""}
 										</span>
 										<span className="opacity-70">
@@ -761,7 +786,7 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 										)}
 									>
 										{v.effect === "deny" ? "Deny" : "Allow"} {PERMISSION_GAMES[v.game].label}{" "}
-										{getPermissionVersionLabel(v.game, v.version)}
+										{getVersionLabel(v.game, v.version)}
 										{v.maxRomVersion ? ` <= ${v.maxRomVersion}` : ""} (
 										{v.webAccess && v.gameAccess ? "Web+Cab" : v.webAccess ? "Web" : "Cab"})
 									</Badge>
@@ -778,15 +803,42 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 const AdminPolicy = () => {
 	const canEdit = useHasCapability("policy.manage")
 	const { data: policies = [], isLoading, error } = useAdminVersionPolicies()
+	const { data: catalogData } = useAdminVersionCatalog()
+
+	const [promoteOpen, setPromoteOpen] = useState(false)
+	const [promotePrefill, setPromotePrefill] = useState<PromotePrefill | null>(null)
+
+	const handleOpenPromote = (prefill: PromotePrefill | null) => {
+		setPromotePrefill(prefill)
+		setPromoteOpen(true)
+	}
+
+	const handlePromoteFromObservation = (obs: AdminFeedObservation) => {
+		const latest = catalogData?.byGame[obs.game]?.[0]
+		const nextInternal = latest ? latest.internalVersion + 1 : 0
+		const isDirect = PERMISSION_GAMES[obs.game].isDirectVersion
+		handleOpenPromote({
+			game: obs.game,
+			internalVersion: nextInternal,
+			name: obs.observedTitle,
+			primaryGameCode: obs.gameCode,
+			jpMinRom: obs.observedRom,
+			jpMaxRom: isDirect ? obs.observedRom : obs.observedRom + 4,
+			releasedAt: obs.observedDate ?? ""
+		})
+	}
 
 	return (
 		<Container>
 			<Header title="Policy & Presets" />
 			<Body size="wide" className="gap-4">
 				<Tabs defaultValue="policy" className="w-full space-y-4">
-					<TabsList className="inline-grid grid-cols-2">
+					<TabsList className="inline-grid grid-cols-3">
 						<TabsTrigger value="policy" className="w-full">
 							Version Policy
+						</TabsTrigger>
+						<TabsTrigger value="catalog" className="w-full">
+							Version Catalog
 						</TabsTrigger>
 						<TabsTrigger value="presets" className="w-full">
 							Access Presets
@@ -794,16 +846,11 @@ const AdminPolicy = () => {
 					</TabsList>
 
 					<TabsContent value="policy" className="space-y-4">
-						<div className="bg-surface-container-low rounded-[20px] px-4 py-3 text-xs">
-							<p className="text-on-surface-variant">
-								Controls the public n-1 baseline per title. Users with the{" "}
-								<span className="text-on-surface font-semibold">Preview</span>,{" "}
-								<span className="text-on-surface font-semibold">Admin</span>, or{" "}
-								<span className="text-on-surface font-semibold">Owner</span> role (or an explicit per-user grant in{" "}
-								<span className="text-on-surface font-semibold">Version Rules</span>) can access newer n-0 versions
-								above these caps.
-							</p>
-						</div>
+						<RetailFeedStrip
+							canEdit={canEdit}
+							observations={catalogData?.observations ?? []}
+							onPromoteFromObservation={handlePromoteFromObservation}
+						/>
 
 						{isLoading ? (
 							<div className="flex h-48 items-center justify-center">
@@ -819,6 +866,7 @@ const AdminPolicy = () => {
 									<PolicyCard
 										key={`${policy.game}:${policy.publicMaxInternalVersion}:${policy.publicMaxRomVersion}:${policy.enforceWebGate}:${policy.enforceCabinetGate}`}
 										policy={policy}
+										catalogEntries={catalogData?.byGame[policy.game] ?? []}
 										canEdit={canEdit}
 									/>
 								))}
@@ -826,10 +874,23 @@ const AdminPolicy = () => {
 						)}
 					</TabsContent>
 
+					<TabsContent value="catalog">
+						<VersionCatalogPanel canEdit={canEdit} onOpenPromote={handleOpenPromote} />
+					</TabsContent>
+
 					<TabsContent value="presets">
 						<AccessPresetsPanel canEdit={canEdit} />
 					</TabsContent>
 				</Tabs>
+
+				<PromoteReleaseDialog
+					open={promoteOpen}
+					prefill={promotePrefill}
+					onClose={() => {
+						setPromoteOpen(false)
+						setPromotePrefill(null)
+					}}
+				/>
 			</Body>
 		</Container>
 	)

@@ -45,6 +45,8 @@ const (
 	VerMaimaiDXPrism        = 23
 	VerMaimaiDXPrismPlus    = 24
 	VerMaimaiDXCircle       = 25
+	VerMaimaiDXCirclePlus   = 26
+	VerMaimaiDXMagical      = 27
 )
 
 // Grade is Mai2Constants.GRADE.
@@ -115,6 +117,8 @@ var VersionString = []string{
 	"maimai DX PRiSM",
 	"maimai DX PRiSM PLUS",
 	"maimai DX CiRCLE",
+	"maimai DX CiRCLE PLUS",
+	"maimai DX MAGiCAL",
 }
 
 // GameVerToString is Mai2Constants.game_ver_to_string. Like the Python tuple

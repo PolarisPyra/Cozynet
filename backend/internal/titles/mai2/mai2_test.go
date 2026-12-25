@@ -253,9 +253,11 @@ func TestVersionTables(t *testing.T) {
 		ver, want int
 	}{
 		{GameCodeDX, 100, VerMaimaiDX}, {GameCodeDX, 110, VerMaimaiDXPlus}, {GameCodeDX, 145, VerMaimaiDXBuddiesPlus},
-		{GameCodeDX, 150, VerMaimaiDXPrism}, {GameCodeDX, 160, VerMaimaiDXCircle}, {GameCodeDX, 165, VerMaimai},
-		{GameCodeDXInt, 105, VerMaimaiDXPlus}, {GameCodeDXInt, 155, VerMaimaiDXPrismPlus}, {GameCodeDXInt, 160, VerMaimai},
-		{GameCodeDXCN, 150, VerMaimaiDXPrism}, {GameCodeDXCN, 155, VerMaimai}, {GameCodeFinale, 100, VerMaimai},
+		{GameCodeDX, 150, VerMaimaiDXPrism}, {GameCodeDX, 160, VerMaimaiDXCircle}, {GameCodeDX, 165, VerMaimaiDXCirclePlus},
+		{GameCodeDX, 170, VerMaimaiDXMagical}, {GameCodeDX, 175, -1},
+		{GameCodeDXInt, 105, VerMaimaiDXPlus}, {GameCodeDXInt, 155, VerMaimaiDXPrismPlus}, {GameCodeDXInt, 160, VerMaimaiDXCircle},
+		{GameCodeDXInt, 165, VerMaimaiDXCirclePlus}, {GameCodeDXInt, 170, VerMaimaiDXMagical}, {GameCodeDXInt, 175, -1},
+		{GameCodeDXCN, 150, VerMaimaiDXPrism}, {GameCodeDXCN, 155, -1}, {GameCodeFinale, 100, -1},
 	} {
 		if got := DXInternalVersion(c.code, c.ver); got != c.want {
 			t.Errorf("DXInternalVersion(%s, %d) = %d, want %d", c.code, c.ver, got, c.want)

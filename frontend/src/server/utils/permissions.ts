@@ -1,14 +1,12 @@
 import { ALL_VERSIONS, type PermissionGameKey } from "@/app/shared/utils/permissions"
-import { DEFAULT_GAME_VERSION_POLICIES } from "@/app/shared/utils/rbac"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { cached, invalidateCacheKey, invalidateCachePrefix, invalidateUserResponsePrefix } from "@/server/utils/cache"
 import { hasUserCapability } from "@/server/utils/rbac"
+import { getGameVersionNumbersDesc, getRetailTierVersion } from "@/server/utils/version-catalog"
 
 const PERM_TTL_MS = 60 * 1000
 const POLICY_TTL_MS = 10 * 1000
-
-const POPN_VERSIONS_DESC = [29, 28, 27, 26, 25, 24] as const
 
 export interface ActiveVersionGrant {
 	id: number
@@ -33,7 +31,6 @@ export interface GameVersionPolicy {
 
 export const getGameVersionPolicy = (game: PermissionGameKey): Promise<GameVersionPolicy> =>
 	cached(`ver_policy:${game}`, POLICY_TTL_MS, async () => {
-		const def = DEFAULT_GAME_VERSION_POLICIES[game]
 		const [rows] = await db.execute<
 			({
 				game: string
@@ -60,12 +57,13 @@ export const getGameVersionPolicy = (game: PermissionGameKey): Promise<GameVersi
 		)
 		const r = rows[0]
 		if (!r) {
+			const retailN1 = await getRetailTierVersion(game, "n-1")
 			return {
 				game,
-				publicMaxInternalVersion: def.publicMaxInternalVersion,
-				publicMaxRomVersion: def.publicMaxRomVersion,
-				enforceWebGate: def.enforceWebGate,
-				enforceCabinetGate: def.enforceCabinetGate,
+				publicMaxInternalVersion: retailN1 ? retailN1.internalVersion : -1,
+				publicMaxRomVersion: retailN1 ? retailN1.jpMaxRom : -1,
+				enforceWebGate: true,
+				enforceCabinetGate: true,
 				updatedBy: null,
 				updatedAt: null
 			}
@@ -277,8 +275,11 @@ export const getPermittedWebVersions = async (
  * Returns -1 when all versions are explicitly denied for this user.
  */
 export const getMaxAllowedPopnVersion = async (userId: number): Promise<number> => {
-	const perm = await getPermittedWebVersions(userId, "popn")
-	for (const version of POPN_VERSIONS_DESC) {
+	const [perm, versionsDesc] = await Promise.all([
+		getPermittedWebVersions(userId, "popn"),
+		getGameVersionNumbersDesc("popn")
+	])
+	for (const version of versionsDesc) {
 		if (isVersionPermitted(perm, version)) {
 			return version
 		}

@@ -31,21 +31,6 @@ type GameVersionPolicy struct {
 	EnforceCabinetGate       bool
 }
 
-// Strict retail n-1 defaults across all 5 supported games:
-//   - chunithm: MATE (v20, ROM <= 254) public; MATE PLUS (v21, ROM 255+) gated
-//   - ongeki:   Re:Fresh (v8, ROM <= 159) public; Re:Fresh Act.2 (v9, ROM 160+) gated
-//   - maimaidx: CiRCLE PLUS (v26, ROM <= 169) public; MAGiCAL (v27, ROM 170+) gated
-//               (CiRCLE v25 / ROM 160-164 is retail n-2 and public)
-//   - idac:     Season 5 (v4, 3.00-3.21, ROM <= 329) public; Season 6 (v5, 3.30-3.41, ROM 330+) gated
-//   - popn:     Jam&Fizz (v28) public; High☆Cheers!! (v29) gated
-var defaultGameVersionPolicies = map[string]GameVersionPolicy{
-	"chunithm": {Game: "chunithm", PublicMaxInternalVersion: 20, PublicMaxROMVersion: 254, EnforceWebGate: true, EnforceCabinetGate: true},
-	"ongeki":   {Game: "ongeki", PublicMaxInternalVersion: 8, PublicMaxROMVersion: 159, EnforceWebGate: true, EnforceCabinetGate: true},
-	"maimaidx": {Game: "maimaidx", PublicMaxInternalVersion: 26, PublicMaxROMVersion: 169, EnforceWebGate: true, EnforceCabinetGate: true},
-	"idac":     {Game: "idac", PublicMaxInternalVersion: 4, PublicMaxROMVersion: 329, EnforceWebGate: true, EnforceCabinetGate: true},
-	"popn":     {Game: "popn", PublicMaxInternalVersion: 28, PublicMaxROMVersion: 28, EnforceWebGate: true, EnforceCabinetGate: true},
-}
-
 const (
 	policyCacheTTL = 10 * time.Second
 	accessCacheTTL = 10 * time.Second
@@ -85,6 +70,8 @@ func GameKeyFromCode(gameCode string) string {
 // role-based capabilities, and diana_game_version_policy.
 type PermissionData struct {
 	*BaseData
+	Versions *VersionData
+
 	policyMu    sync.RWMutex
 	policyCache map[string]cachedPolicy
 
@@ -92,29 +79,46 @@ type PermissionData struct {
 	accessCache map[string]cachedBool
 }
 
-// DefaultGameVersionPolicy returns the compiled-in n-1 fallback policy for game.
-func DefaultGameVersionPolicy(game string, fallbackMaxROM int) GameVersionPolicy {
-	if p, ok := defaultGameVersionPolicies[game]; ok {
-		return p
+// SetPolicyForTest seeds the in-memory policy cache for DB-less unit tests.
+func (p *PermissionData) SetPolicyForTest(pol GameVersionPolicy) {
+	if p == nil || pol.Game == "" {
+		return
 	}
+	p.policyMu.Lock()
+	if p.policyCache == nil {
+		p.policyCache = make(map[string]cachedPolicy)
+	}
+	p.policyCache[pol.Game] = cachedPolicy{
+		policy:  pol,
+		expires: time.Now().Add(time.Hour),
+	}
+	p.policyMu.Unlock()
+}
+
+// failClosedPolicy is returned when neither diana_game_version_policy nor
+// diana_game_versions is reachable, preventing unverified builds from bypassing
+// cabinet/web gates.
+func failClosedPolicy(game string) GameVersionPolicy {
 	return GameVersionPolicy{
 		Game:                     game,
-		PublicMaxInternalVersion: 0,
-		PublicMaxROMVersion:      fallbackMaxROM,
+		PublicMaxInternalVersion: -1,
+		PublicMaxROMVersion:      -1,
 		EnforceWebGate:           true,
 		EnforceCabinetGate:       true,
 	}
 }
 
+func (p *PermissionData) hasDB() bool {
+	return p != nil && p.BaseData != nil && p.DB != nil && p.DB.Pool != nil
+}
+
 // GetGameVersionPolicy loads the configured version policy for game from
-// diana_game_version_policy (cached for 10s), falling back to compiled defaults.
-func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string, fallbackMaxROM int) GameVersionPolicy {
-	def := DefaultGameVersionPolicy(game, fallbackMaxROM)
-	if p == nil || p.DB == nil || p.DB.Pool == nil || game == "" {
-		if fallbackMaxROM > 0 {
-			def.PublicMaxROMVersion = fallbackMaxROM
-		}
-		return def
+// diana_game_version_policy (cached for 10s). If no explicit policy row exists,
+// it derives the retail n-1 cap directly from diana_game_versions. If neither
+// table is reachable, it fails closed rather than relying on hardcoded numbers.
+func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string) GameVersionPolicy {
+	if p == nil || game == "" {
+		return failClosedPolicy(game)
 	}
 
 	now := time.Now()
@@ -124,6 +128,10 @@ func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string, 
 		return entry.policy
 	}
 	p.policyMu.RUnlock()
+
+	if !p.hasDB() {
+		return failClosedPolicy(game)
+	}
 
 	row := p.DB.One(ctx, `
 		SELECT
@@ -137,7 +145,7 @@ func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string, 
 		LIMIT 1
 	`, game)
 
-	pol := def
+	pol := failClosedPolicy(game)
 	if row != nil {
 		pol = GameVersionPolicy{
 			Game:                     game,
@@ -145,6 +153,16 @@ func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string, 
 			PublicMaxROMVersion:      int(row.Int("public_max_rom_version")),
 			EnforceWebGate:           row.Bool("enforce_web_gate"),
 			EnforceCabinetGate:       row.Bool("enforce_cabinet_gate"),
+		}
+	} else if p.Versions != nil {
+		if n1, ok := p.Versions.GetRetailTier(ctx, game, "n-1"); ok {
+			pol = GameVersionPolicy{
+				Game:                     game,
+				PublicMaxInternalVersion: n1.InternalVersion,
+				PublicMaxROMVersion:      n1.JPMaxROM,
+				EnforceWebGate:           true,
+				EnforceCabinetGate:       true,
+			}
 		}
 	}
 
@@ -157,10 +175,46 @@ func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string, 
 	return pol
 }
 
+// PublicCabinetAllowed reports whether (game, gameCode, internalVersion, romVersion)
+// is allowed by the public version policy alone (without machine/arcade grants).
+// Both internalVersion and ROM version are enforced: unknown versions (< 0) fail
+// closed, regional/legacy ROM sequences gate on internalVersion, and primary JP
+// codes enforce both internalVersion <= PublicMaxInternalVersion and
+// romVersion <= PublicMaxROMVersion.
+func (p *PermissionData) PublicCabinetAllowed(
+	ctx context.Context,
+	game string,
+	gameCode string,
+	internalVersion int,
+	romVersion int,
+) (allowed bool, maxAllowed int64) {
+	policy := p.GetGameVersionPolicy(ctx, game)
+	if !policy.EnforceCabinetGate {
+		return true, 0
+	}
+	maxAllowed = int64(policy.PublicMaxROMVersion)
+	if internalVersion < 0 || policy.PublicMaxInternalVersion < 0 {
+		return false, maxAllowed
+	}
+	if internalVersion > policy.PublicMaxInternalVersion {
+		return false, maxAllowed
+	}
+	var versions *VersionData
+	if p != nil {
+		versions = p.Versions
+	}
+	if IsPrimaryROMCode(ctx, versions, game, gameCode, policy.PublicMaxInternalVersion) {
+		if policy.PublicMaxROMVersion < 0 || romVersion > policy.PublicMaxROMVersion {
+			return false, maxAllowed
+		}
+	}
+	return true, maxAllowed
+}
+
 // IsUserCabinetRestricted reports whether userID has an active restriction in
 // diana_user_restrictions blocking cabinet login globally or for game.
 func (p *PermissionData) IsUserCabinetRestricted(ctx context.Context, userID int64, game string) bool {
-	if p == nil || p.DB == nil || p.DB.Pool == nil || userID <= 0 {
+	if !p.hasDB() || userID <= 0 {
 		return false
 	}
 	row := p.DB.One(ctx, `
@@ -181,7 +235,7 @@ func (p *PermissionData) IsUserCabinetRestricted(ctx context.Context, userID int
 // HasUserCapability reports whether userID holds capability via active
 // diana_user_roles / diana_user_capability_overrides (explicit deny always wins).
 func (p *PermissionData) HasUserCapability(ctx context.Context, userID int64, capability string) bool {
-	if p == nil || p.DB == nil || p.DB.Pool == nil || userID <= 0 || capability == "" {
+	if !p.hasDB() || userID <= 0 || capability == "" {
 		return false
 	}
 	row := p.DB.One(ctx, `
@@ -220,7 +274,7 @@ func (p *PermissionData) HasUserCapability(ctx context.Context, userID int64, ca
 // versions.preview capability (via preview/admin/owner role or allow override,
 // without an active deny override).
 func (p *PermissionData) HasArcadePreviewAccess(ctx context.Context, arcadeID int64) bool {
-	if p == nil || p.DB == nil || p.DB.Pool == nil || arcadeID <= 0 {
+	if !p.hasDB() || arcadeID <= 0 {
 		return false
 	}
 	row := p.DB.One(ctx, `
@@ -263,7 +317,7 @@ func (p *PermissionData) HasArcadePreviewAccess(ctx context.Context, arcadeID in
 //   - Otherwise, either an active explicit 'allow' row in diana_version_permissions
 //     (with game_access = true) or the versions.preview capability grants access.
 func (p *PermissionData) HasArcadeGameAccess(ctx context.Context, arcadeID int64, game string, internalVersion, romVersion int) bool {
-	if p == nil || p.DB == nil || p.DB.Pool == nil || arcadeID <= 0 || game == "" {
+	if !p.hasDB() || arcadeID <= 0 || game == "" {
 		return false
 	}
 
@@ -364,7 +418,7 @@ func (p *PermissionData) checkMachineAndArcadeRules(
 	internalVersion int,
 	romVersion int,
 ) (ruleDecision, int64) {
-	if p == nil || p.DB == nil || p.DB.Pool == nil {
+	if !p.hasDB() {
 		return ruleNoMatch, 0
 	}
 
@@ -433,19 +487,19 @@ func (p *PermissionData) checkMachineAndArcadeRules(
 }
 
 // HasCabinetVersionAccess decides whether a cabinet machine may connect for
-// (game, internalVersion, romVersion) using the deterministic 4-layer engine:
+// (game, gameCode, internalVersion, romVersion) using the deterministic 4-layer engine:
 //  1. diana_machine_restrictions (disabled machine or machine ROM cap)
 //  2. diana_arcade_version_rules (explicit arcade deny / cap / allow)
 //  3. Legacy machine.data[legacyDataKey] override (if still present)
-//  4. diana_game_version_policy public n-1 cap + owner diana_version_permissions
-//     (explicit deny > explicit allow > versions.preview capability)
+//  4. diana_game_version_policy public n-1 cap (internalVersion + region-aware ROM cap)
+//     + owner diana_version_permissions (explicit deny > explicit allow > versions.preview)
 func (p *PermissionData) HasCabinetVersionAccess(
 	ctx context.Context,
 	machine db.Row,
 	game string,
+	gameCode string,
 	internalVersion int,
 	romVersion int,
-	publicMaxROM int,
 	legacyDataKey string,
 ) (allowed bool, maxAllowed int64, valid bool) {
 	var machineID, arcadeID int64
@@ -456,21 +510,20 @@ func (p *PermissionData) HasCabinetVersionAccess(
 		machineData = jsonx.AsObj(machine.Get("data"))
 	}
 
-	// Layer 2: Machine and arcade rules (always evaluated, even below n-1 cap,
+	// Layer 1 & 2: Machine and arcade rules (always evaluated, even below n-1 cap,
 	// so a disabled machine or explicit deny rule always takes effect).
 	if decision, capVal := p.checkMachineAndArcadeRules(ctx, machineID, arcadeID, game, internalVersion, romVersion); decision != ruleNoMatch {
 		return decision == ruleAllow, capVal, true
 	}
 
-	policy := p.GetGameVersionPolicy(ctx, game, publicMaxROM)
+	policy := p.GetGameVersionPolicy(ctx, game)
 	if !policy.EnforceCabinetGate {
 		return true, 0, true
 	}
 
-	effectivePublicCap := policy.PublicMaxROMVersion
-	maxAllowed = int64(effectivePublicCap)
+	maxAllowed = int64(policy.PublicMaxROMVersion)
 
-	// Legacy machine.data fallback if not yet removed.
+	// Layer 3: Legacy machine.data fallback if still present on the machine.
 	if legacyDataKey != "" && machineData != nil {
 		if v, ok := machineData.Lookup(legacyDataKey); ok {
 			if v == nil {
@@ -491,8 +544,9 @@ func (p *PermissionData) HasCabinetVersionAccess(
 		}
 	}
 
-	if romVersion <= effectivePublicCap {
-		return true, maxAllowed, true
+	// Layer 4: Public policy check (enforces internalVersion + primary ROM cap).
+	if ok, capVal := p.PublicCabinetAllowed(ctx, game, gameCode, internalVersion, romVersion); ok {
+		return true, capVal, true
 	}
 	if arcadeID > 0 && p.HasArcadeGameAccess(ctx, arcadeID, game, internalVersion, romVersion) {
 		return true, maxAllowed, true

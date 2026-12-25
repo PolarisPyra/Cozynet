@@ -84,6 +84,16 @@ func (s *Servlet) AllnetInfo(_ string, gameVer int, keychip string) (string, str
 	return "", fmt.Sprintf("%s/%d/", baseURL(s.env.Core), gameVer)
 }
 
+func (s *Servlet) resolveInternalVersion(ctx context.Context, version int) int {
+	if s != nil && s.env != nil && s.env.Data != nil && s.env.Data.Versions != nil && s.env.Data.Versions.HasCatalog(ctx, GameCode) {
+		if rr, ok := s.env.Data.Versions.ResolveROM(ctx, GameCode, version); ok {
+			return rr.InternalVersion
+		}
+		return -1
+	}
+	return InternalVersion(version)
+}
+
 func (s *Servlet) checkMachineVersion(ctx context.Context, keychip string, version int, clientIP string) bool {
 	if s.env.Core.Server.AllowUnregisteredSerials() {
 		return true
@@ -102,7 +112,7 @@ func (s *Servlet) checkMachineVersion(ctx context.Context, keychip string, versi
 		return false
 	}
 	allowed, maxAllowed, valid := s.env.Data.Perm.HasCabinetVersionAccess(
-		ctx, machine, "idac", InternalVersion(version), version, PublicDataVersion, "max_idac_version",
+		ctx, machine, "idac", GameCode, s.resolveInternalVersion(ctx, version), version, "max_idac_version",
 	)
 	if !valid {
 		s.log.Warnf("Serial %s has invalid max_idac_version in machine data", keychip)
@@ -234,7 +244,7 @@ func (s *Servlet) handle(ctx context.Context, version int, category, endpoint st
 			resp = okReply()
 		}
 	}()
-	ver := InternalVersion(version)
+	ver := s.resolveInternalVersion(ctx, version)
 	h, ok := findHandler(s.versions[ver], category, endpoint)
 	if s.versions[ver] == nil || !ok {
 		s.log.Warnf("Unhandled v%d request %s/%s", version, category, endpoint)
