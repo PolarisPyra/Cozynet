@@ -21,10 +21,12 @@ import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
 import { ChunithmVersions } from "@/app/shared/utils/chunithm"
 import { formatLastPlayedDate } from "@/app/shared/utils/datetime"
+import { IdacVersions } from "@/app/shared/utils/idac"
 import { MaimaiDxVersions } from "@/app/shared/utils/maimai"
 import { OngekiVersions } from "@/app/shared/utils/ongeki"
 import {
 	type ChunithmProfile,
+	type IdacProfileSummary,
 	type MaimaiProfile,
 	type OngekiProfile,
 	convertProfileRating
@@ -34,6 +36,7 @@ interface ProfileData {
 	chunithm: ChunithmProfile[]
 	ongeki: OngekiProfile[]
 	maimaidx: MaimaiProfile[]
+	idac?: IdacProfileSummary[]
 }
 
 type InterfacePicture = ReturnType<typeof useInterfacePictures>
@@ -74,6 +77,13 @@ const GAMES = [
 		versions: MaimaiDxVersions,
 		getLogo: () => null,
 		getData: (d: ProfileData) => d.maimaidx.filter(p => p.version >= 13)
+	},
+	{
+		key: "idac",
+		name: "Initial D",
+		versions: IdacVersions,
+		getLogo: () => null,
+		getData: (d: ProfileData) => d.idac ?? []
 	}
 ] as const
 
@@ -261,11 +271,14 @@ function GameProfiles() {
 						const lastPlayed = formatLastPlayed(profile.lastPlayDate)
 						const playCount = typeof profile.playCount === "number" ? profile.playCount : null
 						const level = "level" in profile && typeof profile.level === "number" ? profile.level : null
+						const mileage = "mileage" in profile && typeof profile.mileage === "number" ? profile.mileage : null
+						const grade = "grade" in profile && typeof profile.grade === "number" ? profile.grade : null
 						const reincarnationNum =
 							"reincarnationNum" in profile && typeof profile.reincarnationNum === "number"
 								? profile.reincarnationNum
 								: 0
 						const hasLevel = level !== null
+						const isIdac = gameKey === "idac"
 
 						return (
 							<article
@@ -291,9 +304,15 @@ function GameProfiles() {
 								{/* Band 2: Hero rating + Player name on shared baseline */}
 								<div className="flex items-end justify-between gap-3">
 									<div className="min-w-0">
-										<div className="text-on-surface-variant mb-1 text-[11px] leading-none font-medium">Rating</div>
+										<div className="text-on-surface-variant mb-1 text-[11px] leading-none font-medium">
+											{isIdac ? "Mileage" : "Rating"}
+										</div>
 										<div className="font-display text-xl leading-none font-bold tracking-tight tabular-nums">
-											{rating !== null && rating !== undefined ? (
+											{isIdac ? (
+												<span className="text-on-surface">
+													{mileage !== null ? `${mileage.toLocaleString()} km` : "-"}
+												</span>
+											) : rating !== null && rating !== undefined ? (
 												gameKey === "chunithm" || gameKey === "chunithmnew" ? (
 													<ChunithmRatingColors rating={rating} version={profile.version} />
 												) : gameKey === "ongeki" ? (
@@ -311,7 +330,9 @@ function GameProfiles() {
 
 									{displayName && (
 										<div className="min-w-0 text-right">
-											<div className="text-on-surface-variant mb-1 text-[11px] leading-none font-medium">Player</div>
+											<div className="text-on-surface-variant mb-1 text-[11px] leading-none font-medium">
+												{isIdac ? "Driver" : "Player"}
+											</div>
 											<p
 												title={profile.userName ?? undefined}
 												className="text-on-surface truncate text-sm leading-tight font-semibold"
@@ -326,7 +347,7 @@ function GameProfiles() {
 								<div
 									className={cn(
 										"bg-surface-container grid gap-2 rounded-[14px] px-3 py-2.5",
-										hasLevel ? "grid-cols-3" : "grid-cols-2"
+										hasLevel || (isIdac && grade !== null) ? "grid-cols-3" : "grid-cols-2"
 									)}
 								>
 									<div className="min-w-0">
@@ -348,6 +369,17 @@ function GameProfiles() {
 												{reincarnationNum > 0 && (
 													<span className="text-primary text-[11px] font-bold">+{reincarnationNum}</span>
 												)}
+											</div>
+										</div>
+									)}
+
+									{isIdac && grade !== null && (
+										<div className="min-w-0">
+											<div className="text-on-surface-variant text-[10px] leading-none font-semibold tracking-wider uppercase">
+												Grade
+											</div>
+											<div className="text-on-surface mt-1 truncate text-xs leading-tight font-bold tabular-nums">
+												Lv. {grade}
 											</div>
 										</div>
 									)}

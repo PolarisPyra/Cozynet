@@ -32,6 +32,13 @@ const getInitVersion = async (
 			)
 			return rows[0]?.version ?? -1
 		}
+		case DaphnisUserOptionVersionKey.Idac: {
+			const [rows] = await conn.execute<({ version: number } & Row)[]>(
+				`SELECT MAX(version) AS version FROM idac_profile WHERE "user" = ?`,
+				[userId]
+			)
+			return rows[0]?.version ?? -1
+		}
 		default:
 			throw new HTTPException(500, {
 				message: "Invalid version key. Title not supported"

@@ -32,6 +32,15 @@ export type MaimaiProfile = Pick<
 	"version" | "userName" | "playerRating" | "playCount" | "lastPlayDate"
 >
 
+export interface IdacProfileSummary {
+	version: number
+	userName: string | null
+	playCount: number | null
+	mileage: number | null
+	grade: number | null
+	lastPlayDate: string | null
+}
+
 export interface ProfileRatingResult {
 	rating: number | null
 	decimals: number
@@ -110,7 +119,7 @@ export const convertMaimaiRating = (playerRating: number | null | undefined): nu
  */
 export const convertProfileRating = (
 	gameKey: string,
-	profile: ChunithmProfile | OngekiProfile | MaimaiProfile,
+	profile: ChunithmProfile | OngekiProfile | MaimaiProfile | IdacProfileSummary,
 	version: number
 ): ProfileRatingResult => {
 	const isChunithm = gameKey === "chunithm" || gameKey === "chunithmnew"

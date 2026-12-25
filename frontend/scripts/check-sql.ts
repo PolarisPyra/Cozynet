@@ -30,6 +30,7 @@ const SUBSTITUTIONS: Record<string, string> = {
 	"DaphnisUserOptionKey.ChunithmVersion": "chunithm_version",
 	"DaphnisUserOptionKey.OngekiVersion": "ongeki_version",
 	"DaphnisUserOptionKey.MaimaiDXVersion": "maimaidx_version",
+	"DaphnisUserOptionKey.IdacVersion": "idac_version",
 	placeholders: "?",
 	"versionKeys.map(key => `'${key}'`).join(\",\")": "'chunithm_version'",
 	"locked !== null ? `AND (cii.\"user\" IS ${locked ? \"NULL\" : \"NOT NULL\"})` : \"\"": 'AND (cii."user" IS NULL)'

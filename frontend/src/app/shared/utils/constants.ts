@@ -5,5 +5,6 @@ export const turnstile = env.TURNSTILE_SITE_KEY
 export const ASSETS = {
 	chunithm: `${CDN}/chunithm/assets`,
 	ongeki: `${CDN}/ongeki/assets`,
-	maimai: `${CDN}/maimai/assets`
+	maimai: `${CDN}/maimai/assets`,
+	idac: `${CDN}/idac/assets`
 }

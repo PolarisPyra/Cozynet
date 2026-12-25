@@ -2151,6 +2151,297 @@ export namespace DB {
 		rival: number
 		show: boolean
 	}
+
+	export type IdacProfile = {
+		id: number
+		user: number | null
+		version: number
+		username: string | null
+		country: number | null
+		store: number | null
+		team_id: number | null
+		total_play: number | null
+		daily_play: number | null
+		day_play: number | null
+		mileage: number | null
+		asset_version: number | null
+		last_play_date: string | null
+		mytitle_id: number | null
+		mytitle_efffect_id: number | null
+		sticker_id: number | null
+		sticker_effect_id: number | null
+		papercup_id: number | null
+		tachometer_id: number | null
+		aura_id: number | null
+		aura_color_id: number | null
+		aura_line_id: number | null
+		bgm_id: number | null
+		keyholder_id: number | null
+		start_menu_bg_id: number | null
+		use_car_id: number | null
+		use_style_car_id: number | null
+		bothwin_count: number | null
+		bothwin_score: number | null
+		subcard_count: number | null
+		vs_history: number | null
+		stamp_key_assign_0: number | null
+		stamp_key_assign_1: number | null
+		stamp_key_assign_2: number | null
+		stamp_key_assign_3: number | null
+		name_change_category: number | null
+		factory_disp: number | null
+		create_date: string | null
+		cash: number | null
+		dressup_point: number | null
+		avatar_point: number | null
+		total_cash: number | null
+	}
+
+	export type IdacProfileConfig = {
+		id: number
+		user: number | null
+		config_id: number | null
+		steering_intensity: number | null
+		transmission_type: number | null
+		default_viewpoint: number | null
+		favorite_bgm: number | null
+		bgm_volume: number | null
+		se_volume: number | null
+		master_volume: number | null
+		store_battle_policy: number | null
+		battle_onomatope_display: number | null
+		cornering_guide: number | null
+		minimap: number | null
+		line_guide: number | null
+		ghost: number | null
+		race_exit: number | null
+		result_skip: number | null
+		stamp_select_skip: number | null
+		favorite_bgm_list: string | null
+		break_flag: number | null
+		visible_my_stats: number | null
+		visible_rival_stats: number | null
+	}
+
+	export type IdacProfileAvatar = {
+		id: number
+		user: number | null
+		sex: number | null
+		face: number | null
+		eye: number | null
+		mouth: number | null
+		hair: number | null
+		glasses: number | null
+		face_accessory: number | null
+		body: number | null
+		body_accessory: number | null
+		behind: number | null
+		bg: number | null
+		effect: number | null
+		special: number | null
+	}
+
+	export type IdacProfileRank = {
+		id: number
+		user: number | null
+		version: number
+		story_rank_exp: number | null
+		story_rank: number | null
+		time_trial_rank_exp: number | null
+		time_trial_rank: number | null
+		online_battle_rank_exp: number | null
+		online_battle_rank: number | null
+		store_battle_rank_exp: number | null
+		store_battle_rank: number | null
+		theory_exp: number | null
+		theory_rank: number | null
+		pride_group_id: number | null
+		pride_point: number | null
+		grade_exp: number | null
+		grade: number | null
+		max_attained_online_battle_rank: number | null
+		max_attained_pride_point: number | null
+	}
+
+	export type IdacProfileStock = {
+		id: number
+		user: number | null
+		version: number
+		mytitle_list: string | null
+		avatar_face_list: string | null
+		avatar_eye_list: string | null
+		avatar_hair_list: string | null
+		avatar_body_list: string | null
+		avatar_mouth_list: string | null
+		avatar_glasses_list: string | null
+		avatar_face_accessory_list: string | null
+		avatar_body_accessory_list: string | null
+		avatar_behind_list: string | null
+		avatar_bg_list: string | null
+		avatar_effect_list: string | null
+		avatar_special_list: string | null
+		stamp_list: string | null
+		keyholder_list: string | null
+		papercup_list: string | null
+		tachometer_list: string | null
+		aura_list: string | null
+		aura_color_list: string | null
+		aura_line_list: string | null
+		bgm_list: string | null
+		dx_color_list: string | null
+		start_menu_bg_list: string | null
+		under_neon_list: string | null
+	}
+
+	export type IdacUserCar = {
+		id: number
+		user: number | null
+		version: number
+		car_id: number | null
+		style_car_id: number | null
+		color: number | null
+		bureau: number | null
+		kana: number | null
+		s_no: number | null
+		l_no: number | null
+		car_flag: number | null
+		tune_point: number | null
+		tune_level: number | null
+		tune_parts: number | null
+		infinity_tune: number | null
+		online_vs_win: number | null
+		pickup_seq: number | null
+		purchase_seq: number | null
+		color_stock_list: string | null
+		parts_stock_list: string | null
+		parts_set_equip_list: string | null
+		parts_list: string | null
+		equip_parts_count: number | null
+		total_car_parts_count: number | null
+		use_count: number | null
+		story_use_count: number | null
+		timetrial_use_count: number | null
+		vs_use_count: number | null
+		net_vs_use_count: number | null
+		theory_use_count: number | null
+		car_mileage: number | null
+	}
+
+	export type IdacUserTimeTrial = {
+		id: number
+		user: number | null
+		version: number
+		style_car_id: number | null
+		course_id: number | null
+		eval_id: number | null
+		goal_time: number | null
+		section_time_1: number | null
+		section_time_2: number | null
+		section_time_3: number | null
+		section_time_4: number | null
+		mission: number | null
+		play_dt: string | null
+	}
+
+	export type CozynetStaticIdacCar = {
+		id: number
+		version: number
+		carId: number
+		makerId: number
+		makerName: string | null
+		name: string
+		shortName: string
+		imagePath: string | null
+	}
+
+	export type CozynetStaticIdacCarColor = {
+		id: number
+		version: number
+		carId: number
+		colorNumber: number
+		category: string
+		colorId: number
+		name: string
+	}
+
+	export type CozynetStaticIdacCarPart = {
+		id: number
+		version: number
+		carId: number
+		partId: number
+		name: string
+		isSet: number
+		categoryId: number | null
+		makerId: number
+	}
+
+	export type CozynetStaticIdacCourse = {
+		id: number
+		version: number
+		courseId: number
+		name: string
+		shortName: string
+		direction: string
+		distance: string
+		layout: string
+		sortOrder: number
+		imagePath: string | null
+	}
+
+	export type CozynetStaticIdacAvatar = {
+		id: number
+		version: number
+		category: string
+		itemId: number
+		name: string
+		rarity: string
+		imagePath: string | null
+	}
+
+	export type CozynetStaticIdacTitle = {
+		id: number
+		version: number
+		titleId: number
+		name: string
+		explainText: string
+		imagePath: string | null
+	}
+
+	export type CozynetStaticIdacMusic = {
+		id: number
+		version: number
+		musicId: number
+		rewardId: number | null
+		title: string
+		artist: string
+		imagePath: string | null
+	}
+
+	export type CozynetStaticIdacChapter = {
+		id: number
+		version: number
+		chapterId: number
+		name: string
+		imagePath: string | null
+	}
+
+	export type CozynetStaticIdacEpisode = {
+		id: number
+		version: number
+		episodeId: number
+		number: string
+		name: string
+	}
+
+	export type CozynetStaticIdacItem = {
+		id: number
+		version: number
+		category: string
+		itemId: number
+		name: string | null
+		minValue: number | null
+		imagePath: string | null
+	}
 }
 
 // Probably a better way of doing this...
@@ -2159,7 +2450,8 @@ export namespace DB {
 export enum DaphnisUserOptionVersionKey {
 	Chunithm = "chunithm_version",
 	Ongeki = "ongeki_version",
-	MaimaiDX = "maimaidx_version"
+	MaimaiDX = "maimaidx_version",
+	Idac = "idac_version"
 }
 
 /**
@@ -2169,6 +2461,7 @@ export enum DaphnisUserOptionKey {
 	OngekiVersion = DaphnisUserOptionVersionKey.Ongeki,
 	ChunithmVersion = DaphnisUserOptionVersionKey.Chunithm,
 	MaimaiDXVersion = DaphnisUserOptionVersionKey.MaimaiDX,
+	IdacVersion = DaphnisUserOptionVersionKey.Idac,
 	hasAdmin = "has_admin",
 	hasUpload = "has_upload",
 	hasDownload = "has_download",

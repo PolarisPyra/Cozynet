@@ -54,6 +54,13 @@ export const loadPopnAllSongs = () => import("@/app/features/popn/pages/allsongs
 export const loadPopnScores = () => import("@/app/features/popn/pages/scores")
 export const loadPopnSettings = () => import("@/app/features/popn/pages/settings")
 
+export const loadIdacProfile = () => import("@/app/features/idac/pages/profile")
+export const loadIdacGarage = () => import("@/app/features/idac/pages/garage")
+export const loadIdacTimeTrials = () => import("@/app/features/idac/pages/timetrials")
+export const loadIdacCatalog = () => import("@/app/features/idac/pages/catalog")
+export const loadIdacUserbox = () => import("@/app/features/idac/pages/userbox")
+export const loadIdacSettings = () => import("@/app/features/idac/pages/settings")
+
 type RouteLoader = () => Promise<unknown>
 type PageModule = { default: ComponentType }
 
@@ -115,7 +122,13 @@ const EXACT_ROUTE_LOADERS: Record<string, RouteLoader[]> = {
 	"/ongeki/profile": [loadOngekiProfile],
 	"/konami/popn/settings": [loadPopnSettings],
 	"/konami/popn/scores": [loadPopnScores],
-	"/konami/popn/allsongs": [loadPopnAllSongs]
+	"/konami/popn/allsongs": [loadPopnAllSongs],
+	"/idac/profile": [loadIdacProfile],
+	"/idac/garage": [loadIdacGarage],
+	"/idac/timetrials": [loadIdacTimeTrials],
+	"/idac/catalog": [loadIdacCatalog],
+	"/idac/userbox": [loadIdacUserbox],
+	"/idac/settings": [loadIdacSettings]
 }
 
 const preloadedPaths = new Set<string>()

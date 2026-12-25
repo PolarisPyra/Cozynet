@@ -6,6 +6,7 @@ import { AimeCardRoute } from "./common/aime"
 import { ArcadeRoutes } from "./common/arcades"
 import { UserRoutes } from "./common/users"
 import { AllChunithmRoutes } from "./titles/chunithm"
+import { AllIdacRoutes } from "./titles/idac"
 import { AllKonamiRoutes } from "./titles/konami"
 import { AllMaimaiDXRoutes } from "./titles/maimaidx"
 import { AllOngekiRoutes } from "./titles/ongeki"
@@ -22,6 +23,7 @@ const Routes = new Hono()
 	.route("/ongeki", AllOngekiRoutes)
 	.route("/konami", AllKonamiRoutes)
 	.route("/maimaidx", AllMaimaiDXRoutes)
+	.route("/idac", AllIdacRoutes)
 	.route("/arcades", ArcadeRoutes)
 
 export { Routes, UnprotectedRoutes }

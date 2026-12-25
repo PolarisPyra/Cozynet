@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 
 import {
 	BellIcon,
+	BooksIcon,
+	CarProfileIcon,
 	CaretRightIcon,
 	CreditCardIcon,
 	DesktopTowerIcon,
@@ -17,6 +19,7 @@ import {
 	PaletteIcon,
 	PuzzlePieceIcon,
 	SwordIcon,
+	TimerIcon,
 	TrophyIcon,
 	UserIcon,
 	UsersThreeIcon
@@ -99,6 +102,20 @@ const GAME_GROUPS: GameGroup[] = [
 			{ name: "Userbox", href: "/ongeki/userbox", icon: PaletteIcon },
 			{ name: "Profile", href: "/ongeki/profile", icon: UserIcon },
 			{ name: "Settings", href: "/ongeki/settings", icon: GearSixIcon }
+		]
+	},
+	{
+		id: "idac",
+		name: "Initial D",
+		publisher: "SEGA",
+		prefix: "/idac",
+		items: [
+			{ name: "Profile", href: "/idac/profile", icon: UserIcon },
+			{ name: "Garage & Cars", href: "/idac/garage", icon: CarProfileIcon },
+			{ name: "Time Trials", href: "/idac/timetrials", icon: TimerIcon },
+			{ name: "Catalog", href: "/idac/catalog", icon: BooksIcon },
+			{ name: "Userbox", href: "/idac/userbox", icon: PaletteIcon },
+			{ name: "Settings", href: "/idac/settings", icon: GearSixIcon }
 		]
 	},
 	{

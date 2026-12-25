@@ -23,6 +23,11 @@ const SUPPORTED_GAMES = [
 		tags: ["P-Rating", "Cards", "Deck Builder", "Rivals"]
 	},
 	{
+		name: "Initial D THE ARCADE",
+		detail: "Explore your garage, inspect paint colors and dress-up parts, compare Time Trial splits, and customize your driver loadout.",
+		tags: ["Garage", "Time Trials", "Catalog", "Userbox"]
+	},
+	{
 		name: "Pop'n Music",
 		detail: "Look back through your score history, search the song list, and manage your unlock settings across mixes.",
 		tags: ["Score History", "Song List", "Unlocks"]
@@ -98,7 +103,7 @@ export const WelcomeContent = () => (
 		</section>
 
 		<section className="border-outline-variant/45 bg-surface-container-low/55 w-full shrink-0 border-t">
-			<div className="divide-outline-variant/40 grid w-full grid-cols-1 divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+			<div className="divide-outline-variant/40 grid w-full grid-cols-1 divide-y md:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
 				{SUPPORTED_GAMES.map(game => (
 					<div key={game.name} className="flex flex-col justify-between gap-5 px-6 py-7 sm:px-10 lg:px-12 lg:py-9">
 						<div>

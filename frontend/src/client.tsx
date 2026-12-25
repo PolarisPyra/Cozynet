@@ -31,6 +31,12 @@ import {
 	loadChunithmUserbox,
 	loadFsdecryptPage,
 	loadIcfEditorPage,
+	loadIdacCatalog,
+	loadIdacGarage,
+	loadIdacProfile,
+	loadIdacSettings,
+	loadIdacTimeTrials,
+	loadIdacUserbox,
 	loadLoginContent,
 	loadNotFound,
 	loadOngekiAllSongs,
@@ -103,6 +109,12 @@ const OngekiUserbox = lazyPage(loadOngekiUserbox)
 const PopnAllSongs = lazyPage(loadPopnAllSongs)
 const PopnScorePage = lazyPage(loadPopnScores)
 const PopnSettingsPage = lazyPage(loadPopnSettings)
+const IdacProfilePage = lazyPage(loadIdacProfile)
+const IdacGaragePage = lazyPage(loadIdacGarage)
+const IdacTimeTrialsPage = lazyPage(loadIdacTimeTrials)
+const IdacCatalogPage = lazyPage(loadIdacCatalog)
+const IdacUserboxPage = lazyPage(loadIdacUserbox)
+const IdacSettingsPage = lazyPage(loadIdacSettings)
 const FsdecryptPage = lazyPage(loadFsdecryptPage)
 const PatcherPage = lazyPage(loadPatcherPage)
 
@@ -261,6 +273,13 @@ const app = (
 									<Route path="/konami/popn/settings" element={<PopnSettingsPage />} />
 									<Route path="/konami/popn/scores" element={<PopnScorePage />} />
 									<Route path="/konami/popn/allsongs" element={<PopnAllSongs />} />
+
+									<Route path="/idac/profile" element={<IdacProfilePage />} />
+									<Route path="/idac/garage" element={<IdacGaragePage />} />
+									<Route path="/idac/timetrials" element={<IdacTimeTrialsPage />} />
+									<Route path="/idac/catalog" element={<IdacCatalogPage />} />
+									<Route path="/idac/userbox" element={<IdacUserboxPage />} />
+									<Route path="/idac/settings" element={<IdacSettingsPage />} />
 								</Route>
 							</Route>
 

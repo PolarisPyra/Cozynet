@@ -44,7 +44,7 @@ const ProfileRoutes = new Hono()
 			const { userId } = c.payload
 			if (!userId) throw new HTTPException(403)
 
-			const [[chunithmProfiles], [ongekiProfiles], [maimaiProfiles]] = await Promise.all([
+			const [[chunithmProfiles], [ongekiProfiles], [maimaiProfiles], [idacProfiles]] = await Promise.all([
 				db.execute<(DB.ChuniProfileData & Row)[]>(
 					`SELECT
 						version,
@@ -85,13 +85,37 @@ const ProfileRoutes = new Hono()
 					WHERE "user" = ?
 					ORDER BY version DESC`,
 					[userId]
+				),
+				db.execute<
+					({
+						version: number
+						userName: string | null
+						playCount: number | null
+						mileage: number | null
+						grade: number | null
+						lastPlayDate: string | null
+					} & Row)[]
+				>(
+					`SELECT
+						p.version,
+						p.username AS "userName",
+						p.total_play AS "playCount",
+						p.mileage,
+						r.grade,
+						p.last_play_date AS "lastPlayDate"
+					FROM idac_profile p
+					LEFT JOIN idac_profile_rank r ON r."user" = p."user" AND r.version = p.version
+					WHERE p."user" = ?
+					ORDER BY p.version DESC`,
+					[userId]
 				)
 			])
 
 			return c.json({
 				chunithm: chunithmProfiles,
 				ongeki: ongekiProfiles,
-				maimaidx: maimaiProfiles
+				maimaidx: maimaiProfiles,
+				idac: idacProfiles
 			})
 		} catch (error) {
 			if (error instanceof HTTPException) throw error
