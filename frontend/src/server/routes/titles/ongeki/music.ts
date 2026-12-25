@@ -9,10 +9,10 @@ import {
 	cached,
 	cachedJsonResponse,
 	encodeJsonPayload,
-	hasWebPermission,
 	invalidateCacheKey,
 	sendEncodedJson
 } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 export interface OngekiPlaylogMusicMeta {
@@ -97,7 +97,7 @@ const OngekiStaticMusic = new Hono()
 			const { userId, versions } = c.payload
 			const version = versions.ongeki_version
 
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 			return await cachedJsonResponse(c, `ongeki_static_music:${version}:${allowed}`, STATIC_TTL_MS, async () => {
 				const [results] = await db.execute<(DB.OngekiStaticMusic & Row)[]>(
 					`SELECT

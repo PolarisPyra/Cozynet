@@ -24,7 +24,6 @@ export function useAddFavorite() {
 			const response = await api.chunithm.favorites.add.$post({
 				json: {
 					favId,
-					user: 0,
 					version: 0,
 					favKind: 0
 				}
@@ -50,7 +49,6 @@ export function useRemoveFavorite() {
 			const response = await api.chunithm.favorites.remove.$post({
 				json: {
 					favId,
-					user: 0,
 					version: 0,
 					favKind: 0
 				}

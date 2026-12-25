@@ -206,13 +206,88 @@ func (s *Servlet) buildHashTable() {
 	}
 }
 
+// PublicDataVersion is the default public n-1 ROM version cap for maimai DX
+// (PRiSM PLUS <= 1.59; CiRCLE 1.60+ requires preview role or explicit grant).
+const PublicDataVersion = 159
+
 // AllnetInfo is get_allnet_info.
 func (s *Servlet) AllnetInfo(gameCode string, gameVer int, keychip string) (string, string) {
+	if !s.checkMachineVersion(context.Background(), gameCode, keychip, gameVer, "allnet") {
+		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, gameCode, gameVer))
+	}
 	host := s.Core.Server.Hostname()
 	if !s.Core.Server.IsUsingProxy() && s.Core.TitlePort() != 80 {
 		return fmt.Sprintf("http://%s:%d/%s/%d/", host, s.Core.TitlePort(), gameCode, gameVer), host
 	}
 	return fmt.Sprintf("http://%s/%s/%d/", host, gameCode, gameVer), host
+}
+
+func (s *Servlet) checkMachineVersion(ctx context.Context, gameCode, keychip string, version int, clientIP string) bool {
+	if s.Core == nil || s.Core.Server.AllowUnregisteredSerials() {
+		return true
+	}
+	if s.Data == nil || s.Data.Data == nil || s.Data.DB == nil || s.Data.DB.Pool == nil || s.Data.Perm == nil {
+		return true
+	}
+	if gameCode != GameCodeDX && gameCode != GameCodeDXInt && gameCode != GameCodeDXCN {
+		return true
+	}
+	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "maimaidx", PublicDataVersion)
+	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		return true
+	}
+	if keychip == "" {
+		s.Logger.Warnf("Request without keychip attempted connecting to Mai2 v%d from %s", version, clientIP)
+		return false
+	}
+	machine := s.Data.Arcade.GetMachine(ctx, keychip, 0)
+	if machine == nil {
+		s.Logger.Warnf("Unrecognized serial %s attempted connecting to Mai2 v%d from %s", keychip, version, clientIP)
+		return false
+	}
+	allowed, maxAllowed, valid := s.Data.Perm.HasCabinetVersionAccess(
+		ctx, machine, "maimaidx", DXInternalVersion(gameCode, version), version, PublicDataVersion, "max_mai2_version",
+	)
+	if !valid {
+		s.Logger.Warnf("Serial %s has invalid max_mai2_version in machine data", keychip)
+		return false
+	}
+	if !allowed {
+		s.Logger.Warnf("Serial %s attempted connecting to Mai2 with a higher version than allowed (%d, allowed %d)", keychip, version, maxAllowed)
+		return false
+	}
+	return true
+}
+
+func (s *Servlet) checkRequestVersion(ctx context.Context, gameCode string, reqData *jsonx.Obj, internalVer, version int, clientIP string) bool {
+	if s.Core == nil || s.Core.Server.AllowUnregisteredSerials() {
+		return true
+	}
+	if s.Data == nil || s.Data.Data == nil || s.Data.DB == nil || s.Data.DB.Pool == nil || s.Data.Perm == nil {
+		return true
+	}
+	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "maimaidx", PublicDataVersion)
+	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		return true
+	}
+	if reqData != nil {
+		if cid, ok := reqData.Lookup("clientId"); ok && cid != nil {
+			if keychip := strings.TrimSpace(jsonx.ToStr(cid)); keychip != "" {
+				return s.checkMachineVersion(ctx, gameCode, keychip, version, clientIP)
+			}
+		}
+		if pid, ok := reqData.Lookup("placeId"); ok && pid != nil {
+			if arcadeID := jsonx.ToInt(pid); arcadeID > 0 {
+				if s.Data.Perm.HasArcadeGameAccess(ctx, arcadeID, "maimaidx", internalVer, version) {
+					return true
+				}
+				s.Logger.Warnf("Arcade %d attempted connecting to Mai2 v%d without preview or version grant from %s", arcadeID, version, clientIP)
+				return false
+			}
+		}
+	}
+	s.Logger.Warnf("Unauthenticated Mai2 v%d request blocked from %s", version, clientIP)
+	return false
 }
 
 // Setup is setup: create the photo and movie upload directories.
@@ -497,6 +572,11 @@ func (s *Servlet) dispatch(ctx context.Context, r *http.Request, internalVer, ve
 	s.Logger.Debugf("%s", pyDumps(parsed))
 
 	reqData, _ := parsed.(*jsonx.Obj)
+	if gameCode := r.PathValue("game"); gameCode == GameCodeDX || gameCode == GameCodeDXInt || gameCode == GameCodeDXCN {
+		if !s.checkRequestVersion(ctx, gameCode, reqData, internalVer, version, httpx.ClientIP(r)) {
+			return errBody
+		}
+	}
 	cls := s.newVersion(internalVer)
 	if cls == nil {
 		// self.versions[internal_ver] is None: TypeError

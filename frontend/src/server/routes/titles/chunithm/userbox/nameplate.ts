@@ -8,9 +8,9 @@ import {
 	STATIC_TTL_MS,
 	cached,
 	cachedUserJsonResponse,
-	hasWebPermission,
 	invalidateUserResponsePrefix
 } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
@@ -95,7 +95,7 @@ const routes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 			return await cachedUserJsonResponse(
 				c,
@@ -140,7 +140,7 @@ const routes = new Hono()
 				)
 
 				invalidateUserResponsePrefix(`userbox:chuni_nameplate:${userId}:`)
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 				const result = await getCurrentNameplate(userId, version, allowed)
 				return c.json(result)
 			} catch (error) {
@@ -161,7 +161,7 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 				const { filter } = c.req.valid("json")
 				const { locked } = filter
 
@@ -223,7 +223,7 @@ const routes = new Hono()
 				const version = versions.chunithm_version
 				const { nameplateId } = c.req.valid("param")
 
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 				const catalog = await getStaticNameplateCatalog(version, allowed)
 				if (!catalog.byId.has(nameplateId)) {
 					throw new HTTPException(404, {

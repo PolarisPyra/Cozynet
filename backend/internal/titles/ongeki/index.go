@@ -231,8 +231,15 @@ func (s *OngekiServlet) Routes() []router.Route {
 	}
 }
 
+// PublicDataVersion is the default public n-1 ROM version cap for O.N.G.E.K.I.
+// (Re:Fresh <= 1.59; Re:Fresh Act.2 1.60+ requires preview role or explicit grant).
+const PublicDataVersion = 159
+
 // AllnetInfo is get_allnet_info.
 func (s *OngekiServlet) AllnetInfo(gameCode string, gameVer int, keychip string) (string, string) {
+	if !s.checkMachineVersion(context.Background(), keychip, gameVer, "allnet") {
+		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, gameCode, gameVer))
+	}
 	proto := "http"
 	if s.GameCfg.ServerUseHTTPS() && gameVer >= 120 {
 		proto = "https"
@@ -248,6 +255,71 @@ func (s *OngekiServlet) AllnetInfo(gameCode string, gameVer int, keychip string)
 	host := s.CoreCfg.Server.Hostname()
 	return fmt.Sprintf("%s://%s%s/%s/%d/", proto, host, tPort, gameCode, gameVer),
 		fmt.Sprintf("%s%s/", host, tPort)
+}
+
+func (s *OngekiServlet) checkMachineVersion(ctx context.Context, keychip string, version int, clientIP string) bool {
+	if s.CoreCfg == nil || s.CoreCfg.Server.AllowUnregisteredSerials() {
+		return true
+	}
+	if s.Data == nil || s.Data.Data == nil || s.Data.DB == nil || s.Data.DB.Pool == nil || s.Data.Perm == nil {
+		return true
+	}
+	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
+	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		return true
+	}
+	if keychip == "" {
+		s.Logger.Warnf("Request without keychip attempted connecting to Ongeki v%d from %s", version, clientIP)
+		return false
+	}
+	machine := s.Data.Arcade.GetMachine(ctx, keychip, 0)
+	if machine == nil {
+		s.Logger.Warnf("Unrecognized serial %s attempted connecting to Ongeki v%d from %s", keychip, version, clientIP)
+		return false
+	}
+	allowed, maxAllowed, valid := s.Data.Perm.HasCabinetVersionAccess(
+		ctx, machine, "ongeki", InternalVersion(version), version, PublicDataVersion, "max_ongeki_version",
+	)
+	if !valid {
+		s.Logger.Warnf("Serial %s has invalid max_ongeki_version in machine data", keychip)
+		return false
+	}
+	if !allowed {
+		s.Logger.Warnf("Serial %s attempted connecting to Ongeki with a higher version than allowed (%d, allowed %d)", keychip, version, maxAllowed)
+		return false
+	}
+	return true
+}
+
+func (s *OngekiServlet) checkRequestVersion(ctx context.Context, reqData *jsonx.Obj, internalVer, version int, clientIP string) bool {
+	if s.CoreCfg == nil || s.CoreCfg.Server.AllowUnregisteredSerials() {
+		return true
+	}
+	if s.Data == nil || s.Data.Data == nil || s.Data.DB == nil || s.Data.DB.Pool == nil || s.Data.Perm == nil {
+		return true
+	}
+	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
+	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		return true
+	}
+	if reqData != nil {
+		if cid, ok := reqData.Lookup("clientId"); ok && cid != nil {
+			if keychip := strings.TrimSpace(jsonx.ToStr(cid)); keychip != "" {
+				return s.checkMachineVersion(ctx, keychip, version, clientIP)
+			}
+		}
+		if pid, ok := reqData.Lookup("placeId"); ok && pid != nil {
+			if arcadeID := jsonx.ToInt(pid); arcadeID > 0 {
+				if s.Data.Perm.HasArcadeGameAccess(ctx, arcadeID, "ongeki", internalVer, version) {
+					return true
+				}
+				s.Logger.Warnf("Arcade %d attempted connecting to Ongeki v%d without preview or version grant from %s", arcadeID, version, clientIP)
+				return false
+			}
+		}
+	}
+	s.Logger.Warnf("Unauthenticated Ongeki v%d request blocked from %s", version, clientIP)
+	return false
 }
 
 // InternalVersion is render_POST's client version -> internal version map.
@@ -545,6 +617,11 @@ func (s *OngekiServlet) RenderPOST(w http.ResponseWriter, r *http.Request) {
 	// A JSON value that is not an object reaches the handler as nil: any
 	// data["x"] then raises, like indexing a list or str in Python.
 	reqData, _ := parsed.(*jsonx.Obj)
+
+	if !s.checkRequestVersion(ctx, reqData, internalVer, version, clientIP) {
+		statZero()
+		return
+	}
 
 	s.Logger.Infof("v%d %s request from %s", version, endpoint, clientIP)
 	s.Logger.Debugf("%s", jsonx.Dumps(parsed))

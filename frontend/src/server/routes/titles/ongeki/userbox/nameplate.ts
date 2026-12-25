@@ -8,9 +8,9 @@ import {
 	STATIC_TTL_MS,
 	cached,
 	cachedUserJsonResponse,
-	hasWebPermission,
 	invalidateUserResponsePrefix
 } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
@@ -86,7 +86,7 @@ const routes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.ongeki_version
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 
 			return await cachedUserJsonResponse(
 				c,
@@ -131,7 +131,7 @@ const routes = new Hono()
 				)
 
 				invalidateUserResponsePrefix(`userbox:ongeki_nameplate:${userId}:`)
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 				const result = await getCurrentNameplate(userId, version, allowed)
 				return c.json(result)
 			} catch (error) {
@@ -152,7 +152,7 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.ongeki_version
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 				const { filter } = c.req.valid("json")
 				const { locked } = filter
 
@@ -214,7 +214,7 @@ const routes = new Hono()
 				const version = versions.ongeki_version
 				const { nameplateId } = c.req.valid("param")
 
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 				const catalog = await getStaticOngekiNameplateCatalog(version, allowed)
 				if (!catalog.byId.has(nameplateId)) {
 					throw new HTTPException(404, {

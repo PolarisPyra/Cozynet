@@ -8,9 +8,9 @@ import {
 	STATIC_TTL_MS,
 	cached,
 	cachedUserJsonResponse,
-	hasWebPermission,
 	invalidateUserResponsePrefix
 } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { ResultHeader, Row } from "@/server/db"
 
@@ -164,7 +164,7 @@ const routes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 			return await cachedUserJsonResponse(
 				c,
@@ -213,7 +213,7 @@ const routes = new Hono()
 					})
 				}
 
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 				const catalog = await getStaticAvatarCatalog(version, allowed)
 				const nonZeroIds = new Set<number>()
 
@@ -290,7 +290,7 @@ const routes = new Hono()
 			try {
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 				const { filter } = c.req.valid("json")
 				const { slot, locked } = filter
@@ -395,7 +395,7 @@ const routes = new Hono()
 				const version = versions.chunithm_version
 				const { id } = c.req.valid("param")
 
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 				const catalog = await getStaticAvatarCatalog(version, allowed)
 				if (!catalog.byId.has(id)) {
 					throw new HTTPException(404, {
@@ -421,7 +421,7 @@ const routes = new Hono()
 			const { userId, versions } = c.payload
 			const version = versions.chunithm_version
 			const { id } = c.req.valid("param")
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 			const [catalog, [owned]] = await Promise.all([
 				getStaticAvatarCatalog(version, allowed),

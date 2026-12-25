@@ -8,7 +8,7 @@ import { validateJson } from "@/server/middleware/validator"
 import { cachedJsonResponse, STATIC_TTL_MS } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
-import { resolveIdacStaticVersion, resolveUserIdacVersion } from "./static-version"
+import { resolveIdacContext } from "./static-version"
 
 interface OwnedCarRow {
 	id: number
@@ -74,8 +74,8 @@ const IdacCarsRoutes = new Hono()
 	.get("/garage", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			const staticParam = staticVersion ?? -1
 
 			if (userVersion === null) {
 				return c.json({
@@ -110,7 +110,7 @@ const IdacCarsRoutes = new Hono()
 						ON cc.version = ? AND cc."carId" = (uc.style_car_id & 65535) AND cc."colorNumber" = uc.color
 					WHERE uc."user" = ? AND uc.version = ?
 					ORDER BY uc.pickup_seq ASC, uc.purchase_seq ASC, uc.id ASC`,
-					[staticVersion, staticVersion, userId, userVersion]
+					[staticParam, staticParam, userId, userVersion]
 				)
 			])
 
@@ -127,8 +127,10 @@ const IdacCarsRoutes = new Hono()
 	.get("/catalog", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({ staticVersion: null, cars: [] as CatalogCarRow[] })
+			}
 
 			return await cachedJsonResponse(c, `idac:cars:catalog:${staticVersion}`, STATIC_TTL_MS, async () => {
 				const [cars] = await db.execute<(CatalogCarRow & Row)[]>(
@@ -176,8 +178,15 @@ const IdacCarsRoutes = new Hono()
 			}
 
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({
+					staticVersion: null,
+					car: null,
+					colors: [] as CarColorRow[],
+					parts: [] as CarPartRow[]
+				})
+			}
 
 			return await cachedJsonResponse(
 				c,
@@ -248,7 +257,7 @@ const IdacCarsRoutes = new Hono()
 		async c => {
 			try {
 				const { userId, versions } = c.payload
-				const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
+				const { userVersion } = await resolveIdacContext(userId, versions.idac_version)
 				if (userVersion === null) {
 					throw new HTTPException(404, { message: "Initial D profile not found" })
 				}

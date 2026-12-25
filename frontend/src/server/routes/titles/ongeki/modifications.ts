@@ -4,7 +4,8 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
-import { hasWebPermission, invalidateUserResponsePrefix } from "@/server/utils/cache"
+import { invalidateUserResponsePrefix } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { Row } from "@/server/db"
 
@@ -31,7 +32,7 @@ const OngekiModsRoutes = new Hono()
 				if (!Number.isInteger(version) || version < 1) {
 					throw new HTTPException(400, { message: "Invalid Ongeki version" })
 				}
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 
 				await conn.beginTransaction()
 
@@ -122,7 +123,7 @@ const OngekiModsRoutes = new Hono()
 					throw new HTTPException(400, { message: "Invalid Ongeki version" })
 				}
 				const { itemKind } = c.req.valid("json")
-				const allowed = await hasWebPermission(userId)
+				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 
 				await db.execute(
 					`
@@ -154,7 +155,7 @@ const OngekiModsRoutes = new Hono()
 			if (!Number.isInteger(version) || version < 1) {
 				throw new HTTPException(400, { message: "Invalid Ongeki version" })
 			}
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 
 			const itemKinds = [2, 3, 17, 19]
 			for (const itemKind of itemKinds) {

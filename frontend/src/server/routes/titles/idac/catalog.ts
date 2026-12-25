@@ -5,7 +5,7 @@ import type { Row } from "@/server/db"
 import { cachedJsonResponse, STATIC_TTL_MS } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
-import { resolveIdacStaticVersion, resolveUserIdacVersion } from "./static-version"
+import { resolveIdacContext } from "./static-version"
 
 interface MusicRow {
 	musicId: number
@@ -52,8 +52,10 @@ const IdacCatalogRoutes = new Hono()
 	.get("/music", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({ staticVersion: null, tracks: [] as MusicRow[] })
+			}
 
 			return await cachedJsonResponse(c, `idac:catalog:music:${staticVersion}`, STATIC_TTL_MS, async () => {
 				const [tracks] = await db.execute<(MusicRow & Row)[]>(
@@ -72,8 +74,14 @@ const IdacCatalogRoutes = new Hono()
 	.get("/story", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({
+					staticVersion: null,
+					chapters: [] as (ChapterRow & { loopCount: number })[],
+					episodes: [] as (EpisodeRow & { playStatus: number })[]
+				})
+			}
 
 			const [[chapters], [episodes], [userChapters], [userEpisodes]] = await Promise.all([
 				db.execute<(ChapterRow & Row)[]>(
@@ -121,8 +129,10 @@ const IdacCatalogRoutes = new Hono()
 	.get("/titles", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({ staticVersion: null, titles: [] as TitleRow[] })
+			}
 
 			return await cachedJsonResponse(c, `idac:catalog:titles:${staticVersion}`, STATIC_TTL_MS, async () => {
 				const [titles] = await db.execute<(TitleRow & Row)[]>(
@@ -141,8 +151,10 @@ const IdacCatalogRoutes = new Hono()
 	.get("/categories", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({ staticVersion: null, categories: [] as CategoryCountRow[] })
+			}
 
 			return await cachedJsonResponse(
 				c,
@@ -182,8 +194,10 @@ const IdacCatalogRoutes = new Hono()
 		try {
 			const category = (c.req.query("category") ?? "papercup").trim()
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({ staticVersion: null, category, items: [] as GenericItemRow[] })
+			}
 
 			return await cachedJsonResponse(
 				c,

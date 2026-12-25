@@ -3,10 +3,11 @@ import { z } from "zod"
 
 import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
+import type { Row } from "@/server/db"
 import { validateParams, validateQuery } from "@/server/middleware/validator"
 import { STATIC_TTL_MS, cached, cachedJsonResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
-import type { Row } from "@/server/db"
+import { hasGameVersionWebAccess, isVersionAllowedForWeb } from "@/server/utils/permissions"
 
 interface LeaderboardEntry {
 	userId: number
@@ -29,14 +30,25 @@ const boundedIntParam = (min: number, max: number) =>
 		.transform(Number)
 		.refine(n => Number.isSafeInteger(n) && n >= min && n <= max)
 
-const getValidOngekiCharts = (version: number): Promise<Set<string>> =>
-	cached(`ongeki_static_chart_keys:${version}`, STATIC_TTL_MS, async () => {
+const getValidOngekiCharts = (version: number, optAllowed: boolean): Promise<Set<string>> =>
+	cached(`ongeki_static_chart_keys:${version}:${optAllowed ? 1 : 0}`, STATIC_TTL_MS, async () => {
 		const [rows] = await db.execute<({ songId: number; chartId: number } & Row)[]>(
-			`SELECT DISTINCT "songId", "chartId" FROM ongeki_static_music WHERE version <= ?`,
-			[version]
+			`SELECT DISTINCT m."songId", m."chartId"
+			FROM ongeki_static_music m
+			LEFT JOIN ongeki_static_opt o ON m.opt = o.id
+			WHERE m.version <= ?
+				AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)`,
+			[version, optAllowed]
 		)
 		return new Set(rows.map(r => `${r.songId}:${r.chartId}`))
 	})
+
+const emptyResponse = {
+	song: null,
+	chart: null,
+	leaderboard: [] as LeaderboardEntry[],
+	total: 0
+}
 
 const OngekiScoreLeaderboardRoutes = new Hono().get(
 	":musicId/:chartId",
@@ -53,36 +65,35 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 	),
 	async c => {
 		try {
-			const { versions } = c.payload
+			const { userId, versions } = c.payload
 			const version = versions.ongeki_version
 			const { musicId, chartId } = c.req.valid("param")
 			const queryParams = c.req.valid("query")
 			const limit = queryParams.limit ?? 100
 
-			if (!Number.isInteger(version) || version < 1 || version > 99) {
+			if (!Number.isInteger(version) || version < 0 || version > 99) {
 				c.header("Cache-Control", "private, no-cache")
-				return c.json({
-					song: null,
-					chart: null,
-					leaderboard: [] as LeaderboardEntry[],
-					total: 0
-				})
+				return c.json(emptyResponse)
 			}
 
-			const validCharts = await getValidOngekiCharts(version)
+			const [versionAllowed, optAllowed] = await Promise.all([
+				isVersionAllowedForWeb(userId, "ongeki", version),
+				hasGameVersionWebAccess(userId, "ongeki", version)
+			])
+			if (!versionAllowed) {
+				c.header("Cache-Control", "private, no-cache")
+				return c.json(emptyResponse)
+			}
+
+			const validCharts = await getValidOngekiCharts(version, optAllowed)
 			if (!validCharts.has(`${musicId}:${chartId}`)) {
 				c.header("Cache-Control", "private, no-cache")
-				return c.json({
-					song: null,
-					chart: null,
-					leaderboard: [] as LeaderboardEntry[],
-					total: 0
-				})
+				return c.json(emptyResponse)
 			}
 
 			return await cachedJsonResponse(
 				c,
-				`ongeki_score_lb:${version}:${musicId}:${chartId}:${limit}`,
+				`ongeki_score_lb:${version}:${optAllowed ? 1 : 0}:${musicId}:${chartId}:${limit}`,
 				SCORE_LEADERBOARD_TTL_MS,
 				async () => {
 					const [[results], [chartInfo]] = await Promise.all([
@@ -94,6 +105,7 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 										SELECT opd."userName"
 										FROM ongeki_profile_data opd
 										WHERE opd."user" = osb."user"
+											AND opd.version <= ?
 										ORDER BY opd.version DESC
 										LIMIT 1
 									),
@@ -117,6 +129,7 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 										SELECT MAX(opd."lastPlayDate")
 										FROM ongeki_profile_data opd
 										WHERE opd."user" = osb."user"
+											AND opd.version <= ?
 									)
 								) as "playDate"
 							FROM ongeki_score_best osb
@@ -125,19 +138,23 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 								AND osb."techScoreMax" > 0
 							ORDER BY osb."techScoreMax" DESC
 							LIMIT ?`,
-							[musicId, chartId, limit]
+							[version, version, musicId, chartId, limit]
 						),
 						db.execute<(DB.OngekiStaticMusic & Row)[]>(
 							`SELECT
 								m.level,
-								title,
-								artist,
-								"jacketPath"
+								m.title,
+								m.artist,
+								m."jacketPath"
 							FROM ongeki_static_music m
-							WHERE m."songId" = ? AND m."chartId" = ? AND m.version <= ?
+							LEFT JOIN ongeki_static_opt o ON m.opt = o.id
+							WHERE m."songId" = ?
+								AND m."chartId" = ?
+								AND m.version <= ?
+								AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)
 							ORDER BY m.version DESC
 							LIMIT 1`,
-							[musicId, chartId, version]
+							[musicId, chartId, version, optAllowed]
 						)
 					])
 

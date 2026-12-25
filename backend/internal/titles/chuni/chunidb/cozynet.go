@@ -136,17 +136,6 @@ func (z *CozynetData) PutSkill(ctx context.Context, version int64, skillID int64
 		[]string{"name", "skillVersion", "categoryId", "categoryName"})
 }
 
-// GetOption is get_option: the user's value for key, nil when there is no
-// row, the value is NULL or the query failed.
-func (z *CozynetData) GetOption(ctx context.Context, user int64, key string) *string {
-	row := z.DB.One(ctx, `SELECT * FROM cozynet_user_option WHERE "user" = $1 AND "key" = $2 LIMIT 1`, user, key)
-	if row == nil || row.Get("value") == nil {
-		return nil
-	}
-	v := jsonx.ToStr(row.Get("value"))
-	return &v
-}
-
 // GetRecommendations is get_recommendations.
 func (z *CozynetData) GetRecommendations(ctx context.Context, user int64, game string) []db.Row {
 	return z.DB.All(ctx, `SELECT * FROM cozynet_user_music_recommendations WHERE "user" = $1 AND "game" = $2`, user, game)
@@ -171,22 +160,4 @@ func (z *CozynetData) PutInterface(ctx context.Context, version int64, kind, key
 	return z.DB.Upsert(ctx, "cozynet_static_chuni_interface",
 		jsonx.O("version", version, "kind", kind, "key", key, "imagePath", imagePath),
 		jsonx.O("imagePath", imagePath))
-}
-
-// PutWebPermission is put_web_permission (username nil is None).
-func (z *CozynetData) PutWebPermission(ctx context.Context, userID int64, username *string, status int64) (int64, bool) {
-	u := optAny(username)
-	return z.DB.Upsert(ctx, "cozynet_web_permissions",
-		jsonx.O("user", userID, "username", u, "status", status),
-		jsonx.O("username", u, "status", status))
-}
-
-// GetWebPermission is get_web_permission.
-func (z *CozynetData) GetWebPermission(ctx context.Context, userID int64) db.Row {
-	return z.DB.One(ctx, `SELECT * FROM cozynet_web_permissions WHERE "user" = $1 LIMIT 1`, userID)
-}
-
-// GetAllWebPermissions is get_all_web_permissions.
-func (z *CozynetData) GetAllWebPermissions(ctx context.Context) []db.Row {
-	return z.DB.All(ctx, `SELECT * FROM cozynet_web_permissions`)
 }

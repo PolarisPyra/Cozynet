@@ -3,10 +3,12 @@ import { setCookie } from "hono/cookie"
 import { sign } from "hono/jwt"
 import { createHash } from "node:crypto"
 
-import { DB } from "@/app/shared/types"
+import { DB, UserRole } from "@/app/shared/types"
+import { hasAnyAdminCapability } from "@/app/shared/utils/rbac"
 
 import { JWTPayload } from "../types"
 import { GameVersions, UserMeta } from "../types/jwt"
+import { loadUserRbacState, type UserRbacState } from "./rbac"
 import { getUserHideAimeCard } from "./user-options"
 
 /** Ties a session to the password it was issued under, so changing the password ends every older session. */
@@ -29,13 +31,22 @@ export const signAndSetCookie = async (
 	user: DB.AimeUser,
 	card: DB.AimeCard | undefined,
 	versions: GameVersions,
-	hideAimeCard?: boolean
+	hideAimeCard?: boolean,
+	rbacState?: UserRbacState
 ): Promise<UserMeta> => {
-	const resolvedHideAimeCard = hideAimeCard ?? (await getUserHideAimeCard(user.id))
+	const [resolvedHideAimeCard, rbac] = await Promise.all([
+		hideAimeCard !== undefined ? Promise.resolve(hideAimeCard) : getUserHideAimeCard(user.id),
+		rbacState ? Promise.resolve(rbacState) : loadUserRbacState(user.id)
+	])
+	const resolvedPermissions =
+		rbac.maxRank >= 80 || hasAnyAdminCapability(rbac.capabilities) ? UserRole.Admin : UserRole.User
 	const userMeta: UserMeta = {
 		userId: user.id,
 		username: user.username,
-		permissions: user.permissions || 0,
+		permissions: resolvedPermissions,
+		roles: rbac.roles,
+		capabilities: rbac.capabilities,
+		maxRank: rbac.maxRank,
 		aimeCardId: card?.access_code ?? undefined,
 		hideAimeCard: resolvedHideAimeCard,
 		versions

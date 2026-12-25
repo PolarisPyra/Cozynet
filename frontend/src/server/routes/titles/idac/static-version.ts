@@ -1,6 +1,13 @@
+import { IDAC_PUBLIC_MAX_VERSION } from "@/app/shared/utils/idac"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { cached, STATIC_TTL_MS } from "@/server/utils/cache"
+import { getPermittedWebVersions, type PermittedWebVersions } from "@/server/utils/permissions"
+
+export { IDAC_PUBLIC_MAX_VERSION }
+
+export const isIdacVersionPermitted = (perm: PermittedWebVersions, version: number): boolean =>
+	version <= perm.publicMaxVersion || perm.allVersions || perm.versions.includes(version)
 
 export const getAvailableIdacStaticVersions = (): Promise<number[]> =>
 	cached("idac:static-versions", STATIC_TTL_MS, async () => {
@@ -17,25 +24,40 @@ export const getAvailableIdacStaticVersions = (): Promise<number[]> =>
 		return itemRows.map(r => Number(r.version))
 	})
 
-export const resolveIdacStaticVersion = async (preferredVersion?: number | null): Promise<number> => {
+export const resolveIdacStaticVersion = async (
+	perm: PermittedWebVersions,
+	preferredVersion?: number | null
+): Promise<number | null> => {
 	const available = await getAvailableIdacStaticVersions()
-	if (typeof preferredVersion === "number" && preferredVersion >= 0 && available.includes(preferredVersion)) {
+	const permitted = available.filter(v => isIdacVersionPermitted(perm, v))
+	if (typeof preferredVersion === "number" && preferredVersion >= 0 && permitted.includes(preferredVersion)) {
 		return preferredVersion
 	}
-	return available[0] ?? 5
+	return permitted[0] ?? null
 }
 
 export const resolveUserIdacVersion = async (
 	userId: number,
+	perm: PermittedWebVersions,
 	jwtVersion?: number | null
 ): Promise<number | null> => {
-	if (typeof jwtVersion === "number" && jwtVersion >= 0) {
+	if (typeof jwtVersion === "number" && jwtVersion >= 0 && isIdacVersionPermitted(perm, jwtVersion)) {
 		return jwtVersion
 	}
-	const [rows] = await db.execute<({ version: number | null } & Row)[]>(
-		`SELECT MAX(version) AS version FROM idac_profile WHERE "user" = ?`,
+	const [rows] = await db.execute<({ version: number } & Row)[]>(
+		`SELECT DISTINCT version
+		FROM idac_profile
+		WHERE "user" = ?
+		ORDER BY version DESC`,
 		[userId]
 	)
-	const version = rows[0]?.version
-	return version !== null && version !== undefined ? Number(version) : null
+	const match = rows.map(r => Number(r.version)).find(v => isIdacVersionPermitted(perm, v))
+	return match !== undefined ? match : null
+}
+
+export const resolveIdacContext = async (userId: number, jwtVersion?: number | null) => {
+	const perm = await getPermittedWebVersions(userId, "idac")
+	const userVersion = await resolveUserIdacVersion(userId, perm, jwtVersion)
+	const staticVersion = await resolveIdacStaticVersion(perm, userVersion)
+	return { perm, userVersion, staticVersion }
 }

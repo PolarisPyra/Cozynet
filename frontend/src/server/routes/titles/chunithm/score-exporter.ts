@@ -8,7 +8,8 @@ import { calculateChunithmRating } from "@/app/shared/utils/chunithm"
 import { db } from "@/server/db"
 import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
-import { hasWebPermission, invalidatePlaylogCache } from "@/server/utils/cache"
+import { invalidatePlaylogCache } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { jstSqlToMillis } from "@/server/utils/time"
 
@@ -464,7 +465,7 @@ const ChunithmKamaitachiRoutes = new Hono()
 			const romVersion = VERSION_TO_ROM_VERSION[version] ?? VERSION_TO_ROM_VERSION[18]
 
 			const songIds = [...new Set(scores.map(score => score.songId))]
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 			// Get levels for all permitted songs to calculate ratings
 			const [staticRows] = await db.execute<(DB.ChuniStaticMusic & Row)[]>(

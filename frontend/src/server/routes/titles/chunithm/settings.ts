@@ -2,21 +2,24 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
+import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
+import type { Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { signAndSetCookie } from "@/server/utils/cookie"
 import { rethrowWithMessage } from "@/server/utils/error"
-import { getUserGameVersions } from "@/server/utils/versions"
-import { DB, DaphnisUserOptionKey } from "@/app/shared/types"
-import type { ResultHeader, Row } from "@/server/db"
+import { isVersionAllowedForWeb } from "@/server/utils/permissions"
+import { getPermittedProfileVersions, getUserGameVersions, setUserGameVersion } from "@/server/utils/versions"
 
 const ChunithmSettingsRoutes = new Hono()
 	.post(
 		"update",
 		validateJson(
-			z.object({
-				version: z.number().int().min(1).max(99)
-			})
+			z
+				.object({
+					version: z.number().int().min(0).max(99)
+				})
+				.strict()
 		),
 		async c => {
 			const conn = await db.getConnection()
@@ -26,6 +29,10 @@ const ChunithmSettingsRoutes = new Hono()
 				const { userId, aimeCardId } = c.payload
 				const { version } = c.req.valid("json")
 
+				if (!(await isVersionAllowedForWeb(userId, "chunithm", version))) {
+					throw new HTTPException(403, { message: "This Chunithm version is not available for your account" })
+				}
+
 				const [profileRows] = await conn.execute<Row[]>(
 					`SELECT 1 FROM chuni_profile_data WHERE "user" = ? AND version = ? LIMIT 1`,
 					[userId, version]
@@ -34,20 +41,8 @@ const ChunithmSettingsRoutes = new Hono()
 					throw new HTTPException(400, { message: "Invalid or unavailable Chunithm version" })
 				}
 
-				const [result] = await conn.execute<ResultHeader>(
-					`
-						UPDATE cozynet_user_option
-						SET value = ?
-						WHERE "user" = ? AND "key" = ?
-					`,
-					[version, userId, DaphnisUserOptionKey.ChunithmVersion]
-				)
+				await setUserGameVersion(userId, "chunithm", version, conn)
 
-				if (result.affectedRows === 0) {
-					throw new HTTPException(404)
-				}
-
-				// Gotta update the cookie now that the version has changed
 				const [users] = await conn.execute<(DB.AimeUser & Row)[]>("SELECT * FROM aime_user WHERE id = ?", [
 					userId
 				])
@@ -88,24 +83,11 @@ const ChunithmSettingsRoutes = new Hono()
 	.get("versions", async c => {
 		try {
 			const userId = c.payload.userId
-			const [versions] = await db.execute<({ version: number } & Row)[]>(
-				`
-					SELECT DISTINCT version
-					FROM chuni_profile_data
-					WHERE "user" = ?
-					ORDER BY version DESC
-				`,
-				[userId]
-			)
-
-			return c.json(versions.map(v => v.version))
+			const versions = await getPermittedProfileVersions(userId, "chunithm")
+			return c.json(versions)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get versions", error)
 		}
 	})
-
-/**
- * Unlock endpoints
- */
 
 export { ChunithmSettingsRoutes }

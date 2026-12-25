@@ -4,12 +4,17 @@
 | --- | --- | --- |
 | 1.00–1.39 | 0 | none, as in ARTEMiS |
 | 1.40–1.70 | 1 | Season 2, the ARTEMiS port |
-| 1.71–3.41 | 5 | Season 2 plus `season6.go` and `team.go`, in the format of 3.41 |
+| 2.00–3.41 | 5 | Season 2 plus `season6.go` and `team.go`, in the format of 3.41 |
 
 ARTEMiS has nothing after Season 2. The 3.41 request and reply layouts were read from the 3.41 client;
 `internal/titles/idac/data/schema_v341.txt` lists them. Every reply goes through this schema: missing fields
-are sent as zero, unknown ones are dropped. Versions between 1.71 and 3.40 get the same format, which may not
+are sent as zero, unknown ones are dropped. Versions between 2.00 and 3.40 get the same format, which may not
 fit them.
+
+When `allow_unregistered_serials` is false, cabinets are capped at `PublicDataVersion` (`340` / 3.40) unless
+an owner of the cabinet's arcade holds an active `diana_version_permissions` grant for `idac` with
+`game_access = true` (configurable in the Admin Users panel), or the cabinet's legacy `machine.data` JSON sets
+`max_idac_version` (e.g. `341`, or `null` to disable the cap).
 
 **Only the boot has been run against the game** (3.41: configuration, time release data and bookkeeping). The rest
 of the 3.x part is covered by tests that send requests in the client's layout.

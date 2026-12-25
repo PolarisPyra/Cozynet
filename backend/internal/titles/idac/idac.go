@@ -1,7 +1,7 @@
 // Package idac is titles/idac: Initial D THE ARCADE (SDGT). Season 2 is the
-// ARTEMiS port; 1.71 and later are served in the format of 3.41, which adds
-// teams, expansion mode, driver debut, support missions and the number
-// lottery.
+// ARTEMiS port; 2.00 and later (Season 3-6) are served in the format of 3.41,
+// which adds teams, expansion mode, driver debut, support missions and the
+// number lottery.
 package idac
 
 import (
@@ -63,14 +63,53 @@ func New(env *title.Env) (*Servlet, error) {
 // Routes is get_routes.
 func (s *Servlet) Routes() []router.Route {
 	return []router.Route{
+		router.R("/{version:int}/{keychip:str}/initiald/{category:str}/{endpoint:str}", s.render, http.MethodPost),
+		router.R("/{version:int}/{keychip:str}/initiald-matching/{endpoint:str}", s.renderMatching, http.MethodPost),
 		router.R("/{version:int}/initiald/{category:str}/{endpoint:str}", s.render, http.MethodPost),
 		router.R("/{version:int}/initiald-matching/{endpoint:str}", s.renderMatching, http.MethodPost),
 	}
 }
 
 // AllnetInfo is get_allnet_info; the client needs the http:// or it uses https.
-func (s *Servlet) AllnetInfo(_ string, gameVer int, _ string) (string, string) {
+func (s *Servlet) AllnetInfo(_ string, gameVer int, keychip string) (string, string) {
+	if !s.checkMachineVersion(context.Background(), keychip, gameVer, "allnet") {
+		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, GameCode, gameVer))
+	}
+	if keychip != "" {
+		return "", fmt.Sprintf("%s/%d/%s/", baseURL(s.env.Core), gameVer, keychip)
+	}
 	return "", fmt.Sprintf("%s/%d/", baseURL(s.env.Core), gameVer)
+}
+
+func (s *Servlet) checkMachineVersion(ctx context.Context, keychip string, version int, clientIP string) bool {
+	if s.env.Core.Server.AllowUnregisteredSerials() {
+		return true
+	}
+	if keychip == "" {
+		s.log.Warnf("Request without keychip attempted connecting to IDAC v%d from %s", version, clientIP)
+		return false
+	}
+	machine := s.env.Data.Arcade.GetMachine(ctx, keychip, 0)
+	if machine == nil {
+		s.log.Warnf("Unrecognized serial %s attempted connecting to IDAC from %s", keychip, clientIP)
+		return false
+	}
+	if g := machine.Get("game"); g != nil && jsonx.ToStr(g) != "" && jsonx.ToStr(g) != GameCode {
+		s.log.Warnf("Serial %s attempted connecting to IDAC with bad game ID %s (expected %s)", keychip, jsonx.ToStr(g), GameCode)
+		return false
+	}
+	allowed, maxAllowed, valid := s.env.Data.Perm.HasCabinetVersionAccess(
+		ctx, machine, "idac", InternalVersion(version), version, PublicDataVersion, "max_idac_version",
+	)
+	if !valid {
+		s.log.Warnf("Serial %s has invalid max_idac_version in machine data", keychip)
+		return false
+	}
+	if !allowed {
+		s.log.Warnf("Serial %s attempted connecting to IDAC with a higher version than allowed (%d, allowed %d)", keychip, version, maxAllowed)
+		return false
+	}
+	return true
 }
 
 func baseURL(core *config.Core) string {
@@ -149,8 +188,14 @@ var anonymous = map[string]bool{"alive": true, "boot": true, "advertise": true, 
 
 func (s *Servlet) render(w http.ResponseWriter, r *http.Request) {
 	version := httpx.PathInt(r, "version")
+	keychip := r.PathValue("keychip")
 	category, endpoint := r.PathValue("category"), r.PathValue("endpoint")
 	headers := decodeHeader(r.Header.Get("application"))
+	reqVer := max(version, deviceVersion(headers))
+	if !s.checkMachineVersion(r.Context(), keychip, reqVer, httpx.ClientIP(r)) {
+		httpx.JSON(w, http.StatusForbidden, jsonx.O("status_code", "1"))
+		return
+	}
 	raw, err := httpx.Body(r)
 	if err != nil {
 		s.log.Warnf("v%d %s/%s: reading the request: %v", version, category, endpoint, err)
@@ -221,6 +266,12 @@ func userID(headers *jsonx.Obj) int64 {
 // renderMatching is render_matching: it sends the cabinets of a match to the
 // configured matching server.
 func (s *Servlet) renderMatching(w http.ResponseWriter, r *http.Request) {
+	version := httpx.PathInt(r, "version")
+	keychip := r.PathValue("keychip")
+	if !s.checkMachineVersion(r.Context(), keychip, version, httpx.ClientIP(r)) {
+		httpx.JSON(w, http.StatusForbidden, jsonx.O("status_code", "1"))
+		return
+	}
 	endpoint := r.PathValue("endpoint")
 	raw, _ := httpx.Body(r)
 	data, err := jsonx.DecodeObj(raw)

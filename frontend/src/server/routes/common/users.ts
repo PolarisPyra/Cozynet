@@ -59,25 +59,36 @@ const bindCard = async (connection: ExecutableConnection, table: CardTable, acce
 			`SELECT 1 FROM chuni_profile_data WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM ongeki_profile_data WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM mai2_profile_detail WHERE "user" = ?
+			 UNION ALL SELECT 1 FROM idac_profile WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM popn_profile WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM popn_playlog WHERE user_id = ?
 			 UNION ALL SELECT 1 FROM paseli_balance WHERE "user" = ?
 			 UNION ALL SELECT 1 FROM arcade_owner WHERE "user" = ?
 			 LIMIT 1`,
-			[card.user, card.user, card.user, card.user, card.user, card.user, card.user]
+			[card.user, card.user, card.user, card.user, card.user, card.user, card.user, card.user]
 		)
 		if (played.length > 0) throw new HTTPException(409, { message: "Card already bound to another user" })
 
-		await connection.execute<ResultHeader>(`UPDATE ${table} SET "user" = ? WHERE id = ?`, [userId, card.id])
+		if (table === "eamuse_card") {
+			await connection.execute<ResultHeader>(`UPDATE eamuse_card SET "user" = ? WHERE id = ?`, [userId, card.id])
+		} else {
+			await connection.execute<ResultHeader>(`UPDATE aime_card SET "user" = ? WHERE id = ?`, [userId, card.id])
+		}
 		return card.id
 	}
 
 	if (card) return card.id
 
-	const [result] = await connection.execute<ResultHeader>(
-		`INSERT INTO ${table} ("user", access_code, created_date, is_locked, is_banned, memo) VALUES (?, ?, NOW(), false, false, '') RETURNING id`,
-		[userId, accessCode]
-	)
+	const [result] =
+		table === "eamuse_card"
+			? await connection.execute<ResultHeader>(
+					`INSERT INTO eamuse_card ("user", access_code, created_date, is_locked, is_banned, memo) VALUES (?, ?, NOW(), false, false, '') RETURNING id`,
+					[userId, accessCode]
+				)
+			: await connection.execute<ResultHeader>(
+					`INSERT INTO aime_card ("user", access_code, created_date, is_locked, is_banned, memo) VALUES (?, ?, NOW(), false, false, '') RETURNING id`,
+					[userId, accessCode]
+				)
 	return result.insertId
 }
 
@@ -190,12 +201,15 @@ const UserRoutes = new Hono()
 
 				if (!userId) throw new HTTPException(403)
 
-				const table = accessCode ? "aime_card" : "eamuse_card"
-				const value = accessCode || eamuseAccessCode
-				const [result] = await db.execute<ResultHeader>(`DELETE FROM ${table} WHERE "user" = ? AND access_code = ? AND is_banned = false AND is_locked = false`, [
-					userId,
-					value
-				])
+				const [result] = accessCode
+					? await db.execute<ResultHeader>(
+							`DELETE FROM aime_card WHERE "user" = ? AND access_code = ? AND is_banned = false AND is_locked = false`,
+							[userId, accessCode]
+						)
+					: await db.execute<ResultHeader>(
+							`DELETE FROM eamuse_card WHERE "user" = ? AND access_code = ? AND is_banned = false AND is_locked = false`,
+							[userId, eamuseAccessCode!]
+						)
 
 				if (result.affectedRows === 0)
 					throw new HTTPException(404, { message: "Card not found, not bound to your account, or locked" })

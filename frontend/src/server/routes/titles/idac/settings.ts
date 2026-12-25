@@ -2,15 +2,16 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
-import { DB, DaphnisUserOptionKey } from "@/app/shared/types"
+import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { signAndSetCookie } from "@/server/utils/cookie"
 import { rethrowWithMessage } from "@/server/utils/error"
-import { getUserGameVersions } from "@/server/utils/versions"
+import { isVersionAllowedForWeb } from "@/server/utils/permissions"
+import { getPermittedProfileVersions, getUserGameVersions, setUserGameVersion } from "@/server/utils/versions"
 
-import { resolveIdacStaticVersion, resolveUserIdacVersion } from "./static-version"
+import { resolveIdacContext } from "./static-version"
 
 interface ConfigRow {
 	steering_intensity: number | null
@@ -62,16 +63,8 @@ const IdacSettingsRoutes = new Hono()
 	.get("/versions", async c => {
 		try {
 			const { userId } = c.payload
-			const [rows] = await db.execute<({ version: number } & Row)[]>(
-				`SELECT DISTINCT version
-				FROM idac_profile
-				WHERE "user" = ?
-				ORDER BY version DESC`,
-				[userId]
-			)
-			return c.json({
-				versions: rows.map(r => Number(r.version))
-			})
+			const versions = await getPermittedProfileVersions(userId, "idac")
+			return c.json({ versions })
 		} catch (error) {
 			throw rethrowWithMessage("Failed to fetch Initial D versions", error)
 		}
@@ -79,9 +72,11 @@ const IdacSettingsRoutes = new Hono()
 	.post(
 		"/version",
 		validateJson(
-			z.object({
-				version: z.number().int().min(0).max(99)
-			})
+			z
+				.object({
+					version: z.number().int().min(0).max(99)
+				})
+				.strict()
 		),
 		async c => {
 			const conn = await db.getConnection()
@@ -89,6 +84,11 @@ const IdacSettingsRoutes = new Hono()
 				await conn.beginTransaction()
 				const { userId, aimeCardId } = c.payload
 				const { version } = c.req.valid("json")
+
+				const allowed = await isVersionAllowedForWeb(userId, "idac", version)
+				if (!allowed) {
+					throw new HTTPException(403, { message: "This Initial D version is not publicly available" })
+				}
 
 				const [profileRows] = await conn.execute<Row[]>(
 					`SELECT 1 FROM idac_profile WHERE "user" = ? AND version = ? LIMIT 1`,
@@ -98,12 +98,7 @@ const IdacSettingsRoutes = new Hono()
 					throw new HTTPException(400, { message: "Invalid or unavailable Initial D version" })
 				}
 
-				await conn.execute<ResultHeader>(
-					`INSERT INTO cozynet_user_option ("user", "key", value)
-					VALUES (?, ?, ?)
-					ON CONFLICT ("user", "key") DO UPDATE SET value = EXCLUDED.value`,
-					[userId, DaphnisUserOptionKey.IdacVersion, String(version)]
-				)
+				await setUserGameVersion(userId, "idac", version, conn)
 
 				const [users] = await conn.execute<(DB.AimeUser & Row)[]>("SELECT * FROM aime_user WHERE id = ?", [
 					userId
@@ -146,8 +141,7 @@ const IdacSettingsRoutes = new Hono()
 	.get("/config", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
 
 			const [[profileRows], [configRows], [policies]] = await Promise.all([
 				userVersion !== null
@@ -168,13 +162,15 @@ const IdacSettingsRoutes = new Hono()
 					LIMIT 1`,
 					[userId]
 				),
-				db.execute<(PolicyOptionRow & Row)[]>(
-					`SELECT "itemId", name
-					FROM cozynet_static_idac_item
-					WHERE version = ? AND category = 'store_battle_policy'
-					ORDER BY "itemId" ASC`,
-					[staticVersion]
-				)
+				staticVersion !== null
+					? db.execute<(PolicyOptionRow & Row)[]>(
+							`SELECT "itemId", name
+							FROM cozynet_static_idac_item
+							WHERE version = ? AND category = 'store_battle_policy'
+							ORDER BY "itemId" ASC`,
+							[staticVersion]
+						)
+					: Promise.resolve([[] as (PolicyOptionRow & Row)[]])
 			])
 
 			return c.json({
@@ -199,7 +195,7 @@ const IdacSettingsRoutes = new Hono()
 		async c => {
 			try {
 				const { userId, versions } = c.payload
-				const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
+				const { userVersion } = await resolveIdacContext(userId, versions.idac_version)
 				if (userVersion === null) {
 					throw new HTTPException(404, { message: "Initial D profile not found" })
 				}
@@ -222,7 +218,7 @@ const IdacSettingsRoutes = new Hono()
 	.post("/config", validateJson(configSchema), async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
+			const { userVersion } = await resolveIdacContext(userId, versions.idac_version)
 			if (userVersion === null) {
 				throw new HTTPException(404, { message: "Initial D profile not found" })
 			}

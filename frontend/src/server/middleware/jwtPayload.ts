@@ -1,14 +1,27 @@
 import { MiddlewareHandler } from "hono"
 import { HTTPException } from "hono/http-exception"
 
+import { UserRole } from "@/app/shared/types"
+import { type DianaCapability, hasAnyAdminCapability } from "@/app/shared/utils/rbac"
 import { db } from "../db"
 import { UserMeta } from "../types/jwt"
 import { passwordFingerprint } from "../utils/cookie"
+import { getUserRbacState, invalidateUserRbacCache } from "../utils/rbac"
+import { getEnforcedUserGameVersions, invalidateUserGameVersionsCache } from "../utils/versions"
 import type { Row } from "@/server/db"
+
+export interface RequestAuthContext {
+	userId: number
+	roles: string[]
+	capabilities: Set<DianaCapability>
+	maxRank: number
+	hasCapability: (capability: DianaCapability) => boolean
+}
 
 declare module "hono" {
 	interface Context {
 		payload: UserMeta
+		auth: RequestAuthContext
 	}
 }
 
@@ -35,7 +48,7 @@ const getUserAuthState = (userId: number): Promise<CachedUserAuth> => {
 
 	const value = db
 		.execute<
-			({ permissions: number | null; password: string | null; banned: number; revoked_before: string | null } & Row)[]
+			({ permissions: number | null; password: string | null; banned: boolean; revoked_before: number | null } & Row)[]
 		>(
 			`SELECT u.permissions, u.password,
 				(
@@ -43,12 +56,10 @@ const getUserAuthState = (userId: number): Promise<CachedUserAuth> => {
 					OR EXISTS (SELECT 1 FROM aime_card WHERE "user" = u.id AND is_banned = true)
 					OR EXISTS (SELECT 1 FROM eamuse_card WHERE "user" = u.id AND is_banned = true)
 				) AS banned,
-				(
-					SELECT value FROM cozynet_user_option
-					WHERE "user" = u.id AND "key" = 'session_revoked_before'
-					LIMIT 1
-				) AS revoked_before
-			FROM aime_user u WHERE u.id = ?`,
+				COALESCE(s.session_revoked_before, 0) AS revoked_before
+			FROM aime_user u
+			LEFT JOIN diana_user_settings s ON s."user" = u.id
+			WHERE u.id = ?`,
 			[userId]
 		)
 		.then(([users]): CachedUserAuth => {
@@ -79,12 +90,13 @@ const getUserAuthState = (userId: number): Promise<CachedUserAuth> => {
 
 export const invalidateUserAuthCache = (userId: number) => {
 	authCache.delete(userId)
+	invalidateUserRbacCache(userId)
+	invalidateUserGameVersionsCache(userId)
 }
 
 /**
- *  Just reassigns the JWT payload directly to the context,
- *  instead of having to access it through a string key everywhere.
- *  Permissions, revocation, and ban state are verified against a short-lived cache (invalidated immediately on writes).
+ * Populates c.payload and c.auth from the verified JWT plus live DB-backed
+ * RBAC, revocation/ban state, and enforced game versions.
  */
 export const jwtPayloadMiddleware = (): MiddlewareHandler => {
 	return async (c, next) => {
@@ -93,42 +105,50 @@ export const jwtPayloadMiddleware = (): MiddlewareHandler => {
 		try {
 			if (jwtPayload && jwtPayload.user) {
 				payload = JSON.parse(jwtPayload.user) as UserMeta
-				if (payload.versions && typeof payload.versions === "object") {
-					for (const [key, value] of Object.entries(payload.versions)) {
-						if (typeof value === "string" && value !== "") {
-							const parsed = Number(value)
-							if (Number.isFinite(parsed)) {
-								;(payload.versions as Record<string, number>)[key] = parsed
-							}
-						}
-					}
-				}
 			}
-		} catch {
-			throw new HTTPException(401, { message: "Unauthorized" })
+		} catch (e) {
+			throw new HTTPException(400, {
+				message: "Malformed JWT payload",
+				cause: e
+			})
 		}
 
-		if (!payload.userId) {
-			throw new HTTPException(401, { message: "Unauthorized" })
-		}
+		if (payload.userId) {
+			const [auth, rbac, enforcedVersions] = await Promise.all([
+				getUserAuthState(payload.userId),
+				getUserRbacState(payload.userId),
+				getEnforcedUserGameVersions(payload.userId)
+			])
 
-		const auth = await getUserAuthState(payload.userId)
-		if (!auth.exists) {
-			throw new HTTPException(401, { message: "User no longer exists" })
-		}
-		if (jwtPayload?.pwf !== auth.pwf) {
-			throw new HTTPException(401, { message: "Session expired" })
-		}
-		if (auth.revokedBefore > 0) {
-			const issuedAt = typeof jwtPayload?.issuedAt === "number" ? jwtPayload.issuedAt : 0
-			if (!issuedAt || issuedAt <= auth.revokedBefore) {
-				throw new HTTPException(401, { message: "Session expired" })
+			if (!auth.exists) {
+				throw new HTTPException(401, { message: "User no longer exists" })
+			}
+			if (auth.banned) {
+				throw new HTTPException(403, { message: "Account is banned" })
+			}
+			if (!jwtPayload?.pwf || jwtPayload.pwf !== auth.pwf) {
+				throw new HTTPException(401, { message: "Session invalidated" })
+			}
+			if (auth.revokedBefore > 0 && (!jwtPayload?.issuedAt || jwtPayload.issuedAt < auth.revokedBefore)) {
+				throw new HTTPException(401, { message: "Session revoked" })
+			}
+
+			const capSet = new Set<DianaCapability>(rbac.capabilities)
+			payload.roles = rbac.roles
+			payload.capabilities = rbac.capabilities
+			payload.maxRank = rbac.maxRank
+			payload.permissions =
+				rbac.maxRank >= 80 || hasAnyAdminCapability(rbac.capabilities) ? UserRole.Admin : UserRole.User
+			payload.versions = enforcedVersions
+
+			c.auth = {
+				userId: payload.userId,
+				roles: rbac.roles,
+				capabilities: capSet,
+				maxRank: rbac.maxRank,
+				hasCapability: cap => capSet.has(cap)
 			}
 		}
-		if (auth.banned) {
-			throw new HTTPException(401, { message: "Account banned" })
-		}
-		payload.permissions = auth.permissions
 
 		c.payload = payload
 		await next()

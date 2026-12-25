@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
-import { DB, UserRole } from "@/app/shared/types"
+import { DB } from "@/app/shared/types"
 import { keychipSerialSchema } from "@/app/shared/types/validation/auth"
 import { db } from "@/server/db"
 import { validateJson, validateParams } from "@/server/middleware/validator"
@@ -158,16 +158,17 @@ const KeychipRoutes = new Hono()
 		),
 		async c => {
 			try {
-				const { userId, permissions } = c.payload
+				const userId = c.auth?.userId
 				const { keychipId } = c.req.valid("json")
 
-				// Knowing a serial is not proof of ownership, so only admins can grant trust
-				if (!userId || permissions !== UserRole.Admin) throw new HTTPException(403)
+				// Knowing a serial is not proof of ownership, so only staff with arcades.manage can grant trust
+				if (!userId || !c.auth.hasCapability("arcades.manage")) throw new HTTPException(403)
 
 				// Find machine by serial
-				const [machines] = await db.execute<(DB.Machine & Row)[]>("SELECT * FROM machine WHERE serial = ?", [
-					keychipId
-				])
+				const [machines] = await db.execute<({ id: number; arcade: number } & Row)[]>(
+					"SELECT id, arcade FROM machine WHERE serial = ? LIMIT 1",
+					[keychipId]
+				)
 
 				if (machines.length === 0) {
 					throw new HTTPException(404, { message: "Keychip not found" })
@@ -178,7 +179,7 @@ const KeychipRoutes = new Hono()
 				// Add user as trusted owner (with lower permissions)
 				// Check if already trusted
 				const [existing] = await db.execute<Row[]>(
-					`SELECT * FROM arcade_owner WHERE "user" = ? AND arcade = ?`,
+					`SELECT 1 FROM arcade_owner WHERE "user" = ? AND arcade = ? LIMIT 1`,
 					[userId, machine.arcade]
 				)
 

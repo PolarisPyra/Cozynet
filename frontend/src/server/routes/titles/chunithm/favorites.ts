@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
-import { hasWebPermission } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { DB } from "@/app/shared/types"
 import type { ResultHeader, Row } from "@/server/db"
@@ -12,12 +12,13 @@ import type { ResultHeader, Row } from "@/server/db"
 const INT32_MAX = 2_147_483_647
 const MAX_FAVORITES = 200
 
-const FavoriteRequestSchema = z.object({
-	favId: z.number().int().positive().max(INT32_MAX),
-	user: z.number().optional(),
-	version: z.number().optional(),
-	favKind: z.number().optional()
-})
+const FavoriteRequestSchema = z
+	.object({
+		favId: z.number().int().positive().max(INT32_MAX),
+		version: z.number().int().min(0).max(99).optional(),
+		favKind: z.number().int().min(1).max(10).optional()
+	})
+	.strict()
 
 const FavoritesRoutes = new Hono()
 
@@ -27,7 +28,7 @@ const FavoritesRoutes = new Hono()
 			const { favId } = c.req.valid("json")
 
 			const version = versions.chunithm_version
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 			const [songRows] = await db.execute<Row[]>(
 				`SELECT 1

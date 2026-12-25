@@ -8,7 +8,7 @@ import { validateJson } from "@/server/middleware/validator"
 import { cached, STATIC_TTL_MS } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
-import { resolveIdacStaticVersion, resolveUserIdacVersion } from "./static-version"
+import { resolveIdacContext } from "./static-version"
 
 interface StaticTitleItem {
 	titleId: number
@@ -207,14 +207,28 @@ const equipSchema = z.object({
 		.optional()
 })
 
+const EMPTY_USERBOX_CATALOG: StaticUserboxCatalog = {
+	titles: [],
+	music: [],
+	items: {
+		papercup: [],
+		tachometer: [],
+		aura: [],
+		aura_color: [],
+		start_menu_bg: [],
+		keyholder: [],
+		stamp: []
+	},
+	avatars: {}
+}
+
 const IdacUserboxRoutes = new Hono()
 	.get("/", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
 
-			const catalog = await getStaticUserboxCatalog(staticVersion)
+			const catalog = staticVersion !== null ? await getStaticUserboxCatalog(staticVersion) : EMPTY_USERBOX_CATALOG
 
 			if (userVersion === null) {
 				return c.json({
@@ -281,7 +295,7 @@ const IdacUserboxRoutes = new Hono()
 		const conn = await db.getConnection()
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
+			const { userVersion } = await resolveIdacContext(userId, versions.idac_version)
 			if (userVersion === null) {
 				throw new HTTPException(404, { message: "Initial D profile not found" })
 			}

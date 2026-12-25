@@ -3,10 +3,11 @@ import { z } from "zod"
 
 import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
+import type { Row } from "@/server/db"
 import { validateParams, validateQuery } from "@/server/middleware/validator"
 import { STATIC_TTL_MS, cached, cachedJsonResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
-import type { Row } from "@/server/db"
+import { hasGameVersionWebAccess, isVersionAllowedForWeb } from "@/server/utils/permissions"
 
 interface LeaderboardEntry {
 	userId: number
@@ -28,13 +29,25 @@ const boundedIntParam = (min: number, max: number) =>
 		.transform(Number)
 		.refine(n => Number.isSafeInteger(n) && n >= min && n <= max)
 
-const getValidChunithmCharts = (): Promise<Set<string>> =>
-	cached("chuni_static_chart_keys", STATIC_TTL_MS, async () => {
+const getValidChunithmCharts = (version: number, optAllowed: boolean): Promise<Set<string>> =>
+	cached(`chuni_static_chart_keys:${version}:${optAllowed ? 1 : 0}`, STATIC_TTL_MS, async () => {
 		const [rows] = await db.execute<({ songId: number; chartId: number } & Row)[]>(
-			`SELECT DISTINCT "songId", "chartId" FROM chuni_static_music`
+			`SELECT DISTINCT m."songId", m."chartId"
+			FROM chuni_static_music m
+			LEFT JOIN chuni_static_opts o ON m.opt = o.id
+			WHERE m.version <= ?
+				AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)`,
+			[version, optAllowed]
 		)
 		return new Set(rows.map(r => `${r.songId}:${r.chartId}`))
 	})
+
+const emptyResponse = {
+	song: null,
+	chart: null,
+	leaderboard: [] as LeaderboardEntry[],
+	total: 0
+}
 
 const ChunithmScoreLeaderboardRoutes = new Hono().get(
 	":musicId/:chartId",
@@ -51,24 +64,35 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 	),
 	async c => {
 		try {
+			const { userId, versions } = c.payload
+			const version = versions.chunithm_version
 			const { musicId, chartId } = c.req.valid("param")
 			const queryParams = c.req.valid("query")
 			const limit = queryParams.limit ?? 100
 
-			const validCharts = await getValidChunithmCharts()
+			if (!Number.isInteger(version) || version < 0 || version > 99) {
+				c.header("Cache-Control", "private, no-cache")
+				return c.json(emptyResponse)
+			}
+
+			const [versionAllowed, optAllowed] = await Promise.all([
+				isVersionAllowedForWeb(userId, "chunithm", version),
+				hasGameVersionWebAccess(userId, "chunithm", version)
+			])
+			if (!versionAllowed) {
+				c.header("Cache-Control", "private, no-cache")
+				return c.json(emptyResponse)
+			}
+
+			const validCharts = await getValidChunithmCharts(version, optAllowed)
 			if (!validCharts.has(`${musicId}:${chartId}`)) {
 				c.header("Cache-Control", "private, no-cache")
-				return c.json({
-					song: null,
-					chart: null,
-					leaderboard: [] as LeaderboardEntry[],
-					total: 0
-				})
+				return c.json(emptyResponse)
 			}
 
 			return await cachedJsonResponse(
 				c,
-				`chuni_score_lb:${musicId}:${chartId}:${limit}`,
+				`chuni_score_lb:${version}:${optAllowed ? 1 : 0}:${musicId}:${chartId}:${limit}`,
 				SCORE_LEADERBOARD_TTL_MS,
 				async () => {
 					const [[results], [songInfo], [chartInfo]] = await Promise.all([
@@ -80,6 +104,7 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 										SELECT cpd."userName"
 										FROM chuni_profile_data cpd
 										WHERE cpd."user" = csb."user"
+											AND cpd.version <= ?
 										ORDER BY cpd.version DESC
 										LIMIT 1
 									),
@@ -102,6 +127,7 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 										SELECT MAX(cpd."lastPlayDate")
 										FROM chuni_profile_data cpd
 										WHERE cpd."user" = csb."user"
+											AND cpd.version <= ?
 									)
 								) as "playDate"
 							FROM chuni_score_best csb
@@ -110,25 +136,34 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 								AND csb."scoreMax" > 0
 							ORDER BY csb."scoreMax" DESC
 							LIMIT ?`,
-							[musicId, chartId, limit]
+							[version, version, musicId, chartId, limit]
 						),
 						db.execute<(DB.ChuniStaticMusic & Row)[]>(
 							`SELECT
-								title,
-								artist,
-								"jacketPath"
-							FROM chuni_static_music
-							WHERE "songId" = ?
+								m.title,
+								m.artist,
+								m."jacketPath"
+							FROM chuni_static_music m
+							LEFT JOIN chuni_static_opts o ON m.opt = o.id
+							WHERE m."songId" = ?
+								AND m.version <= ?
+								AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)
+							ORDER BY m.version DESC
 							LIMIT 1`,
-							[musicId]
+							[musicId, version, optAllowed]
 						),
 						db.execute<(DB.ChuniStaticMusic & Row)[]>(
 							`SELECT
-								level
-							FROM chuni_static_music
-							WHERE "songId" = ? AND "chartId" = ?
+								m.level
+							FROM chuni_static_music m
+							LEFT JOIN chuni_static_opts o ON m.opt = o.id
+							WHERE m."songId" = ?
+								AND m."chartId" = ?
+								AND m.version <= ?
+								AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)
+							ORDER BY m.version DESC
 							LIMIT 1`,
-							[musicId, chartId]
+							[musicId, chartId, version, optAllowed]
 						)
 					])
 

@@ -19,6 +19,8 @@ export const loadAccountGeneral = () => import("@/app/features/account/pages/gen
 export const loadProfilePage = () => import("@/app/features/account/pages/profile")
 
 export const loadAdminUsers = () => import("@/app/features/admin/pages/admin-users")
+export const loadAdminPolicy = () => import("@/app/features/admin/pages/admin-policy")
+export const loadAdminAudit = () => import("@/app/features/admin/pages/admin-audit")
 export const loadIcfEditorPage = () => import("@/app/features/admin/pages/admin-icf-editor")
 export const loadFsdecryptPage = () => import("@/app/features/fsdecrypt/pages/fsdecrypt")
 export const loadPatcherPage = () => import("@/app/features/patcher/pages/patcher")
@@ -93,6 +95,8 @@ const EXACT_ROUTE_LOADERS: Record<string, RouteLoader[]> = {
 	"/profile": [loadProfilePage],
 	"/admin": [loadAdminUsers],
 	"/admin/users": [loadAdminUsers],
+	"/admin/policy": [loadAdminPolicy],
+	"/admin/audit": [loadAdminAudit],
 	"/admin/icf": [loadIcfEditorPage],
 	"/account": [loadAccount],
 	"/account/allnet": [loadAccountAllnet],

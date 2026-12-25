@@ -1,9 +1,12 @@
 import { ASSETS } from "./constants"
 
+/** Highest Initial D internal version exposed publicly without a version permission grant (Season 2). */
+export const IDAC_PUBLIC_MAX_VERSION = 1
+
 export const IdacVersions: Record<number, string> = {
-	0: "Season 1 (1.00 - 1.39)",
-	1: "Season 2 (1.40 - 1.70)",
-	5: "Season 3-6 (1.71 - 3.41)"
+	0: "Season 1",
+	1: "Season 2",
+	5: "Season 6"
 }
 
 export function idacAssetUrl(folder: string, imagePath: string | null | undefined): string | null {

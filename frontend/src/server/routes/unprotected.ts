@@ -14,7 +14,9 @@ import { UserMeta } from "../types/jwt"
 import { invalidateCacheKey } from "../utils/cache"
 import { clearCookie, signAndSetCookie } from "../utils/cookie"
 import { rethrowWithMessage } from "../utils/error"
+import { loadUserRbacState } from "../utils/rbac"
 import { verifyTurnstileToken } from "../utils/turnstile"
+import { revokeUserSessionsBefore } from "../utils/user-options"
 import { getUserGameVersions } from "../utils/versions"
 import type { ResultHeader, Row } from "@/server/db"
 
@@ -86,11 +88,14 @@ const UnprotectedRoutes = new Hono()
 				[foundUser.id]
 			)
 
-			// Grab latest versions
-			const versions = await getUserGameVersions(foundUser.id, conn)
+			// Grab latest versions & RBAC state
+			const [versions, rbac] = await Promise.all([
+				getUserGameVersions(foundUser.id, conn),
+				loadUserRbacState(foundUser.id, conn)
+			])
 
 			// Successful login
-			const user = await signAndSetCookie(c, foundUser, aimeCard, versions)
+			const user = await signAndSetCookie(c, foundUser, aimeCard, versions, undefined, rbac)
 
 			await conn.commit()
 			return c.json(user)
@@ -110,12 +115,7 @@ const UnprotectedRoutes = new Hono()
 				if (verified?.user) {
 					const parsed = JSON.parse(verified.user) as Partial<UserMeta>
 					if (typeof parsed.userId === "number" && Number.isInteger(parsed.userId) && parsed.userId > 0) {
-						await db.execute<ResultHeader>(
-							`INSERT INTO cozynet_user_option ("user", "key", value)
-							VALUES (?, 'session_revoked_before', ?)
-							ON CONFLICT ("user", "key") DO UPDATE SET value = EXCLUDED.value`,
-							[parsed.userId, String(Date.now())]
-						)
+						await revokeUserSessionsBefore(parsed.userId, Date.now())
 						invalidateUserAuthCache(parsed.userId)
 					}
 				}
@@ -207,9 +207,26 @@ const UnprotectedRoutes = new Hono()
 			}
 			const updatedUser = result.rows[0] as DB.AimeUser & Row
 
-			// Grab user game versions
-			const versions = await getUserGameVersions(userId, conn)
-			const user = await signAndSetCookie(c, updatedUser, aimeCard, versions)
+			// Ensure default member role & settings row exist for the new account
+			await conn.execute<ResultHeader>(
+				`INSERT INTO diana_user_roles ("user", role_id)
+				SELECT ?, id FROM diana_roles WHERE slug = 'member'
+				ON CONFLICT ("user", role_id) DO NOTHING`,
+				[userId]
+			)
+			await conn.execute<ResultHeader>(
+				`INSERT INTO diana_user_settings ("user", hide_aime_card)
+				VALUES (?, true)
+				ON CONFLICT ("user") DO NOTHING`,
+				[userId]
+			)
+
+			// Grab user game versions & RBAC state
+			const [versions, rbac] = await Promise.all([
+				getUserGameVersions(userId, conn),
+				loadUserRbacState(userId, conn)
+			])
+			const user = await signAndSetCookie(c, updatedUser, aimeCard, versions, true, rbac)
 
 			await conn.commit()
 			invalidateCacheKey("resp:admin:users")

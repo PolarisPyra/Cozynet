@@ -5,7 +5,7 @@ import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { rethrowWithMessage } from "@/server/utils/error"
 
-import { resolveIdacStaticVersion, resolveUserIdacVersion } from "./static-version"
+import { resolveIdacContext } from "./static-version"
 
 interface MyTimeTrialRow {
 	id: number
@@ -99,8 +99,8 @@ const IdacTimeTrialsRoutes = new Hono()
 	.get("/my", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			const staticParam = staticVersion ?? -1
 
 			if (userVersion === null) {
 				return c.json({
@@ -135,14 +135,14 @@ const IdacTimeTrialsRoutes = new Hono()
 						ON uc."user" = t."user" AND uc.course_id = (t.course_id - (t.course_id & 1))
 					WHERE t."user" = ? AND t.version = ?
 					ORDER BY co."sortOrder" ASC NULLS LAST, t.course_id ASC, t.goal_time ASC`,
-					[staticVersion, staticVersion, staticVersion, userId, userVersion]
+					[staticParam, staticParam, staticParam, userId, userVersion]
 				),
 				db.execute<(SkillLevelRow & Row)[]>(
 					`SELECT "itemId", name, "minValue", "imagePath"
 					FROM cozynet_static_idac_item
 					WHERE version = ? AND category = 'skill_level'
 					ORDER BY COALESCE("minValue", 0) ASC, "itemId" ASC`,
-					[staticVersion]
+					[staticParam]
 				)
 			])
 
@@ -165,8 +165,14 @@ const IdacTimeTrialsRoutes = new Hono()
 	.get("/courses", async c => {
 		try {
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null) {
+				return c.json({
+					staticVersion: null,
+					effectiveVersion: userVersion,
+					courses: [] as CourseSummaryRow[]
+				})
+			}
 			const effectiveVersion = userVersion ?? staticVersion
 
 			const [courses] = await db.execute<(CourseSummaryRow & Row)[]>(
@@ -250,9 +256,16 @@ const IdacTimeTrialsRoutes = new Hono()
 			}
 
 			const { userId, versions } = c.payload
-			const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-			const staticVersion = await resolveIdacStaticVersion(userVersion)
-			const effectiveVersion = userVersion ?? staticVersion
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+			if (staticVersion === null && userVersion === null) {
+				return c.json({
+					staticVersion: null,
+					course: null,
+					entries: [] as LeaderboardEntryRow[]
+				})
+			}
+			const staticParam = staticVersion ?? -1
+			const effectiveVersion = userVersion ?? staticParam
 			const baseCourseId = courseId - (courseId & 1)
 
 			const [[courseRows], [entries]] = await Promise.all([
@@ -271,7 +284,7 @@ const IdacTimeTrialsRoutes = new Hono()
 					FROM cozynet_static_idac_course
 					WHERE version = ? AND "courseId" = ?
 					LIMIT 1`,
-					[staticVersion, baseCourseId]
+					[staticParam, baseCourseId]
 				),
 				db.execute<(LeaderboardEntryRow & Row)[]>(
 					`SELECT
@@ -301,7 +314,7 @@ const IdacTimeTrialsRoutes = new Hono()
 					WHERE t.version = ? AND (t.course_id - (t.course_id & 1)) = ?
 					ORDER BY t.goal_time ASC
 					LIMIT 100`,
-					[staticVersion, staticVersion, effectiveVersion, baseCourseId]
+					[staticParam, staticParam, effectiveVersion, baseCourseId]
 				)
 			])
 

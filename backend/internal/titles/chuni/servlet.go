@@ -407,26 +407,24 @@ func (s *ChuniServlet) RenderPOST(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		machineData := jsonx.AsObj(machine.Get("data"))
-		var maxAllowed any = int64(PublicDataVersion)
-		if machineData != nil {
-			if v, ok := machineData.Lookup("max_chuni_version"); ok {
-				maxAllowed = v
-			}
+		internalVerForPerm := -1
+		if iv, ok := InternalVersion(gameCode, version); ok {
+			internalVerForPerm = iv
 		}
-		if maxAllowed != nil {
-			if _, isNum := pyNum(maxAllowed); !isNum {
-				// int > str: TypeError outside any try block
-				internalServerError(w)
-				return
-			}
-			if pyCmp(int64(version), maxAllowed) > 0 {
-				s.Logger.Warnf("Serial %s attempted connecting to ChuniServlet with a higher version than allowed (%d, allowed %s)",
-					keychip, version, jsonx.ToStr(maxAllowed))
-				w.Header().Set("X-Error-Reason", "Missing "+HoneypotHeaderName+" header")
-				sendDeflate(defaultErrorResponse)
-				return
-			}
+		allowed, maxAllowed, valid := s.Data.Perm.HasCabinetVersionAccess(
+			ctx, machine, "chunithm", internalVerForPerm, version, PublicDataVersion, "max_chuni_version",
+		)
+		if !valid {
+			// int > str: TypeError outside any try block
+			internalServerError(w)
+			return
+		}
+		if !allowed {
+			s.Logger.Warnf("Serial %s attempted connecting to ChuniServlet with a higher version than allowed (%d, allowed %d)",
+				keychip, version, maxAllowed)
+			w.Header().Set("X-Error-Reason", "Missing "+HoneypotHeaderName+" header")
+			sendDeflate(defaultErrorResponse)
+			return
 		}
 	}
 

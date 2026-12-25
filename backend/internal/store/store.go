@@ -16,8 +16,10 @@ type Data struct {
 	Log    *logging.Logger
 	User   *UserData
 	Card   *CardData
-	Arcade *ArcadeData
-	Base   *BaseData
+	Arcade  *ArcadeData
+	Perm    *PermissionData
+	Options *OptionsData
+	Base    *BaseData
 }
 
 // New wires the core tables onto a database handle.
@@ -28,7 +30,9 @@ func New(d *db.DB, cfg *config.Core) *Data {
 		Base:   base,
 		User:   &UserData{BaseData: base},
 		Card:   &CardData{BaseData: base},
-		Arcade: &ArcadeData{BaseData: base},
+		Arcade:  &ArcadeData{BaseData: base},
+		Perm:    &PermissionData{BaseData: base},
+		Options: &OptionsData{BaseData: base},
 	}
 }
 

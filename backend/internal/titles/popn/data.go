@@ -292,16 +292,6 @@ func (d *Data) GetMusicChart(ctx context.Context, version int, songID, chartID i
 	return d.db().One(ctx, `SELECT * FROM popn_static_music WHERE version = $1 AND "songId" = $2 AND "chartId" = $3`, version, songID, chartID)
 }
 
-// GetOption is cozynet get_option: the user's option value, nil when unset.
-func (d *Data) GetOption(ctx context.Context, user int64, key string) *string {
-	row := d.db().One(ctx, `SELECT value FROM cozynet_user_option WHERE "user" = $1 AND "key" = $2 LIMIT 1`, user, key)
-	if row == nil || row.IsNil("value") {
-		return nil
-	}
-	v := jsonx.ToStr(row.Get("value"))
-	return &v
-}
-
 // rowStr is a string column with NULL or a missing row as "".
 func rowStr(r db.Row, k string) string {
 	if r == nil || r.IsNil(k) {

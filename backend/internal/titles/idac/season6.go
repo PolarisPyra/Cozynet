@@ -8,9 +8,10 @@ import (
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
-// Season6 serves 1.71 and later in the format of 3.41. It is not in ARTEMiS:
-// the layouts come from the client (data/schema_v341.txt), and every reply is
-// brought into them by schema.shape, so handlers leave out what is zero.
+// Season6 serves 2.00 and later (Season 3-6) in the format of 3.41. It is not
+// in ARTEMiS: the layouts come from the client (data/schema_v341.txt), and
+// every reply is brought into them by schema.shape, so handlers leave out what
+// is zero.
 type Season6 struct{ *Season2 }
 
 // HandleBootGetconfigdataRequest changes the 2.x config where 3.x differs.

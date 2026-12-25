@@ -605,27 +605,11 @@ func TestClientAndCozynet(t *testing.T) {
 		t.Fatal("PutMapIcon")
 	}
 
-	if z.GetOption(ctx, uid, "k") != nil {
-		t.Fatal("GetOption missing")
+	if opts := d.Options.GetChuniOptions(ctx, uid); opts.UnlockAllSongs || opts.MaxTickets {
+		t.Fatalf("default chuni options: %+v", opts)
 	}
-	d.DB.Insert(ctx, "cozynet_user_option", jsonx.O("user", uid, "key", "k", "value", "v"))
-	d.DB.Insert(ctx, "cozynet_user_option", jsonx.O("user", uid, "key", "n", "value", nil))
-	if v := z.GetOption(ctx, uid, "k"); v == nil || *v != "v" {
-		t.Fatal("GetOption")
-	}
-	if z.GetOption(ctx, uid, "n") != nil {
-		t.Fatal("GetOption NULL")
-	}
-	if r := z.GetRecommendations(ctx, uid, "SDHD"); r == nil || len(r) != 0 {
-		t.Fatal("GetRecommendations")
-	}
-
-	z.PutWebPermission(ctx, uid, Ptr("u"), 1)
-	z.PutWebPermission(ctx, uid, nil, 2)
-	if r := z.GetWebPermission(ctx, uid); r == nil || r.Get("username") != nil || r.Int("status") != 2 {
-		t.Fatalf("web permission: %s", jsonx.Dumps(r))
-	}
-	if len(z.GetAllWebPermissions(ctx)) < 1 {
-		t.Fatal("GetAllWebPermissions")
+	d.DB.Insert(ctx, "diana_chuni_user_options", jsonx.O("user", uid, "unlock_all_songs", true, "max_tickets", true))
+	if opts := d.Options.GetChuniOptions(ctx, uid); !opts.UnlockAllSongs || !opts.MaxTickets {
+		t.Fatalf("loaded chuni options: %+v", opts)
 	}
 }

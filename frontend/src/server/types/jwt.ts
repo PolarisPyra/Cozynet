@@ -1,6 +1,7 @@
 import { JWTPayload as HonoJWTPayload } from "hono/utils/jwt/types"
 
 import { DaphnisUserOptionVersionKey } from "@/app/shared/types"
+import type { DianaCapability } from "@/app/shared/utils/rbac"
 
 type TrimmedJWT = Pick<HonoJWTPayload, "exp" | "nbf" | "iat">
 type Stringified<_> = string
@@ -14,6 +15,9 @@ export type UserMeta = {
 	userId: number
 	username: string
 	permissions: number
+	roles?: string[]
+	capabilities?: DianaCapability[]
+	maxRank?: number
 	versions: GameVersions
 	aimeCardId?: string
 	hideAimeCard?: boolean

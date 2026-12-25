@@ -119,14 +119,6 @@ func rowsOrNone(rows []db.Row) any {
 	return objList(rows)
 }
 
-// optionInt is int(await self.data.cozynet.get_option(user, key) or 0).
-func optionInt(v *string) int64 {
-	if v == nil || *v == "" {
-		return 0
-	}
-	return pyInt(*v)
-}
-
 // objsOf turns a request list into the list of dicts a put_* method takes.
 func objsOf(v any) []*jsonx.Obj {
 	l := asIter(v)
@@ -664,9 +656,11 @@ func (b *ChuniBase) HandleGetUserItemApiRequest(ctx context.Context, data *jsonx
 	items := []any{}
 	var rows []db.Row
 
+	chuniOpts := b.Data.Options.GetChuniOptions(ctx, userID)
+
 	switch {
 	case (kind == chuniconst.ItemKindMusicUnlock || kind == chuniconst.ItemKindUltimaUnlock) &&
-		optionInt(b.Data.Cozynet.GetOption(ctx, userID, "unlock_all_songs")) != 0:
+		chuniOpts.UnlockAllSongs:
 		ultima := kind == chuniconst.ItemKindUltimaUnlock
 		worldsEnd := false
 		rows = b.Data.Static.GetMusic(ctx, b.Version, i64p(maxCt+1), i64p(nextIdx), true, &ultima, &worldsEnd)
@@ -682,7 +676,7 @@ func (b *ChuniBase) HandleGetUserItemApiRequest(ctx context.Context, data *jsonx
 			))
 		}
 	case kind == chuniconst.ItemKindTicket &&
-		optionInt(b.Data.Cozynet.GetOption(ctx, userID, "max_tickets")) != 0:
+		chuniOpts.MaxTickets:
 		canStock := true
 		tickets := b.Data.Cozynet.GetTicket(ctx, b.Version, []int64{0, 1, 2, 3, 5}, &canStock)
 		rows = b.Data.Item.GetItems(ctx, userID, i64p(chuniconst.ItemKindTicket), i64p(maxCt+1), i64p(nextIdx))
@@ -1066,8 +1060,7 @@ func (b *ChuniBase) HandleUpsertUserAllApiRequest(ctx context.Context, data *jso
 	}
 
 	if upsert.Has("userItemList") {
-		unlockedAllSongs := optionInt(b.Data.Cozynet.GetOption(ctx, userID, "unlock_all_songs"))
-		maxTickets := optionInt(b.Data.Cozynet.GetOption(ctx, userID, "max_tickets"))
+		chuniOpts := b.Data.Options.GetChuniOptions(ctx, userID)
 
 		// Python passed user_id as the version here; kept as-is.
 		canStock := true
@@ -1080,10 +1073,10 @@ func (b *ChuniBase) HandleUpsertUserAllApiRequest(ctx context.Context, data *jso
 		for _, raw := range itemList(upsert, "userItemList") {
 			it := asDict(raw)
 			kind := item(it, "itemKind")
-			if pyIn(kind, []any{chuniconst.ItemKindMusicUnlock, chuniconst.ItemKindUltimaUnlock}) && unlockedAllSongs != 0 {
+			if pyIn(kind, []any{chuniconst.ItemKindMusicUnlock, chuniconst.ItemKindUltimaUnlock}) && chuniOpts.UnlockAllSongs {
 				continue
 			}
-			if pyEq(kind, chuniconst.ItemKindTicket) && maxTickets != 0 && pyIn(item(it, "itemId"), notSavedIDs) {
+			if pyEq(kind, chuniconst.ItemKindTicket) && chuniOpts.MaxTickets && pyIn(item(it, "itemId"), notSavedIDs) {
 				continue
 			}
 			b.Data.Item.PutItem(ctx, userID, it)

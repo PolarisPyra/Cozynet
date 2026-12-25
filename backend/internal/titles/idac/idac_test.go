@@ -431,7 +431,37 @@ func TestHeaders(t *testing.T) {
 	if userID(h) != 12 || deviceVersion(h) != 341 || InternalVersion(341) != VerSeason6 || InternalVersion(150) != VerSeason2 {
 		t.Errorf("got %s", jsonx.Dumps(h))
 	}
+	if InternalVersion(139) != VerSeason1 || InternalVersion(140) != VerSeason2 || InternalVersion(170) != VerSeason2 || InternalVersion(199) != VerSeason2 || InternalVersion(200) != VerSeason6 {
+		t.Errorf("unexpected InternalVersion boundary mapping")
+	}
 	if n := earnedAction(900, 5200); n != 5 {
 		t.Errorf("earnedAction = %d", n)
+	}
+}
+
+func TestVersionAllowed(t *testing.T) {
+	var perm *store.PermissionData
+	ctx := context.Background()
+	cases := []struct {
+		name      string
+		ver       int
+		data      *jsonx.Obj
+		wantAllow bool
+		wantValid bool
+	}{
+		{"default allows 340", 340, nil, true, true},
+		{"default blocks 341", 341, nil, false, true},
+		{"override allows 341", 341, jsonx.O("max_idac_version", 341), true, true},
+		{"override blocks 342", 342, jsonx.O("max_idac_version", 341), false, true},
+		{"null disables cap", 999, jsonx.O("max_idac_version", nil), true, true},
+		{"lower override blocks 340", 340, jsonx.O("max_idac_version", 170), false, true},
+		{"invalid override rejected", 170, jsonx.O("max_idac_version", "341"), false, false},
+	}
+	for _, tc := range cases {
+		machine := jsonx.O("arcade", int64(1), "data", tc.data)
+		allowed, _, valid := perm.HasCabinetVersionAccess(ctx, machine, "idac", InternalVersion(tc.ver), tc.ver, PublicDataVersion, "max_idac_version")
+		if allowed != tc.wantAllow || valid != tc.wantValid {
+			t.Errorf("%s: got allowed=%v valid=%v, want allowed=%v valid=%v", tc.name, allowed, valid, tc.wantAllow, tc.wantValid)
+		}
 	}
 }

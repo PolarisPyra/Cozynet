@@ -1,7 +1,8 @@
 import { Hono } from "hono"
 
 import { db } from "@/server/db"
-import { STATIC_TTL_MS, cached, cachedUserJsonResponse, hasWebPermission } from "@/server/utils/cache"
+import { STATIC_TTL_MS, cached, cachedUserJsonResponse } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { DB } from "@/app/shared/types"
 import type { Row } from "@/server/db"
@@ -42,8 +43,8 @@ const CARDS_TTL_MS = 15 * 1000
 
 const OngekiCardsRoutes = new Hono().get("/", async c => {
 	try {
-		const { userId } = c.payload
-		const allowed = await hasWebPermission(userId)
+		const { userId, versions } = c.payload
+		const allowed = await hasGameVersionWebAccess(userId, "ongeki", versions.ongeki_version)
 
 		return await cachedUserJsonResponse(c, `ongeki_cards:${userId}:${allowed}`, CARDS_TTL_MS, async () => {
 			const [staticMap, [userCards]] = await Promise.all([

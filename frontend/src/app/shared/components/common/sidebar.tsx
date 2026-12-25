@@ -5,6 +5,7 @@ import {
 	BooksIcon,
 	CarProfileIcon,
 	CaretRightIcon,
+	ClockCounterClockwiseIcon,
 	CreditCardIcon,
 	DesktopTowerIcon,
 	FileCodeIcon,
@@ -18,6 +19,7 @@ import {
 	NotebookIcon,
 	PaletteIcon,
 	PuzzlePieceIcon,
+	SlidersHorizontalIcon,
 	SwordIcon,
 	TimerIcon,
 	TrophyIcon,
@@ -26,7 +28,8 @@ import {
 } from "@phosphor-icons/react"
 import { Link, useLocation } from "react-router-dom"
 
-import { useIsAdmin } from "@/app/features/admin/hooks"
+import { useIsAdmin, useUserCapabilities } from "@/app/features/admin/hooks"
+import type { DianaCapability } from "@/app/shared/utils/rbac"
 import {
 	Sidebar,
 	SidebarContent,
@@ -144,7 +147,11 @@ const TOOL_ITEMS: NavLeaf[] = [
 	{ name: "ICF Editor", href: "/tools/icf", icon: FileCodeIcon }
 ]
 
-const ADMIN_ITEMS: NavLeaf[] = [{ name: "Users", href: "/admin/users", icon: UsersThreeIcon }]
+const ADMIN_ITEMS: (NavLeaf & { capability: DianaCapability })[] = [
+	{ name: "Users", href: "/admin/users", icon: UsersThreeIcon, capability: "users.read" },
+	{ name: "Version Policy", href: "/admin/policy", icon: SlidersHorizontalIcon, capability: "policy.manage" },
+	{ name: "Audit Log", href: "/admin/audit", icon: ClockCounterClockwiseIcon, capability: "audit.read" }
+]
 
 const STORAGE_KEY = "cozynet-sidebar-games"
 
@@ -206,6 +213,14 @@ function useGameExpandedState(currentPath: string) {
 export const SidebarComponent = React.memo(function SidebarComponent() {
 	const { user } = useAuth()
 	const isAdmin = useIsAdmin()
+	const capabilities = useUserCapabilities()
+	const visibleAdminItems = useMemo(() => {
+		if (!isAdmin) return []
+		if (Array.isArray(user?.capabilities)) {
+			return ADMIN_ITEMS.filter(item => capabilities.has(item.capability))
+		}
+		return ADMIN_ITEMS
+	}, [isAdmin, user?.capabilities, capabilities])
 	const location = useLocation()
 	const { isMobile, setOpenMobile } = useSidebar()
 	const { expanded, toggle } = useGameExpandedState(location.pathname)
@@ -385,18 +400,23 @@ export const SidebarComponent = React.memo(function SidebarComponent() {
 					</SidebarGroupContent>
 				</SidebarGroup>
 
-				{isAdmin && (
+				{visibleAdminItems.length > 0 && (
 					<SidebarGroup className="p-0">
 						<SidebarGroupLabel>Admin</SidebarGroupLabel>
 						<SidebarGroupContent>
 							<SidebarMenu>
-								{ADMIN_ITEMS.map(item => {
+								{visibleAdminItems.map(item => {
 									const active = isLeafActive(item, location.pathname)
 									const Icon = item.icon
 									return (
 										<SidebarMenuItem key={item.href}>
 											<SidebarMenuButton asChild isActive={active}>
-												<Link to={item.href} onClick={handleNavigate}>
+												<Link
+													to={item.href}
+													onClick={handleNavigate}
+													onMouseEnter={() => preloadRoute(item.href)}
+													onFocus={() => preloadRoute(item.href)}
+												>
 													<Icon className="size-5 shrink-0" />
 													<span className="truncate">{item.name}</span>
 												</Link>

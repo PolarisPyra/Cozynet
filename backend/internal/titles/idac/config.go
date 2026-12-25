@@ -14,10 +14,14 @@ const (
 
 	VerSeason1 = 0
 	VerSeason2 = 1
-	// VerSeason6 is not in ARTEMiS. It serves 1.71 and later in the 3.41
-	// format; the number follows "season id minus one", which the past season
-	// requests rely on.
+	// VerSeason6 is not in ARTEMiS. It serves 2.00 and later (Season 3-6) in
+	// the 3.41 format; the number follows "season id minus one", which the past
+	// season requests rely on.
 	VerSeason6 = 5
+
+	// PublicDataVersion is the highest SDGT version allowed for cabinets
+	// without a per-machine max_idac_version override (3.40; 3.41 is current).
+	PublicDataVersion = 340
 )
 
 // VersionNames holds the versions that can be imported into.
@@ -32,7 +36,7 @@ func InternalVersion(ver int) int {
 	switch {
 	case ver < 140:
 		return VerSeason1
-	case ver < 171:
+	case ver < 200:
 		return VerSeason2
 	}
 	return VerSeason6

@@ -8,7 +8,8 @@ import { calculateOngekiGekForceRating, calculateOngekiRating } from "@/app/shar
 import { db } from "@/server/db"
 import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
-import { hasWebPermission, invalidatePlaylogCache, invalidateUserResponsePrefix } from "@/server/utils/cache"
+import { invalidatePlaylogCache, invalidateUserResponsePrefix } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { jstSqlToMillis } from "@/server/utils/time"
 
@@ -533,7 +534,7 @@ const OngekiKamaitachiRoutes = new Hono()
 				return c.json({ importedCount: 0, duplicateCount: 0, missingSongCount: 0, skippedCount: 0 })
 			}
 
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 
 			const [staticRows] = await db.execute<(DB.OngekiStaticMusic & Row)[]>(
 				`SELECT m."songId", m."chartId", MAX(m.level) as "chartLevel"

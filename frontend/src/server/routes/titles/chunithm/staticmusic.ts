@@ -9,10 +9,10 @@ import {
 	cached,
 	cachedJsonResponse,
 	encodeJsonPayload,
-	hasWebPermission,
 	invalidateCacheKey,
 	sendEncodedJson
 } from "@/server/utils/cache"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 export interface ChuniPlaylogMusicMeta {
@@ -116,7 +116,7 @@ const ChunithmStaticMusic = new Hono()
 			const version = versions.chunithm_version
 			const ULTIMA_CHART_ID = 4
 			const ULTIMA_MINIMUM_VERSION = 11
-			const allowed = await hasWebPermission(userId)
+			const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
 
 			const query = `
 			WITH song_chart_versions AS (

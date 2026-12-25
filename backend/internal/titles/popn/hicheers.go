@@ -3,12 +3,11 @@ package popn
 import (
 	"context"
 	"sort"
-	"strconv"
-	"strings"
 
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/eamuse/eaapi"
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
+	"github.com/PolarisPyra/Cozynet/backend/internal/store"
 )
 
 // HiCheers is PopnHiCheers (M39 Hi~Cheers), the only version with a saved
@@ -159,21 +158,13 @@ func (h *HiCheers) getProfile(ctx context.Context, req *eaapi.Node) (int64, db.R
 	return user, profile, true
 }
 
-// getOption is _get_option: a cozynet option as an int, def when unset or
-// not a number.
-func (h *HiCheers) getOption(ctx context.Context, user int64, hasUser bool, key string, def int64) int64 {
-	if !hasUser {
-		return def
+// popnOptions loads typed pop'n music options for user, returning defaults if
+// no setting user is known.
+func (h *HiCheers) popnOptions(ctx context.Context, user int64, hasUser bool) store.PopnUserOptions {
+	if !hasUser || h.DB == nil || h.DB.Options == nil {
+		return store.DefaultPopnUserOptions()
 	}
-	v := h.DB.GetOption(ctx, user, key)
-	if v == nil {
-		return def
-	}
-	n, err := strconv.ParseInt(strings.TrimSpace(*v), 10, 64)
-	if err != nil {
-		return def
-	}
-	return n
+	return h.DB.Options.GetPopnOptions(ctx, user)
 }
 
 // settingUser is _get_setting_user_id: the cabinet's owner, else fallback.
@@ -376,14 +367,15 @@ func (h *HiCheers) appendProfileSections(ctx context.Context, root *eaapi.Node, 
 	}
 
 	su, hasSU := h.settingUser(ctx, user, hasUser)
-	if h.getOption(ctx, su, hasSU, "popn_force_unlock_songs", 1) != 0 {
+	opts := h.popnOptions(ctx, su, hasSU)
+	if opts.ForceUnlockSongs {
 		h.appendForceUnlockedSongs(ctx, root)
 	} else {
 		for _, id := range staticItemIDs {
 			appendItem(root, 0, id, 15)
 		}
 	}
-	if h.getOption(ctx, su, hasSU, "popn_force_unlock_deco", 1) != 0 {
+	if opts.ForceUnlockDeco {
 		for id := int64(1); id < 170; id++ {
 			appendItem(root, 7, id, 0)
 		}
@@ -479,17 +471,18 @@ func infoResponse(o infoOpts) *eaapi.Node {
 
 // configuredInfo is _configured_info_response.
 func (h *HiCheers) configuredInfo(ctx context.Context, su int64, hasSU bool, rootName string, includePlayID bool) *eaapi.Node {
+	opts := h.popnOptions(ctx, su, hasSU)
 	return infoResponse(infoOpts{
 		rootName:         rootName,
 		includePlayID:    includePlayID,
-		musicPhase:       h.getOption(ctx, su, hasSU, "popn_music_phase", 8),
-		extraStagePhase:  h.getOption(ctx, su, hasSU, "popn_extra_stage_phase", 4),
-		tataitePhase:     h.getOption(ctx, su, hasSU, "popn_tataite_ponpon_phase", 12),
+		musicPhase:       opts.MusicPhase,
+		extraStagePhase:  opts.ExtraStagePhase,
+		tataitePhase:     opts.TataitePonponPhase,
 		popularChara:     h.DB.GetPopularChara(ctx, 20),
 		popularMusic:     h.DB.GetPopularMusic(ctx, h.Version, 500),
 		licenseMusic:     h.DB.GetLicenseMusic(ctx, h.Version),
-		enableLicenses:   h.getOption(ctx, su, hasSU, "popn_enable_licenses", 1) != 0,
-		forceUnlockSongs: h.getOption(ctx, su, hasSU, "popn_force_unlock_songs", 1) != 0,
+		enableLicenses:   opts.EnableLicenses,
+		forceUnlockSongs: opts.ForceUnlockSongs,
 	})
 }
 

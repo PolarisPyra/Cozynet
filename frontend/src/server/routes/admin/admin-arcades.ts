@@ -2,13 +2,14 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 
-import { UserRole } from "@/app/shared/types"
 import { keychipSerialSchema, pcbidSchema } from "@/app/shared/types/validation/auth"
 import { db } from "@/server/db"
+import type { Connection, ResultHeader, Row } from "@/server/db"
+import { requireCapability } from "@/server/middleware/requireCapability"
 import { validateJson, validateParams } from "@/server/middleware/validator"
+import { getRequestIp, recordAudit } from "@/server/utils/audit"
 import { invalidateCacheKey } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
-import type { Connection, ResultHeader, Row } from "@/server/db"
 
 const positiveIntParam = z
 	.string()
@@ -29,10 +30,6 @@ type ArcadeLookupRow = {
 	ownerUsername: string | null
 } & Row
 
-const assertAdmin = (userId: number | undefined, permissions: number | undefined) => {
-	if (!userId || permissions !== UserRole.Admin) throw new HTTPException(403)
-}
-
 const getArcadeById = async (arcadeId: number, connection: Connection) => {
 	const [arcades] = await connection.execute<ArcadeLookupRow[]>(
 		`SELECT a.id, a.name, a.nickname, m.serial,
@@ -50,9 +47,8 @@ const getArcadeById = async (arcadeId: number, connection: Connection) => {
 }
 
 const AdminArcadeRoutes = new Hono()
-	.get("/", async c => {
+	.get("/", requireCapability("arcades.read"), async c => {
 		try {
-			assertAdmin(c.payload.userId, c.payload.permissions)
 			const serial = c.req.query("serial")?.trim().toUpperCase()
 			if (!serial) {
 				const [arcades] = await db.execute<ArcadeLookupRow[]>(
@@ -86,11 +82,12 @@ const AdminArcadeRoutes = new Hono()
 	})
 	.post(
 		"/:id/owner",
+		requireCapability("arcades.manage"),
 		validateParams(arcadeIdParamSchema),
-		validateJson(z.object({ userId: z.number().int().positive() })),
+		validateJson(z.object({ userId: z.number().int().positive() }).strict()),
 		async c => {
 			try {
-				assertAdmin(c.payload.userId, c.payload.permissions)
+				const actorUserId = c.auth.userId
 				const { id: arcadeId } = c.req.valid("param")
 				const { userId: targetUserId } = c.req.valid("json")
 
@@ -129,6 +126,16 @@ const AdminArcadeRoutes = new Hono()
 						throw new HTTPException(409, { message: "The arcade owner changed before reassignment" })
 					}
 
+					await recordAudit(connection, {
+						actorUserId,
+						targetUserId,
+						action: "arcade.owner_reassign",
+						resourceType: "arcade",
+						resourceId: arcadeId,
+						detail: `previousOwner=${arcade.ownerUser}, newOwner=${targetUserId}, serial=${arcade.serial}`,
+						ipAddress: getRequestIp(c)
+					})
+
 					await connection.commit()
 					invalidateCacheKey("resp:admin:users")
 					return c.json({
@@ -152,11 +159,12 @@ const AdminArcadeRoutes = new Hono()
 	)
 	.put(
 		"/:id/machine/:machineId",
+		requireCapability("arcades.manage"),
 		validateParams(arcadeMachineParamSchema),
-		validateJson(z.object({ serial: keychipSerialSchema })),
+		validateJson(z.object({ serial: keychipSerialSchema }).strict()),
 		async c => {
 			try {
-				assertAdmin(c.payload.userId, c.payload.permissions)
+				const actorUserId = c.auth.userId
 				const { id: arcadeId, machineId } = c.req.valid("param")
 				const { serial } = c.req.valid("json")
 
@@ -184,6 +192,15 @@ const AdminArcadeRoutes = new Hono()
 						arcadeId
 					])
 
+					await recordAudit(connection, {
+						actorUserId,
+						action: "machine.serial_update",
+						resourceType: "machine",
+						resourceId: machineId,
+						detail: `arcadeId=${arcadeId}, serial=${serial}`,
+						ipAddress: getRequestIp(c)
+					})
+
 					await connection.commit()
 					invalidateCacheKey("resp:admin:users")
 					return c.json({ success: true, machineId, serial })
@@ -203,11 +220,12 @@ const AdminArcadeRoutes = new Hono()
 	)
 	.put(
 		"/:id/machine/:machineId/pcbid",
+		requireCapability("arcades.manage"),
 		validateParams(arcadeMachineParamSchema),
-		validateJson(z.object({ pcbid: pcbidSchema })),
+		validateJson(z.object({ pcbid: pcbidSchema }).strict()),
 		async c => {
 			try {
-				assertAdmin(c.payload.userId, c.payload.permissions)
+				const actorUserId = c.auth.userId
 				const { id: arcadeId, machineId } = c.req.valid("param")
 				const { pcbid } = c.req.valid("json")
 
@@ -234,6 +252,15 @@ const AdminArcadeRoutes = new Hono()
 						machineId,
 						arcadeId
 					])
+
+					await recordAudit(connection, {
+						actorUserId,
+						action: "machine.pcbid_update",
+						resourceType: "machine",
+						resourceId: machineId,
+						detail: `arcadeId=${arcadeId}, pcbid=${pcbid}`,
+						ipAddress: getRequestIp(c)
+					})
 
 					await connection.commit()
 					invalidateCacheKey("resp:admin:users")

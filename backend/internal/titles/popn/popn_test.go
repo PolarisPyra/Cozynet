@@ -333,7 +333,7 @@ func TestHiCheers(t *testing.T) {
 	}
 
 	// The cabinet's owner (here: the player) can turn the unlocks off.
-	env.DB.Run(ctx, `INSERT INTO cozynet_user_option ("user", key, value) VALUES ($1, 'popn_force_unlock_songs', '0'), ($1, 'popn_force_unlock_deco', '0'), ($1, 'popn_music_phase', '3')`, uid)
+	env.DB.Run(ctx, `INSERT INTO diana_popn_user_options ("user", force_unlock_songs, force_unlock_deco, music_phase) VALUES ($1, false, false, 3)`, uid)
 	n = dispatch(t, d, dc, "player.read", nil, playerReq(refid))
 	if items := n.All("item"); len(items) != len(staticItemIDs) {
 		t.Errorf("static items: %d", len(items))

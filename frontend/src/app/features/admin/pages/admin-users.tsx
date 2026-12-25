@@ -7,6 +7,7 @@ import {
 	CaretUpDownIcon,
 	CreditCardIcon,
 	DotsThreeVerticalIcon,
+	KeyIcon,
 	LockSimpleIcon,
 	LockSimpleOpenIcon,
 	PasswordIcon,
@@ -71,16 +72,23 @@ import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { UserRole } from "@/app/shared/types"
+import { ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 import { api, cn } from "@/app/shared/utils"
 
 import { AdminGameProfiles } from "../components/admin-game-profiles"
+import { AdminUserAccess } from "../components/admin-user-access"
+import { AdminVersionPermissions } from "../components/admin-version-permissions"
 import { KeychipGenerator } from "../components/keychip-generator"
+import { useHasCapability } from "../hooks"
 
 type UserWithDetails = {
 	id: number
 	username: string | null
 	email: string | null
 	permissions: number
+	isBanned?: boolean
+	roles?: string[]
+	maxRank?: number
 	created_date: string | null
 	last_login_date: string | null
 	suspend_expire_time: string | null
@@ -106,6 +114,7 @@ type UserWithDetails = {
 		ongeki: string | null
 		maimaidx: string | null
 	}
+	versionPermissionCount?: number
 }
 
 type SortOrder = "id_desc" | "id_asc" | "created_desc" | "created_asc"
@@ -166,10 +175,15 @@ const AdminUsers = () => {
 	const [ownerPickerOpen, setOwnerPickerOpen] = useState(false)
 	const ownerDialogContentRef = useRef<HTMLDivElement>(null)
 
+	const canEditUsers = useHasCapability("users.edit")
+	const canModerateUsers = useHasCapability("users.moderate")
+	const canDeleteUsers = useHasCapability("users.delete")
+	const canManageArcades = useHasCapability("arcades.manage")
+	const canReadArcades = useHasCapability("arcades.read")
+
 	const [editForm, setEditForm] = useState({
 		username: "",
-		email: "",
-		permissions: 0
+		email: ""
 	})
 	const [serialEdits, setSerialEdits] = useState<Record<number, string>>({})
 	const [pcbidEdits, setPcbidEdits] = useState<Record<number, string>>({})
@@ -185,6 +199,7 @@ const AdminUsers = () => {
 
 	const { data: arcadeData } = useQuery({
 		queryKey: ["admin", "arcades"],
+		enabled: canReadArcades,
 		queryFn: async () => {
 			const res = await api.admin.arcades.$get()
 			if (!res.ok) throw new Error("Failed to fetch arcades")
@@ -478,7 +493,13 @@ const AdminUsers = () => {
 		onError: error => toast.error(error instanceof Error ? error.message : "Failed to prune inactive users")
 	})
 
-	const openEditModal = (user: UserWithDetails) => {
+	const [editTab, setEditTab] = useState<"account" | "access" | "profiles" | "permissions">("account")
+
+	const openEditModal = (
+		user: UserWithDetails,
+		initialTab: "account" | "access" | "profiles" | "permissions" = "account"
+	) => {
+		setEditTab(initialTab)
 		setEditingUser(user)
 		setSerialEdits(
 			Object.fromEntries(
@@ -492,8 +513,7 @@ const AdminUsers = () => {
 		)
 		setEditForm({
 			username: user.username ?? "",
-			email: user.email ?? "",
-			permissions: user.permissions
+			email: user.email ?? ""
 		})
 	}
 
@@ -531,7 +551,8 @@ const AdminUsers = () => {
 		})
 	}
 
-	const isBanned = (cards: UserWithDetails["cards"]) => cards.length > 0 && cards.some(c => c.is_banned)
+	const isUserBanned = (user: UserWithDetails) =>
+		Boolean(user.isBanned) || (user.cards.length > 0 && user.cards.some(c => c.is_banned))
 	const isLocked = (cards: UserWithDetails["cards"]) => cards.length > 0 && cards.some(c => c.is_locked)
 	const openPcbidGenerator = () => {
 		setPcbidForm({ userId: allUsers[0]?.id.toString() ?? "", pcbid: generatePcbid() })
@@ -564,31 +585,34 @@ const AdminUsers = () => {
 								<SelectItem value="created_asc">Oldest created</SelectItem>
 							</SelectContent>
 						</Select>
-						<Dialog open={keychipGeneratorOpen} onOpenChange={setKeychipGeneratorOpen}>
-							<DialogTrigger asChild>
-								<Button variant="tonal" size="sm" className="h-9 text-xs">
-									<PasswordIcon className="size-4" />
-									Generate Keychip
-								</Button>
-							</DialogTrigger>
-							<DialogContent className="sm:max-w-md">
-								<DialogHeader>
-									<DialogTitle>Keychip Generator</DialogTitle>
-									<DialogDescription>Create and register a new cabinet keychip.</DialogDescription>
-								</DialogHeader>
-								<div className="pt-2">
-									<KeychipGenerator />
-								</div>
-							</DialogContent>
-						</Dialog>
-						<Dialog open={pcbidGeneratorOpen} onOpenChange={setPcbidGeneratorOpen}>
-							<DialogTrigger asChild>
-								<Button variant="tonal" size="sm" className="h-9 text-xs" onClick={openPcbidGenerator}>
-									<BinaryIcon className="size-4" />
-									Generate PCBID
-								</Button>
-							</DialogTrigger>
-							<DialogContent className="sm:max-w-md">
+						{canManageArcades && (
+							<Dialog open={keychipGeneratorOpen} onOpenChange={setKeychipGeneratorOpen}>
+								<DialogTrigger asChild>
+									<Button variant="tonal" size="sm" className="h-9 text-xs">
+										<PasswordIcon className="size-4" />
+										Generate Keychip
+									</Button>
+								</DialogTrigger>
+								<DialogContent className="sm:max-w-md">
+									<DialogHeader>
+										<DialogTitle>Keychip Generator</DialogTitle>
+										<DialogDescription>Create and register a new cabinet keychip.</DialogDescription>
+									</DialogHeader>
+									<div className="pt-2">
+										<KeychipGenerator />
+									</div>
+								</DialogContent>
+							</Dialog>
+						)}
+						{canManageArcades && (
+							<Dialog open={pcbidGeneratorOpen} onOpenChange={setPcbidGeneratorOpen}>
+								<DialogTrigger asChild>
+									<Button variant="tonal" size="sm" className="h-9 text-xs" onClick={openPcbidGenerator}>
+										<BinaryIcon className="size-4" />
+										Generate PCBID
+									</Button>
+								</DialogTrigger>
+								<DialogContent className="sm:max-w-md">
 								<DialogHeader>
 									<DialogTitle>PCBID Generator</DialogTitle>
 									<DialogDescription>Update the selected user&apos;s existing machine PCBID.</DialogDescription>
@@ -665,6 +689,7 @@ const AdminUsers = () => {
 								</form>
 							</DialogContent>
 						</Dialog>
+						)}
 						<Dialog
 							open={ownerDialogOpen}
 							onOpenChange={open => {
@@ -863,22 +888,26 @@ const AdminUsers = () => {
 					</div>
 
 					<div className="flex flex-wrap items-center gap-2">
-						<Button variant="tonal" size="sm" className="h-9 text-xs" onClick={openOwnerDialog}>
-							<ShuffleIcon className="size-4" />
-							Transfer Arcade
-						</Button>
-						<Button
-							variant="tonal"
-							size="sm"
-							className="bg-error-container text-on-error-container hover:bg-error-container/85 h-9 text-xs"
-							onClick={() => {
-								setPruneDialogOpen(true)
-								prunePreviewQuery.refetch()
-							}}
-						>
-							<TrashIcon className="size-4" />
-							Prune Inactive
-						</Button>
+						{canManageArcades && (
+							<Button variant="tonal" size="sm" className="h-9 text-xs" onClick={openOwnerDialog}>
+								<ShuffleIcon className="size-4" />
+								Transfer Arcade
+							</Button>
+						)}
+						{canDeleteUsers && (
+							<Button
+								variant="tonal"
+								size="sm"
+								className="bg-error-container text-on-error-container hover:bg-error-container/85 h-9 text-xs"
+								onClick={() => {
+									setPruneDialogOpen(true)
+									prunePreviewQuery.refetch()
+								}}
+							>
+								<TrashIcon className="size-4" />
+								Prune Inactive
+							</Button>
+						)}
 						{searchQuery && (
 							<div className="flex items-center gap-1.5">
 								<span className="text-on-surface-variant text-xs tabular-nums">
@@ -985,7 +1014,7 @@ const AdminUsers = () => {
 												{user.username || <span className="text-on-surface-variant font-normal">User #{user.id}</span>}
 											</TableCell>
 											<TableCell>
-												{isBanned(user.cards) ? (
+												{isUserBanned(user) ? (
 													<Badge variant="destructive" className="h-5.5 gap-1 rounded-md px-2 text-[11px] font-bold">
 														<ShieldSlashIcon className="size-3.5" />
 														Banned
@@ -1008,16 +1037,46 @@ const AdminUsers = () => {
 												)}
 											</TableCell>
 											<TableCell>
-												{user.permissions === UserRole.Admin ? (
-													<Badge variant="default" className="h-5.5 gap-1 rounded-md px-2 text-[11px] font-bold">
-														<ShieldCheckIcon className="size-3.5" />
-														Admin
-													</Badge>
-												) : (
-													<Badge variant="secondary" className="h-5.5 rounded-md px-2 text-[11px] font-semibold">
-														User
-													</Badge>
-												)}
+												<div className="flex flex-wrap items-center gap-1.5">
+													{(user.roles && user.roles.length > 0
+														? user.roles
+														: [user.permissions === UserRole.Admin ? "admin" : "member"]
+													).map(roleSlug => (
+														<button
+															key={roleSlug}
+															type="button"
+															onClick={() => openEditModal(user, "access")}
+															className="focus-visible:ring-primary/50 rounded-md focus:outline-none focus-visible:ring-2"
+															title="Manage roles & access"
+														>
+															<Badge
+																variant="outline"
+																className={`h-5.5 cursor-pointer gap-1 rounded-md px-2 text-[11px] font-bold capitalize transition-opacity hover:opacity-85 ${ROLE_BADGE_STYLES[roleSlug] ?? ""}`}
+															>
+																{(roleSlug === "owner" || roleSlug === "admin") && (
+																	<ShieldCheckIcon className="size-3.5" />
+																)}
+																{roleSlug}
+															</Badge>
+														</button>
+													))}
+													{(user.versionPermissionCount ?? 0) > 0 && (
+														<button
+															type="button"
+															onClick={() => openEditModal(user, "permissions")}
+															className="focus-visible:ring-primary/50 rounded-md focus:outline-none focus-visible:ring-2"
+															title="Manage version permissions"
+														>
+															<Badge
+																variant="outline"
+																className="hover:bg-surface-container-high h-5.5 cursor-pointer gap-1 rounded-md px-1.5 text-[11px] font-semibold tabular-nums transition-colors"
+															>
+																<KeyIcon className="size-3" />
+																{user.versionPermissionCount}
+															</Badge>
+														</button>
+													)}
+												</div>
 											</TableCell>
 											<TableCell
 												className="text-on-surface-variant text-xs tabular-nums"
@@ -1099,30 +1158,50 @@ const AdminUsers = () => {
 														</Button>
 													</DropdownMenuTrigger>
 													<DropdownMenuContent align="end">
-														<DropdownMenuItem onSelect={() => deferMenuAction(() => openEditModal(user))}>
+														<DropdownMenuItem onSelect={() => deferMenuAction(() => openEditModal(user, "account"))}>
 															<PencilSimpleIcon className="size-[18px]" />
-															Edit Account &amp; Profiles
+															Account &amp; Profiles
 														</DropdownMenuItem>
-														<DropdownMenuItem
-															onSelect={() => banMutation.mutate({ id: user.id, banned: !isBanned(user.cards) })}
-														>
-															<ProhibitIcon className="size-[18px]" />
-															{isBanned(user.cards) ? "Unban Account" : "Ban Account"}
+														<DropdownMenuItem onSelect={() => deferMenuAction(() => openEditModal(user, "access"))}>
+															<ShieldCheckIcon className="size-[18px]" />
+															Roles &amp; Access
 														</DropdownMenuItem>
-														<DropdownMenuItem
-															onSelect={() => lockMutation.mutate({ id: user.id, locked: !isLocked(user.cards) })}
-														>
-															{isLocked(user.cards) ? <LockSimpleOpenIcon className="size-[18px]" /> : <LockSimpleIcon className="size-[18px]" />}
-															{isLocked(user.cards) ? "Unlock Account" : "Lock Account"}
+														<DropdownMenuItem onSelect={() => deferMenuAction(() => openEditModal(user, "permissions"))}>
+															<KeyIcon className="size-[18px]" />
+															Version Permissions
 														</DropdownMenuItem>
-														<DropdownMenuSeparator />
-														<DropdownMenuItem
-															variant="destructive"
-															onSelect={() => deferMenuAction(() => setDeletingUser(user))}
-														>
-															<TrashIcon className="size-[18px]" />
-															Delete User
-														</DropdownMenuItem>
+														{canModerateUsers && (
+															<DropdownMenuItem
+																onSelect={() => banMutation.mutate({ id: user.id, banned: !isUserBanned(user) })}
+															>
+																<ProhibitIcon className="size-[18px]" />
+																{isUserBanned(user) ? "Unban Account" : "Ban Account"}
+															</DropdownMenuItem>
+														)}
+														{canModerateUsers && (
+															<DropdownMenuItem
+																onSelect={() => lockMutation.mutate({ id: user.id, locked: !isLocked(user.cards) })}
+															>
+																{isLocked(user.cards) ? (
+																	<LockSimpleOpenIcon className="size-[18px]" />
+																) : (
+																	<LockSimpleIcon className="size-[18px]" />
+																)}
+																{isLocked(user.cards) ? "Unlock Account" : "Lock Account"}
+															</DropdownMenuItem>
+														)}
+														{canDeleteUsers && (
+															<>
+																<DropdownMenuSeparator />
+																<DropdownMenuItem
+																	variant="destructive"
+																	onSelect={() => deferMenuAction(() => setDeletingUser(user))}
+																>
+																	<TrashIcon className="size-[18px]" />
+																	Delete User
+																</DropdownMenuItem>
+															</>
+														)}
 													</DropdownMenuContent>
 												</DropdownMenu>
 											</TableCell>
@@ -1149,13 +1228,23 @@ const AdminUsers = () => {
 						</DialogDescription>
 					</DialogHeader>
 
-					<Tabs defaultValue="account" className="mt-2">
+					<Tabs
+						value={editTab}
+						onValueChange={v => setEditTab(v as "account" | "access" | "profiles" | "permissions")}
+						className="mt-2"
+					>
 						<TabsList className="w-full">
 							<TabsTrigger value="account" className="flex-1">
-								Account Info
+								Account
+							</TabsTrigger>
+							<TabsTrigger value="access" className="flex-1">
+								Roles &amp; Access
 							</TabsTrigger>
 							<TabsTrigger value="profiles" className="flex-1">
-								Game Profiles
+								Profiles
+							</TabsTrigger>
+							<TabsTrigger value="permissions" className="flex-1">
+								Versions
 							</TabsTrigger>
 						</TabsList>
 
@@ -1188,6 +1277,7 @@ const AdminUsers = () => {
 									<Input
 										id="username"
 										value={editForm.username}
+										disabled={!canEditUsers}
 										onChange={e => setEditForm(prev => ({ ...prev, username: e.target.value }))}
 										required
 									/>
@@ -1289,37 +1379,29 @@ const AdminUsers = () => {
 										<p className="text-on-surface-variant text-xs">No arcades assigned.</p>
 									)}
 								</div>
-								<div className="space-y-1.5">
-									<Label htmlFor="permissions" className="text-muted-foreground text-xs font-medium">
-										Role
-									</Label>
-									<Select
-										value={editForm.permissions.toString()}
-										onValueChange={v => setEditForm(prev => ({ ...prev, permissions: parseInt(v) }))}
-									>
-										<SelectTrigger id="permissions" className="w-full sm:w-48">
-											<SelectValue placeholder="Select role" />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value={UserRole.User.toString()}>User</SelectItem>
-											<SelectItem value={UserRole.Admin.toString()}>Admin</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-
 								<div className="flex justify-end gap-2 pt-2">
 									<Button type="button" variant="tonal" size="sm" onClick={() => setEditingUser(null)}>
-										Cancel
+										Close
 									</Button>
-									<Button type="submit" size="sm" disabled={updateMutation.isPending}>
-										{updateMutation.isPending ? "Saving..." : "Save Changes"}
-									</Button>
+									{canEditUsers && (
+										<Button type="submit" size="sm" disabled={updateMutation.isPending}>
+											{updateMutation.isPending ? "Saving..." : "Save Changes"}
+										</Button>
+									)}
 								</div>
 							</form>
 						</TabsContent>
 
+						<TabsContent value="access" className="mt-4">
+							{editingUser && <AdminUserAccess userId={editingUser.id} />}
+						</TabsContent>
+
 						<TabsContent value="profiles" className="mt-4">
 							{editingUser && <AdminGameProfiles userId={editingUser.id} />}
+						</TabsContent>
+
+						<TabsContent value="permissions" className="mt-4">
+							{editingUser && <AdminVersionPermissions userId={editingUser.id} />}
 						</TabsContent>
 					</Tabs>
 				</DialogContent>

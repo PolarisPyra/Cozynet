@@ -1,23 +1,15 @@
 import { Hono } from "hono"
 import { z } from "zod"
 
-import db from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { rethrowWithMessage } from "@/server/utils/error"
-import { DaphnisUserOptionKey } from "@/app/shared/types"
-import type { ResultHeader } from "@/server/db"
+import { setChuniUserOption } from "@/server/utils/user-options"
 
-const ToggleValueSchema = z.object({
-	value: z.union([z.literal(0), z.literal(1)])
-})
-
-const upsertUserOption = (userId: number, key: DaphnisUserOptionKey, value: 0 | 1) =>
-	db.execute<ResultHeader>(
-		`INSERT INTO cozynet_user_option ("user", "key", value)
-		VALUES (?, ?, ?)
-		ON CONFLICT ("user", "key") DO UPDATE SET value = EXCLUDED.value`,
-		[userId, key, value]
-	)
+const ToggleValueSchema = z
+	.object({
+		value: z.union([z.literal(0), z.literal(1)])
+	})
+	.strict()
 
 const ChunithmModsRoutes = new Hono()
 
@@ -26,7 +18,7 @@ const ChunithmModsRoutes = new Hono()
 			const { userId } = c.payload
 			const { value } = c.req.valid("json")
 
-			await upsertUserOption(userId, DaphnisUserOptionKey.UnlockAllSongs, value)
+			await setChuniUserOption(userId, "unlock_all_songs", value === 1)
 
 			return c.json({ success: true })
 		} catch (error) {
@@ -39,7 +31,7 @@ const ChunithmModsRoutes = new Hono()
 			const { userId } = c.payload
 			const { value } = c.req.valid("json")
 
-			await upsertUserOption(userId, DaphnisUserOptionKey.UnlockAllSongs, value)
+			await setChuniUserOption(userId, "unlock_all_songs", value === 1)
 
 			return c.json({ success: true })
 		} catch (error) {
@@ -52,7 +44,7 @@ const ChunithmModsRoutes = new Hono()
 			const { userId } = c.payload
 			const { value } = c.req.valid("json")
 
-			await upsertUserOption(userId, DaphnisUserOptionKey.MaxTickets, value)
+			await setChuniUserOption(userId, "max_tickets", value === 1)
 
 			return c.json({ success: true })
 		} catch (error) {
@@ -65,11 +57,12 @@ const ChunithmModsRoutes = new Hono()
 			const { userId } = c.payload
 			const { value } = c.req.valid("json")
 
-			await upsertUserOption(userId, DaphnisUserOptionKey.MaxTickets, value)
+			await setChuniUserOption(userId, "max_tickets", value === 1)
 
 			return c.json({ success: true })
 		} catch (error) {
 			throw rethrowWithMessage("Failed to update ticket setting", error)
 		}
 	})
+
 export { ChunithmModsRoutes }

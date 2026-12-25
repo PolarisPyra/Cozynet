@@ -31,6 +31,8 @@ export function useAdminUserProfiles(userId: number | null) {
 	})
 }
 
+export type AdminProfileGameKey = "chunithm" | "chunithmnew" | "ongeki" | "maimai" | "maimaidx"
+
 export function useUpdateAdminUserProfile() {
 	const queryClient = useQueryClient()
 
@@ -42,7 +44,7 @@ export function useUpdateAdminUserProfile() {
 			data
 		}: {
 			userId: number
-			game: string
+			game: AdminProfileGameKey
 			version: number
 			data: Record<string, unknown>
 		}) => {

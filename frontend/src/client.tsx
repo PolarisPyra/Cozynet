@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom"
 
-import { useIsAdmin } from "@/app/features/admin/hooks"
+import { useHasCapability, useIsAdmin } from "@/app/features/admin/hooks"
+import type { DianaCapability } from "@/app/shared/utils/rbac"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { SiteUpdateToast } from "@/app/shared/components/common/site-update-toast"
 import { Toaster } from "@/app/shared/components/ui/sonner"
@@ -18,6 +19,8 @@ import {
 	loadAccountBemani,
 	loadAccountCabinets,
 	loadAccountGeneral,
+	loadAdminAudit,
+	loadAdminPolicy,
 	loadAdminUsers,
 	loadChunithmAllSongs,
 	loadChunithmFavorites,
@@ -85,6 +88,8 @@ const AccountCabinets = lazyPage(loadAccountCabinets)
 const AccountGeneral = lazyPage(loadAccountGeneral)
 const ProfilePage = lazyPage(loadProfilePage)
 const AdminUsers = lazyPage(loadAdminUsers)
+const AdminPolicy = lazyPage(loadAdminPolicy)
+const AdminAudit = lazyPage(loadAdminAudit)
 const IcfEditorPage = lazyPage(loadIcfEditorPage)
 const ChunithmAllSongs = lazyPage(loadChunithmAllSongs)
 const ChunithmFavorites = lazyPage(loadChunithmFavorites)
@@ -139,12 +144,21 @@ function AdminRoute() {
 	const isAdmin = useIsAdmin()
 
 	if (isLoading) {
-		return (
-			<PageLoader />
-		)
+		return <PageLoader />
 	}
 
 	return isAdmin ? <Outlet /> : <Navigate to="/home" replace />
+}
+
+function CapabilityRoute({ capability }: { capability: DianaCapability }) {
+	const { isLoading } = useAuth()
+	const hasCapability = useHasCapability(capability)
+
+	if (isLoading) {
+		return <PageLoader />
+	}
+
+	return hasCapability ? <Outlet /> : <Navigate to="/home" replace />
 }
 
 function VisualViewportHeightUpdater() {
@@ -234,7 +248,15 @@ const app = (
 									<Route path="/profile" element={<ProfilePage />} />
 									<Route element={<AdminRoute />}>
 										<Route path="/admin" element={<Navigate to="/admin/users" replace />} />
-										<Route path="/admin/users" element={<AdminUsers />} />
+										<Route element={<CapabilityRoute capability="users.read" />}>
+											<Route path="/admin/users" element={<AdminUsers />} />
+										</Route>
+										<Route element={<CapabilityRoute capability="policy.manage" />}>
+											<Route path="/admin/policy" element={<AdminPolicy />} />
+										</Route>
+										<Route element={<CapabilityRoute capability="audit.read" />}>
+											<Route path="/admin/audit" element={<AdminAudit />} />
+										</Route>
 									</Route>
 									<Route path="/admin/icf" element={<Navigate to="/tools/icf" replace />} />
 									<Route path="/account" element={<Account />} />

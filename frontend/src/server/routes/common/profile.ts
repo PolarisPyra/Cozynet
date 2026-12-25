@@ -9,11 +9,17 @@ import { db, type ExecutableConnection } from "@/server/db"
 import { invalidateUserAuthCache } from "@/server/middleware/jwtPayload"
 import { validateJson } from "@/server/middleware/validator"
 import { invalidateCacheKey } from "@/server/utils/cache"
+import { getPermittedWebVersions, type PermittedWebVersions } from "@/server/utils/permissions"
 import { signAndSetCookie } from "@/server/utils/cookie"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { setUserHideAimeCard } from "@/server/utils/user-options"
 import { getUserGameVersions } from "@/server/utils/versions"
 import type { ResultHeader, Row } from "@/server/db"
+
+const filterPermittedProfiles = <T extends { version: number }>(rows: T[], perm: PermittedWebVersions): T[] => {
+	if (perm.allVersions) return rows
+	return rows.filter(r => Number(r.version) <= perm.publicMaxVersion || perm.versions.includes(Number(r.version)))
+}
 
 const isUniqueViolation = (error: unknown): boolean =>
 	typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505"
@@ -43,6 +49,12 @@ const ProfileRoutes = new Hono()
 		try {
 			const { userId } = c.payload
 			if (!userId) throw new HTTPException(403)
+			const [chuniPerm, ongekiPerm, maimaiPerm, idacPerm] = await Promise.all([
+				getPermittedWebVersions(userId, "chunithm"),
+				getPermittedWebVersions(userId, "ongeki"),
+				getPermittedWebVersions(userId, "maimaidx"),
+				getPermittedWebVersions(userId, "idac")
+			])
 
 			const [[chunithmProfiles], [ongekiProfiles], [maimaiProfiles], [idacProfiles]] = await Promise.all([
 				db.execute<(DB.ChuniProfileData & Row)[]>(
@@ -112,10 +124,10 @@ const ProfileRoutes = new Hono()
 			])
 
 			return c.json({
-				chunithm: chunithmProfiles,
-				ongeki: ongekiProfiles,
-				maimaidx: maimaiProfiles,
-				idac: idacProfiles
+				chunithm: filterPermittedProfiles(chunithmProfiles, chuniPerm),
+				ongeki: filterPermittedProfiles(ongekiProfiles, ongekiPerm),
+				maimaidx: filterPermittedProfiles(maimaiProfiles, maimaiPerm),
+				idac: filterPermittedProfiles(idacProfiles, idacPerm)
 			})
 		} catch (error) {
 			if (error instanceof HTTPException) throw error

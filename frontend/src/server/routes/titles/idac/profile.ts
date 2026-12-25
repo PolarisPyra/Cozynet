@@ -4,7 +4,7 @@ import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { rethrowWithMessage } from "@/server/utils/error"
 
-import { resolveIdacStaticVersion, resolveUserIdacVersion } from "./static-version"
+import { resolveIdacContext } from "./static-version"
 
 interface ProfileRow {
 	id: number
@@ -173,8 +173,8 @@ interface AvatarItemRow {
 const IdacProfileRoutes = new Hono().get("/", async c => {
 	try {
 		const { userId, versions } = c.payload
-		const userVersion = await resolveUserIdacVersion(userId, versions.idac_version)
-		const staticVersion = await resolveIdacStaticVersion(userVersion)
+		const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
+		const staticParam = staticVersion ?? -1
 
 		if (userVersion === null) {
 			return c.json({
@@ -234,7 +234,7 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 						ON i.version = ? AND i.category = 'reward_category' AND i."itemId" = t.ticket_id
 					WHERE t."user" = ? AND t.ticket_cnt > 0
 					ORDER BY t.ticket_id ASC`,
-					[staticVersion, userId]
+					[staticParam, userId]
 				),
 				db.execute<(StoryProgressRow & Row)[]>(
 					`SELECT
@@ -245,7 +245,7 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 						ON c.version = ? AND c."chapterId" = s.chapter
 					WHERE s."user" = ?
 					ORDER BY s.chapter ASC`,
-					[staticVersion, userId]
+					[staticParam, userId]
 				),
 				db.execute<(PartnerRow & Row)[]>(
 					`SELECT
@@ -259,7 +259,7 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 						ON fl.version = ? AND fl.category = 'fellowship_lv' AND fl."itemId" = p.fellowship_lv
 					WHERE p."user" = ?
 					ORDER BY p.fellowship_lv DESC, p.fellowship_exp DESC`,
-					[staticVersion, staticVersion, userId]
+					[staticParam, staticParam, userId]
 				),
 				db.execute<(TeamRow & Row)[]>(
 					`SELECT
@@ -275,7 +275,7 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 						ON lr.version = ? AND lr.category = 'league_rank' AND lr."itemId" = t.league_rank_id
 					WHERE tm."user" = ? AND tm.version = ?
 					LIMIT 1`,
-					[staticVersion, staticVersion, userId, userVersion]
+					[staticParam, staticParam, userId, userVersion]
 				)
 			])
 
@@ -318,8 +318,8 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 				ORDER BY CASE WHEN uc.style_car_id = ? THEN 0 ELSE 1 END
 				LIMIT 1`,
 				[
-					staticVersion,
-					staticVersion,
+					staticParam,
+					staticParam,
 					userId,
 					userVersion,
 					profile.use_style_car_id,
@@ -332,7 +332,7 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 				FROM cozynet_static_idac_title
 				WHERE version = ? AND "titleId" = ?
 				LIMIT 1`,
-				[staticVersion, profile.mytitle_id]
+				[staticParam, profile.mytitle_id]
 			),
 			db.execute<(MusicLookupRow & Row)[]>(
 				`SELECT "musicId", "rewardId", title, artist, "imagePath"
@@ -340,7 +340,7 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 				WHERE version = ? AND ("musicId" = ? OR "rewardId" = ?)
 				ORDER BY CASE WHEN "musicId" = ? THEN 0 ELSE 1 END
 				LIMIT 1`,
-				[staticVersion, profile.bgm_id, profile.bgm_id, profile.bgm_id]
+				[staticParam, profile.bgm_id, profile.bgm_id, profile.bgm_id]
 			),
 			db.execute<(StaticItemLookupRow & Row)[]>(
 				`SELECT category, "itemId", name, "imagePath"
@@ -351,13 +351,13 @@ const IdacProfileRoutes = new Hono().get("/", async c => {
 						'grade', 'story_rank', 'time_trial_rank', 'online_battle_rank',
 						'store_battle_rank', 'theory_rank', 'pride_group', 'stamp'
 					)`,
-				[staticVersion]
+				[staticParam]
 			),
 			db.execute<(AvatarItemRow & Row)[]>(
 				`SELECT category, "itemId", name, rarity, "imagePath"
 				FROM cozynet_static_idac_avatar
 				WHERE version = ?`,
-				[staticVersion]
+				[staticParam]
 			),
 			db.execute<({ count: number } & Row)[]>(
 				`SELECT COUNT(*)::int AS count FROM idac_user_car WHERE "user" = ? AND version = ?`,

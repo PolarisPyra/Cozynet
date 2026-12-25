@@ -59,22 +59,6 @@ export const invalidateCachePrefix = (prefix: string) => {
 
 /** Static game data only changes when someone re-imports it, so a few minutes of staleness is fine. */
 export const STATIC_TTL_MS = 10 * 60 * 1000
-const WEB_PERM_TTL_MS = 60 * 1000
-
-/** Whether the user may see songs locked behind disabled option packs (cozynet_web_permissions.status = 1). */
-export const hasWebPermission = (userId: number): Promise<boolean> => {
-	return cached(`web_perm:${userId}`, WEB_PERM_TTL_MS, async () => {
-		const [rows] = await db.execute<({ status: number } & Row)[]>(
-			`SELECT status FROM cozynet_web_permissions WHERE "user" = ?`,
-			[userId]
-		)
-		return rows[0]?.status === 1
-	})
-}
-
-export const invalidateWebPermission = (userId: number) => {
-	store.delete(`web_perm:${userId}`)
-}
 
 export interface EncodedPayload {
 	json: Uint8Array<ArrayBuffer>

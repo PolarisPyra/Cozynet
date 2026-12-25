@@ -17,7 +17,7 @@ environment.
 | O.N.G.E.K.I. | SDDT | `internal/titles/ongeki` |
 | maimai / maimai DX (up to CiRCLE) | SDEZ, SDEY, SDDZ, SDDK, SDCQ, SDBM, SBZF, SBXL, SDGA | `internal/titles/mai2` |
 | Card Maker | SDED | `internal/titles/cm` |
-| Initial D THE ARCADE (Season 2, and 1.71–3.41 in the 3.41 format) | SDGT | `internal/titles/idac` |
+| Initial D THE ARCADE (Season 2, and 2.00–3.41 in the 3.41 format) | SDGT | `internal/titles/idac` |
 | e-amusement (services, cardmng, facility, pcbtracker, eacoin, …) | | `internal/eamuse`, `internal/eamuse/eaapi` |
 | pop'n music (Usaneko through High☆Cheers!!) | M39 | `internal/titles/popn` |
 

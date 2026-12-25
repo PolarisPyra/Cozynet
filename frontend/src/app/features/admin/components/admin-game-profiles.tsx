@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 
 import { FloppyDiskIcon, GameControllerIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react"
 
+import { useHasCapability } from "@/app/features/admin/hooks"
 import {
 	type AdminGameProfile,
 	useAdminUserProfiles,
@@ -23,9 +24,9 @@ interface Props {
 }
 
 const GAMES = [
-	{ key: "chunithm", name: "Chunithm", color: "bg-amber-500", versions: ChunithmVersions },
-	{ key: "ongeki", name: "Ongeki", color: "bg-pink-500", versions: OngekiVersions },
-	{ key: "maimaidx", name: "maimai DX", color: "bg-blue-500", versions: MaimaiDxVersions }
+	{ key: "chunithm" as const, name: "Chunithm", color: "bg-amber-500", versions: ChunithmVersions },
+	{ key: "ongeki" as const, name: "Ongeki", color: "bg-pink-500", versions: OngekiVersions },
+	{ key: "maimaidx" as const, name: "maimai DX", color: "bg-blue-500", versions: MaimaiDxVersions }
 ]
 
 function ProfileEditor({
@@ -111,6 +112,7 @@ function ProfileEditor({
 }
 
 export function AdminGameProfiles({ userId }: Props) {
+	const canEditProfiles = useHasCapability("profiles.edit")
 	const { data, isLoading } = useAdminUserProfiles(userId)
 	const { mutate: updateProfile } = useUpdateAdminUserProfile()
 	const [editingItem, setEditingItem] = useState<{ game: string; version: number } | null>(null)
@@ -207,14 +209,16 @@ export function AdminGameProfiles({ userId }: Props) {
 													)}
 												</div>
 											</div>
-											<Button
-												variant="tonal"
-												size="sm"
-												className="shrink-0"
-												onClick={() => setEditingItem({ game: game.key, version: profile.version })}
-											>
-												Edit
-											</Button>
+											{canEditProfiles && (
+												<Button
+													variant="tonal"
+													size="sm"
+													className="shrink-0"
+													onClick={() => setEditingItem({ game: game.key, version: profile.version })}
+												>
+													Edit
+												</Button>
+											)}
 										</div>
 									)
 								})}

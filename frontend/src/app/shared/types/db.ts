@@ -69,6 +69,102 @@ export namespace DB {
 		arcade: number
 		permissions: number
 	}
+	export type DianaVersionPermission = {
+		id: number
+		user: number
+		game: string
+		version: number
+		max_rom_version: number | null
+		web_access: boolean
+		game_access: boolean
+		expires_at: string | null
+		granted_by: number | null
+		note: string | null
+		created_at: string
+		updated_at: string
+	}
+	export type DianaRole = {
+		id: number
+		slug: string
+		name: string
+		description: string | null
+		rank: number
+		is_system: boolean
+		created_at: string
+		updated_at: string
+	}
+	export type DianaRoleCapability = {
+		role_id: number
+		capability: string
+	}
+	export type DianaUserRole = {
+		user: number
+		role_id: number
+		granted_by: number | null
+		expires_at: string | null
+		note: string | null
+		created_at: string
+	}
+	export type DianaUserCapabilityOverride = {
+		user: number
+		capability: string
+		effect: "allow" | "deny"
+		granted_by: number | null
+		expires_at: string | null
+		note: string | null
+		created_at: string
+		updated_at: string
+	}
+	export type DianaGameVersionPolicy = {
+		game: string
+		public_max_internal_version: number
+		public_max_rom_version: number
+		enforce_web_gate: boolean
+		enforce_cabinet_gate: boolean
+		updated_by: number | null
+		updated_at: string
+	}
+	export type DianaUserSettings = {
+		user: number
+		hide_aime_card: boolean
+		session_revoked_before: number
+		created_at: string
+		updated_at: string
+	}
+	export type DianaUserGameVersion = {
+		user: number
+		game: string
+		selected_version: number
+		updated_at: string
+	}
+	export type DianaChuniUserOptions = {
+		user: number
+		unlock_all_songs: boolean
+		max_tickets: boolean
+		updated_at: string
+	}
+	export type DianaPopnUserOptions = {
+		user: number
+		force_unlock_songs: boolean
+		force_unlock_deco: boolean
+		enable_time_play_mode: boolean
+		enable_licenses: boolean
+		music_phase: number
+		extra_stage_phase: number
+		tataite_ponpon_phase: number
+		updated_at: string
+	}
+	export type DianaAuditLog = {
+		id: number
+		actor_user_id: number | null
+		target_user_id: number | null
+		action: string
+		resource_type: string
+		resource_id: string | null
+		detail: string | null
+		ip_address: string | null
+		created_at: string
+	}
 	export type ChuniClientBookkeeping = {
 		id: number
 		placeId: number
