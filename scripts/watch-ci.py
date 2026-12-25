@@ -2,9 +2,10 @@
 """Triggers and/or watches a GitHub Actions CI run with a live terminal progress bar.
 
 Examples:
-  scripts/watch-ci.py --dispatch --target both --action deploy
   scripts/watch-ci.py                  # watch the most recent ci.yml run
   scripts/watch-ci.py 51834521026      # watch a specific run ID
+  scripts/watch-ci.py --dispatch --target both --action status
+  scripts/watch-ci.py --dispatch --target backend --action rollback
 """
 import argparse
 import datetime
@@ -38,11 +39,6 @@ def expected_jobs(target: str | None, action: str | None) -> list[str]:
     jobs = ["changes"]
     want_b = target in ("both", "backend")
     want_f = target in ("both", "frontend")
-    if action == "deploy":
-        if want_b:
-            jobs.append("backend-check")
-        if want_f:
-            jobs.append("frontend-check")
     if want_b:
         jobs.append("deploy-backend")
     if want_f:
@@ -289,7 +285,7 @@ def main() -> None:
     parser.add_argument("--dispatch", action="store_true", help="Trigger workflow_dispatch before watching")
     parser.add_argument("--ref", default="main", help="Git ref for workflow_dispatch (default: main)")
     parser.add_argument("--target", choices=["both", "backend", "frontend"], default="both")
-    parser.add_argument("--action", choices=["deploy", "rollback", "status"], default="deploy")
+    parser.add_argument("--action", choices=["status", "rollback"], default="status")
     args = parser.parse_args()
 
     is_tty = sys.stdout.isatty() and os.environ.get("TERM", "") != "dumb"

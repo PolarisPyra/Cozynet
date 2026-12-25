@@ -6,10 +6,11 @@ CI/CD is in `../docs/ci-cd.md`.
 
 ## Deploying
 
-Pushes to `main` run CI checks only (`../.github/workflows/ci.yml`). Deploys are manual:
-from the repo root, run `make deploy` (both, backend first), `make deploy TARGET=backend`,
-`make rollback TARGET=backend`, or `make status TARGET=backend`.
-CI builds the release tarball once in `backend-check` and `deploy-backend` ships it. There is no deploy script.
+Trunk-based development: pushing to `main` automatically runs CI checks and deploys `backend/`
+whenever `backend/` changed since the last release tag (`../.github/workflows/ci.yml`).
+From the repo root, use `make watch` to track the live run, `make rollback TARGET=backend` to
+roll back, or `make status TARGET=backend` to inspect live releases.
+CI builds the release tarball once in `backend-check` and `deploy-backend` ships it. There is no deploy script or manual deploy.
 
 - The server side is `deploy/diana-release.sh`, installed as `/usr/local/sbin/diana-release`.
   - A sudoers rule in `/etc/sudoers.d/release-helpers` lets the ssh user run it without a password.

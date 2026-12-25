@@ -1,8 +1,9 @@
 # Diana monorepo: backend/ (Go game server) and frontend/ (Cozynet web UI and API).
 # Each half also works on its own: make -C backend ..., cd frontend && pnpm ...
 #
-# Releases are built and shipped only by GitHub Actions (.github/workflows/ci.yml).
-# The deploy/rollback/status targets here just start that workflow with gh.
+# Releases are built and shipped automatically by GitHub Actions (.github/workflows/ci.yml)
+# on every push to main (trunk-based development). The rollback/status targets here start
+# that workflow with gh for operational recovery and inspection.
 
 TARGET ?= both
 
@@ -11,7 +12,7 @@ TARGET ?= both
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	deploy rollback status watch setup setup-server setup-ci clean
+	rollback status watch setup setup-server setup-ci clean
 
 all: build
 
@@ -42,9 +43,10 @@ check-frontend:
 	@if [ -n "$$DATABASE_URL" ]; then cd frontend && pnpm run check:sql; \
 	else echo "DATABASE_URL not set; skipping the SQL check"; fi
 
-# make deploy | rollback | status [TARGET=both|backend|frontend]
+# Deploys happen automatically on push to main.
+# make rollback | status [TARGET=both|backend|frontend]
 # make watch [RUN=<id>] watches the latest (or given) CI run with a live progress bar.
-deploy rollback status:
+rollback status:
 	python3 scripts/watch-ci.py --dispatch --ref main --target $(TARGET) --action $@
 
 watch:

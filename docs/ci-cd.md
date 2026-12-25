@@ -1,24 +1,27 @@
 # CI/CD
 
-The repo has one workflow, `.github/workflows/ci.yml`. It checks every push and pull request,
-and deploys to the VPS only on manual dispatch (`make deploy` or Actions → CI → Run workflow).
-It is the only way releases reach the server: there are no deploy scripts, and nothing is built
-on the PC or the VPS.
+The repo uses **trunk-based development** with one workflow, `.github/workflows/ci.yml`.
+Every push to `main` checks what changed since the last release tag, deploys the changed halves
+to the VPS, and publishes a GitHub release automatically. It is the only way releases reach the
+server: there are no deploy scripts, no manual deploy button, and nothing is built on the PC or the VPS.
 
 ## What runs
 
 | Job | Runs when | What it does |
 |---|---|---|
-| `changes` | always | works out which halves changed (`.md` files and `backend/docs` don't count) |
-| `backend-check` | `backend/` or the workflow changed (or manual deploy targeting backend/both) | gofmt, go vet, go test against PostgreSQL, Linux build, `bash -n` on the scripts; uploads the `backend-release` artifact |
-| `frontend-check` | `frontend/`, the migrations in `backend/internal/db/migrations`, or the workflow changed (or manual deploy targeting frontend/both) | typecheck, build, `bash -n`, packs `dist/`, `build/` and the production `node_modules` as the `frontend-release` artifact, and PREPAREs every SQL query against the schema built from the backend's migrations in the same commit |
-| `deploy-backend` | manual dispatch on `main` targeting `backend` or `both`, checks passed | uploads the artifact; `diana-release` backs up, migrates, restarts, health-checks and switches back on failure |
-| `deploy-frontend` | manual dispatch on `main` targeting `frontend` or `both`, checks passed, backend deploy didn't fail | uploads the artifact; `cozynet-release` switches, restarts, health-checks and switches back on failure |
-| `release` | manual `deploy` on `main`, something deployed and nothing failed | `scripts/release.py` publishes a GitHub release with a changelog, then starts `announce.yml`, which posts its link to Discord |
+| `changes` | always | diffs from the last `YY.M.N` release tag (or base branch on PRs) to work out which halves changed (`.md` files and `backend/docs` don't count) |
+| `backend-check` | `backend/` changed since the last release tag, or the workflow changed in the push | gofmt, go vet, go test against PostgreSQL, Linux build, `bash -n` on the scripts; uploads the `backend-release` artifact |
+| `frontend-check` | `frontend/` or `backend/internal/db/migrations` changed since the last release tag, or the workflow changed in the push | typecheck, build, `bash -n`, packs `dist/`, `build/` and the production `node_modules` as the `frontend-release` artifact, and PREPAREs every SQL query against the schema built from the backend's migrations in the same commit |
+| `deploy-backend` | push to `main` where `backend/` changed since the last release tag and checks passed (or manual `rollback`/`status`) | uploads the artifact; `diana-release` backs up, migrates, restarts, health-checks and switches back on failure |
+| `deploy-frontend` | push to `main` where `frontend/` changed since the last release tag, checks passed, and backend deploy didn't fail (or manual `rollback`/`status`) | uploads the artifact; `cozynet-release` switches, restarts, health-checks and switches back on failure |
+| `release` | push to `main` where something deployed and nothing failed | `scripts/release.py` publishes a GitHub release with a changelog, then starts `announce.yml`, which posts its link to Discord |
 
 The artifact a deploy ships is the one its check job built and tested, kept for 14 days. Each
 deploy job ends with the server's release list in the run summary.
 
+- Because `changes` diffs against the last `YY.M.N` release tag on `main`, if a push touches both
+  halves and fails CI before deploying, the follow-up fix push automatically checks and deploys
+  both undeployed halves in order (backend first, then frontend).
 - The frontend deploys after the backend, so a commit that adds a migration and the queries
   that use it gets the migration in first. If the backend deploy fails, the frontend isn't
   deployed.
@@ -27,16 +30,15 @@ deploy job ends with the server's release list in the run summary.
 - Pull requests run the checks only. Forks never see the deploy secrets.
 - Deploys of the same half queue instead of overlapping.
 - The deploy jobs are off until the repo variable `DEPLOY_ENABLED` is `true`. `scripts/setup-ci.sh` sets it.
-- **By hand:** Actions → CI → Run workflow, then pick the target (`both`, `backend` or `frontend`)
-  and the action (`deploy`, `rollback` or `status`). From the PC, `make deploy`, `make rollback`
-  and `make status` do the same through `gh` (`TARGET=backend` or `TARGET=frontend` for one half).
-  A manual deploy runs the checks first.
+- **Operational dispatch:** Actions → CI → Run workflow supports `status` and `rollback` only
+  (target `both`, `backend` or `frontend`). From the PC, `make watch` tracks the live push run
+  with a progress bar, and `make rollback` / `make status` (`TARGET=backend` or `TARGET=frontend`
+  for one half) run operational actions through `gh`.
 - The frontend's lint isn't part of the checks yet: `pnpm lint` reports 70 old errors.
 
 ## Releases and changelogs
 
-Each manual deploy on `main` (`make deploy`) becomes a GitHub release, versioned `YY.M.N` (if new
-commits haven't been released yet). The notes look like Patchwork's: "What's Changed", then one line
+Each push to `main` that deploys either half becomes a GitHub release, versioned `YY.M.N`. The notes look like Patchwork's: "What's Changed", then one line
 per commit since the last release with its link.
 Commit titles are those lines, so they follow Conventional Commits (`fix(ui): keep the sidebar pill one size`);
 `.githooks/commit-msg` rejects other titles once `make setup` (or `git config core.hooksPath .githooks`) has turned it on.
@@ -136,8 +138,8 @@ Required reviewers.
 
 | What | How |
 |---|---|
-| Run CI checks | push to `main` (checks only, never deploys) |
-| Deploy | `make deploy` (both, backend first), or `make deploy TARGET=frontend` / `TARGET=backend` |
+| Deploy | `git push origin main` (CI checks, deploys changed halves since last release tag, and tags a release automatically) |
+| Watch live CI progress | `make watch` (or `make watch RUN=<id>`) |
 | Roll back | `make rollback TARGET=backend` (or `frontend`), or Actions → CI → Run workflow → `rollback` |
 | What's live | `make status`, or the summary of the last deploy run |
 | A helper changed | `scripts/setup-server.sh` before pushing |

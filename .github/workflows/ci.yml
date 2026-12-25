@@ -2,17 +2,16 @@ name: CI
 
 # One workflow for the monorepo, and the only way releases reach the server.
 #
-# - Pushes and pull requests run checks only (each half is checked only when its
-#   files change). The check jobs also build the release tarballs, so what gets
-#   deployed is exactly what was tested.
-# - Deploys are manual only: Actions -> CI -> Run workflow (or `make deploy`,
-#   `make rollback`, `make status`). When deploying both, the backend goes first
-#   (backs up the database and runs migrations), then the frontend.
+# - Trunk-based development: every push to main checks what changed since the
+#   last release tag, deploys backend first (DB backup + migrations) then
+#   frontend, and cuts a GitHub release (+ Discord post) automatically.
+# - Because changes are diffed from the last release tag, a fix push after a
+#   failed CI run automatically picks up and deploys any half that didn't ship.
 # - On the server, a root helper per half (backend/deploy/diana-release.sh,
 #   frontend/deploy/cozynet-release.sh) unpacks, switches, restarts,
 #   health-checks and switches back on failure.
-# - A successful manual deploy on main publishes a GitHub release (if new
-#   commits haven't been released yet) and posts it to Discord.
+# - Manual dispatch is limited to operational `rollback` and `status`
+#   (via `make rollback` / `make status`); deploys always flow from main.
 on:
   push:
     branches: [main]
@@ -20,15 +19,15 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: what to deploy or roll back
+        description: which half to roll back or inspect
         type: choice
         options: [both, backend, frontend]
         default: both
       action:
-        description: deploy builds and ships main; rollback switches to the previous release; status lists releases
+        description: rollback switches to the previous release; status lists releases
         type: choice
-        options: [deploy, rollback, status]
-        default: deploy
+        options: [status, rollback]
+        default: status
 
 permissions:
   contents: read
@@ -46,56 +45,86 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      backend: ${{ steps.pick.outputs.backend }}
-      frontend: ${{ steps.pick.outputs.frontend }}
-      frontend_sql: ${{ steps.pick.outputs.frontend_sql }}
+      check_backend: ${{ steps.pick.outputs.check_backend }}
+      check_frontend: ${{ steps.pick.outputs.check_frontend }}
+      deploy_backend: ${{ steps.pick.outputs.deploy_backend }}
+      deploy_frontend: ${{ steps.pick.outputs.deploy_frontend }}
     steps:
       - uses: actions/checkout@v5
         if: github.event_name != 'workflow_dispatch'
-      - uses: dorny/paths-filter@v3
-        id: filter
-        if: github.event_name != 'workflow_dispatch'
         with:
-          predicate-quantifier: every
-          filters: |
-            backend:
-              - 'backend/**'
-              - '!**/*.md'
-              - '!backend/docs/**'
-            frontend:
-              - 'frontend/**'
-              - '!**/*.md'
-            schema:
-              - 'backend/internal/db/migrations/**'
-            workflow:
-              - '.github/workflows/**'
-              - '!.github/workflows/announce.yml'
+          fetch-depth: 0
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
           TARGET: ${{ inputs.target }}
-          BACKEND: ${{ steps.filter.outputs.backend }}
-          FRONTEND: ${{ steps.filter.outputs.frontend }}
-          SCHEMA: ${{ steps.filter.outputs.schema }}
-          WORKFLOW: ${{ steps.filter.outputs.workflow }}
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
+          cb=false; cf=false; db=false; df=false
           if [ "$EVENT" = workflow_dispatch ]; then
-            b=false; f=false
-            case "$TARGET" in both|backend) b=true ;; esac
-            case "$TARGET" in both|frontend) f=true ;; esac
-            sql=$f
+            case "$TARGET" in both|backend) db=true ;; esac
+            case "$TARGET" in both|frontend) df=true ;; esac
           else
-            b=false; f=false; sql=false
-            [ "$BACKEND" = true ] || [ "$WORKFLOW" = true ] && b=true
-            [ "$FRONTEND" = true ] || [ "$WORKFLOW" = true ] && f=true
-            # The frontend's SQL is checked against the backend's schema.
-            [ "$f" = true ] || [ "$SCHEMA" = true ] && sql=true
+            if [ "$EVENT" = pull_request ]; then
+              git fetch -q origin "$BASE_REF"
+              base=$(git merge-base "origin/$BASE_REF" HEAD)
+              push_base="$base"
+            else
+              # Diff against the last release tag so any half left undeployed by an
+              # earlier failed push is automatically picked up on the fix push.
+              last_tag=$(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+              if [ -n "$last_tag" ] && git merge-base --is-ancestor "$last_tag" HEAD 2>/dev/null; then
+                base="$last_tag"
+              elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                base="$BEFORE"
+              else
+                base=$(git rev-list --max-parents=0 HEAD | tail -n 1)
+              fi
+              if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                push_base="$BEFORE"
+              else
+                push_base="$base"
+              fi
+            fi
+
+            files=$(git diff --name-only "$base..HEAD")
+            push_files=$(git diff --name-only "$push_base..HEAD")
+
+            has_backend=false; has_frontend=false; has_schema=false; has_workflow=false
+            while IFS= read -r p; do
+              [ -z "$p" ] && continue
+              case "$p" in
+                *.md|backend/docs/*) continue ;;
+              esac
+              case "$p" in
+                backend/internal/db/migrations/*) has_backend=true; has_schema=true ;;
+                backend/*) has_backend=true ;;
+                frontend/*) has_frontend=true ;;
+              esac
+            done <<< "$files"
+
+            while IFS= read -r p; do
+              [ -z "$p" ] && continue
+              case "$p" in
+                .github/workflows/announce.yml) continue ;;
+                .github/workflows/*) has_workflow=true ;;
+              esac
+            done <<< "$push_files"
+
+            if [ "$has_backend" = true ] || [ "$has_workflow" = true ]; then cb=true; fi
+            if [ "$has_frontend" = true ] || [ "$has_schema" = true ] || [ "$has_workflow" = true ]; then cf=true; fi
+            if [ "$EVENT" = push ]; then
+              if [ "$has_backend" = true ]; then db=true; fi
+              if [ "$has_frontend" = true ]; then df=true; fi
+            fi
           fi
-          printf 'backend=%s\nfrontend=%s\nfrontend_sql=%s\n' "$b" "$f" "$sql" | tee -a "$GITHUB_OUTPUT"
+          printf 'check_backend=%s\ncheck_frontend=%s\ndeploy_backend=%s\ndeploy_frontend=%s\n' \
+            "$cb" "$cf" "$db" "$df" | tee -a "$GITHUB_OUTPUT"
 
   backend-check:
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy')
+    if: needs.changes.outputs.check_backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -145,7 +174,7 @@ jobs:
 
   frontend-check:
     needs: changes
-    if: needs.changes.outputs.frontend_sql == 'true' && (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy')
+    if: needs.changes.outputs.check_frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -218,18 +247,16 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/aime
         run: pnpm run check:sql
 
-  # Ships the tarball from the check job to the server, or rolls back / shows
-  # status on manual dispatch. Off until the repo variable DEPLOY_ENABLED is
-  # "true" (scripts/setup-ci.sh sets it).
+  # Ships the tarball from the check job on pushes to main, or runs operational
+  # rollback / status on manual dispatch. Off until DEPLOY_ENABLED is "true".
   deploy-backend:
     needs: [changes, backend-check]
     if: >-
-      always() && github.event_name == 'workflow_dispatch' &&
-      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
-      needs.changes.outputs.backend == 'true' &&
+      always() && vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.deploy_backend == 'true' &&
       (
-        (inputs.action == 'deploy' && needs.backend-check.result == 'success') ||
-        inputs.action != 'deploy'
+        (github.event_name == 'push' && needs.backend-check.result == 'success') ||
+        github.event_name == 'workflow_dispatch'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -238,7 +265,7 @@ jobs:
       group: deploy-backend
       cancel-in-progress: false
     env:
-      ACTION: ${{ inputs.action }}
+      ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
       HELPER: /usr/local/sbin/diana-release
     steps:
       - uses: actions/checkout@v5
@@ -301,14 +328,13 @@ jobs:
   deploy-frontend:
     needs: [changes, backend-check, frontend-check, deploy-backend]
     if: >-
-      always() && github.event_name == 'workflow_dispatch' &&
-      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
-      needs.changes.outputs.frontend == 'true' &&
+      always() && vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.deploy_frontend == 'true' &&
       (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') &&
       (needs.backend-check.result == 'success' || needs.backend-check.result == 'skipped') &&
       (
-        (inputs.action == 'deploy' && needs.frontend-check.result == 'success') ||
-        inputs.action != 'deploy'
+        (github.event_name == 'push' && needs.frontend-check.result == 'success') ||
+        github.event_name == 'workflow_dispatch'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -317,7 +343,7 @@ jobs:
       group: deploy-frontend
       cancel-in-progress: false
     env:
-      ACTION: ${{ inputs.action }}
+      ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
       HELPER: /usr/local/sbin/cozynet-release
     steps:
       - uses: actions/checkout@v5
@@ -375,13 +401,13 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Publishes a GitHub release with a changelog once a manual deploy on main is live;
-  # announce.yml then posts it to Discord. Skipped on rollbacks, status checks, or failures.
+  # Publishes a GitHub release with a changelog once a push to main is live;
+  # announce.yml then posts it to Discord. Nothing is released on rollbacks,
+  # status checks, or failed runs.
   release:
     needs: [changes, backend-check, frontend-check, deploy-backend, deploy-frontend]
     if: >-
-      !cancelled() && github.event_name == 'workflow_dispatch' && inputs.action == 'deploy' &&
-      github.ref == 'refs/heads/main' &&
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       (needs.deploy-backend.result == 'success' || needs.deploy-frontend.result == 'success')
     runs-on: ubuntu-latest

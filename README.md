@@ -54,11 +54,12 @@ Development for each half is described in [backend/README.md](backend/README.md)
 
 ## Deploying
 
-Releases are built and shipped only by GitHub Actions. Pushes to `main` deploy what changed,
-the backend first. To run the pipeline by hand from the PC (it needs `gh`):
+The repo uses trunk-based development: every push to `main` automatically runs CI checks,
+deploys whatever changed since the last release tag (backend first), and cuts a GitHub release.
+Operational helpers from the PC (need `gh`):
 
 ```sh
-make deploy                       # both halves, backend first
+make watch                        # live progress bar for the latest CI run
 make rollback TARGET=frontend     # back to the previous release
 make status                       # what's live on the server
 ```

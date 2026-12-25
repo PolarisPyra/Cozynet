@@ -5,7 +5,7 @@ See `CLAUDE.md`, `backend/CLAUDE.md`, and `frontend/CLAUDE.md` for deployment an
 
 ## Repo & Engineering Rules
 
-- **Commits**: Conventional Commits (`feat(scope): ...`, `fix(ui): ...`, `docs: ...`). Push directly to `main`; there are no PRs.
+- **Trunk-based development & commits**: `main` is the single trunk and auto-deploys on every push (diffed from the last `YY.M.N` release tag, backend before frontend; there are no PRs or manual deploys). Keep `main` green and deployable with small, tested commits, and gate unfinished or `n-0` features behind DB version policies/role toggles rather than long-lived branches. Commit messages must follow Conventional Commits (`feat(scope): ...`, `fix(ui): ...`, `docs: ...`).
 - **Privacy**: Public repo. Never commit hostnames, IPs, domains, or secrets.
 - **Database**: All DDL lives in `backend/internal/db/migrations/` (goose). Never store JSON/JSONB when relational tables fit.
 - **SQL check**: After changing migrations or SQL in `frontend/src/server/`, run `cd frontend && DATABASE_URL=... pnpm run check:sql` against a migrated database (must stay at 0 failures).

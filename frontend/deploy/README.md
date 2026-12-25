@@ -135,7 +135,7 @@ Releases come only from GitHub Actions; see `docs/ci-cd.md` at the repo root.
 
 1. Create `frontend/.env.production.local` (gitignored) with `CDN_URL` and `TURNSTILE_SITE_KEY`, which get compiled into the browser bundle.
 2. Once, from the repo root on your machine: `make setup`. It installs the release helpers on the server (asks for your sudo password) and the GitHub secrets and variables, including those two values.
-3. Push to `main`, or run `make deploy TARGET=frontend`. `make rollback TARGET=frontend` goes back one release; `make status TARGET=frontend` shows what's live.
+3. Push to `main` (CI deploys automatically; run `make watch` to follow progress). `make rollback TARGET=frontend` goes back one release; `make status TARGET=frontend` shows what's live.
 
 CI builds `dist/`, `build/server.js` and the production `node_modules` once, uploads the tarball, and the helper unpacks it to a new release, switches `current`, restarts the service and checks `/api/`. It keeps the last 5 releases.
 

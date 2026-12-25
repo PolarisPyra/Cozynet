@@ -428,8 +428,8 @@ once as described in [ci-cd.md](ci-cd.md):
 HOST=vps make setup     # (PC) installs the release helpers on the server, then the GitHub secrets
 ```
 
-To deploy, roll back or check by hand: Actions → CI → Run workflow, or from the PC
-`make deploy`, `make rollback` or `make status` (add `TARGET=backend` for the backend only).
+To watch a run, roll back, or check what's live: `make watch`, `make rollback`, or `make status`
+(add `TARGET=backend` for the backend only), or Actions → CI → Run workflow for `rollback` / `status`.
 
 A deploy does the following, through `/usr/local/sbin/diana-release` (`backend/deploy/diana-release.sh`):
 - unpacks the Linux binaries built by CI into `/opt/diana/releases/<utc-time>-<sha>`
@@ -572,7 +572,7 @@ both Diana and the Cozynet folders above exist:
 
 2. **(PC)** `HOST=vps make setup`, as described in [ci-cd.md](ci-cd.md). It installs the release
    helpers on the server and the deploy secrets on GitHub.
-3. Deploy: push to `main`, or Actions → CI → Run workflow with target `frontend`, or `make deploy TARGET=frontend`.
+3. Deploy: push to `main` (CI deploys automatically; run `make watch` to follow progress).
 
 Each deploy unpacks into `/opt/cozynet/releases/<utc-time>-<sha>`, points `current` at it,
 restarts `cozynet` and checks `/api/`. If the check fails it points `current` back. The last 5
@@ -630,7 +630,7 @@ And:
 | Cozynet logs | `journalctl -u cozynet -f`, `/var/log/nginx/cozynet.*.log` |
 | Restart | `sudo systemctl restart diana` / `cozynet` |
 | Update Diana or Cozynet | push to `main` ([ci-cd.md](ci-cd.md)) |
-| Deploy, roll back or check by hand | Actions → CI → Run workflow, or `make deploy` / `make rollback` / `make status` (`TARGET=backend` or `frontend` for one half) |
+| Watch CI, roll back or check status | `make watch`, or Actions → CI → Run workflow / `make rollback` / `make status` (`TARGET=backend` or `frontend` for one half) |
 | Game yaml changed | edit in `/opt/diana/config`, then restart diana |
 | Backups | `systemctl list-timers diana-backup.timer` |
 
