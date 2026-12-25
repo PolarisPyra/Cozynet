@@ -18,7 +18,7 @@ function Table({ className, containerClassName, ...props }: TableProps) {
 			<table
 				data-slot="table"
 				className={cn(
-					"w-full caption-bottom border-separate border-spacing-x-0 border-spacing-y-[5px] text-sm lg:[&_tbody_tr]:h-[var(--table-row-height,auto)]",
+					"w-full caption-bottom border-separate border-spacing-x-0 border-spacing-y-[5px] text-sm [&_tbody_tr]:h-[var(--table-row-height,3.375rem)]",
 					className
 				)}
 				{...props}
@@ -67,7 +67,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
 		<td
 			data-slot="table-cell"
 			className={cn(
-				"bg-surface-container-high/60 group-hover/row:bg-surface-container-highest group-data-[state=selected]/row:bg-secondary-container/60 m3-effects-fast px-3.5 py-1.5 align-middle whitespace-nowrap first:rounded-l-[5px] first:pl-4 last:rounded-r-[5px] last:pr-4 group-first/row:first:rounded-tl-[20px] group-first/row:last:rounded-tr-[20px] group-last/row:first:rounded-bl-[20px] group-last/row:last:rounded-br-[20px] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+				"bg-surface-container-high/55 group-hover/row:bg-surface-container-high group-data-[state=selected]/row:bg-secondary-container/60 m3-effects-fast px-3.5 py-1.5 align-middle whitespace-nowrap first:rounded-l-[5px] first:pl-4 last:rounded-r-[5px] last:pr-4 group-first/row:first:rounded-tl-[20px] group-first/row:last:rounded-tr-[20px] group-last/row:first:rounded-bl-[20px] group-last/row:last:rounded-br-[20px] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
 				className
 			)}
 			{...props}

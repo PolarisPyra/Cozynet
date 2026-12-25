@@ -1497,3 +1497,145 @@
 	background: var(--md-surface-container-highest);
 	color: var(--md-on-surface-variant);
 }
+
+/* Sheet drawer & blurred overlay slide animations */
+@keyframes sheet-overlay-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes sheet-overlay-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes sheet-slide-in-right {
+	from {
+		transform: translate3d(100%, 0, 0);
+	}
+	to {
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes sheet-slide-out-right {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(100%, 0, 0);
+	}
+}
+
+@keyframes sheet-slide-in-left {
+	from {
+		transform: translate3d(-100%, 0, 0);
+	}
+	to {
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes sheet-slide-out-left {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(-100%, 0, 0);
+	}
+}
+
+@keyframes sheet-slide-in-top {
+	from {
+		transform: translate3d(0, -100%, 0);
+	}
+	to {
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes sheet-slide-out-top {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(0, -100%, 0);
+	}
+}
+
+@keyframes sheet-slide-in-bottom {
+	from {
+		transform: translate3d(0, 100%, 0);
+	}
+	to {
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes sheet-slide-out-bottom {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(0, 100%, 0);
+	}
+}
+
+[data-slot="sheet-overlay"][data-state="open"] {
+	animation: sheet-overlay-in 240ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+[data-slot="sheet-overlay"][data-state="closed"] {
+	animation: sheet-overlay-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+[data-slot="sheet-content"] {
+	will-change: transform;
+}
+
+[data-slot="sheet-content"][data-side="right"][data-state="open"] {
+	animation: sheet-slide-in-right 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="right"][data-state="closed"] {
+	animation: sheet-slide-out-right 220ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="left"][data-state="open"] {
+	animation: sheet-slide-in-left 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="left"][data-state="closed"] {
+	animation: sheet-slide-out-left 220ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="top"][data-state="open"] {
+	animation: sheet-slide-in-top 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="top"][data-state="closed"] {
+	animation: sheet-slide-out-top 200ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="bottom"][data-state="open"] {
+	animation: sheet-slide-in-bottom 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-slot="sheet-content"][data-side="bottom"][data-state="closed"] {
+	animation: sheet-slide-out-bottom 200ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-slot="sheet-overlay"],
+	[data-slot="sheet-content"] {
+		animation-duration: 1ms !important;
+	}
+}

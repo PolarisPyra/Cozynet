@@ -56,11 +56,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { UserRole } from "@/app/shared/types"
 import { api } from "@/app/shared/utils"
+import { PERMISSION_GAMES, type PermissionGameKey } from "@/app/shared/utils/permissions"
 import { DIANA_ROLE_SLUGS, RESTRICTION_SCOPE_LABELS } from "@/app/shared/utils/rbac"
 
 import { InlineRolePicker } from "../components/inline-role-picker"
@@ -159,6 +161,7 @@ const AdminUsers = () => {
 	const queryClient = useQueryClient()
 	const [inspectedUserId, setInspectedUserId] = useState<number | null>(null)
 	const [inspectorTab, setInspectorTab] = useState<UserInspectorTab>("overview")
+	const [inspectorGame, setInspectorGame] = useState<PermissionGameKey | null>(null)
 	const [deletingUser, setDeletingUser] = useState<UserWithDetails | null>(null)
 	const [pruneDialogOpen, setPruneDialogOpen] = useState(false)
 	const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -250,8 +253,13 @@ const AdminUsers = () => {
 		})
 	}
 
-	const openInspector = (userId: number, tab: UserInspectorTab = "overview") => {
+	const openInspector = (
+		userId: number,
+		tab: UserInspectorTab = "overview",
+		game: PermissionGameKey | null = null
+	) => {
 		setInspectorTab(tab)
+		setInspectorGame(game)
 		setInspectedUserId(userId)
 	}
 
@@ -463,14 +471,16 @@ const AdminUsers = () => {
 				<div ref={containerRef} className="bg-surface-container-low flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px]">
 					<div className="min-h-0 flex-1 overflow-auto">
 						{isLoading ? (
-							<Table containerClassName="rounded-none bg-transparent" className="min-w-[1060px]">
+							<Table containerClassName="rounded-none bg-transparent" className="min-w-[1240px]">
 								<TableHeader>
 									<TableRow>
 										{canBulkAct && <TableHead className="w-10" />}
 										<TableHead className="w-16">ID</TableHead>
 										<TableHead>User</TableHead>
+										<TableHead>Games</TableHead>
 										<TableHead>Standing</TableHead>
-										<TableHead>Roles &amp; Rules</TableHead>
+										<TableHead>Role</TableHead>
+										<TableHead>Rules</TableHead>
 										<TableHead>Created</TableHead>
 										<TableHead>Last Active</TableHead>
 										<TableHead>Arcades</TableHead>
@@ -490,13 +500,19 @@ const AdminUsers = () => {
 												<Skeleton className="h-5 w-10" />
 											</TableCell>
 											<TableCell>
-												<Skeleton className="h-5 w-32" />
+												<Skeleton className="h-5 w-28" />
+											</TableCell>
+											<TableCell>
+												<Skeleton className="h-5 w-36" />
 											</TableCell>
 											<TableCell>
 												<Skeleton className="h-5 w-20" />
 											</TableCell>
 											<TableCell>
-												<Skeleton className="h-5 w-28" />
+												<Skeleton className="h-5 w-24" />
+											</TableCell>
+											<TableCell>
+												<Skeleton className="h-5 w-12" />
 											</TableCell>
 											<TableCell>
 												<Skeleton className="h-5 w-20" />
@@ -518,7 +534,7 @@ const AdminUsers = () => {
 								</TableBody>
 							</Table>
 						) : (
-							<Table containerClassName="rounded-none bg-transparent" className="min-w-[1060px]">
+							<Table containerClassName="rounded-none bg-transparent" className="min-w-[1240px]">
 								<TableHeader>
 									<TableRow>
 										{canBulkAct && (
@@ -532,8 +548,10 @@ const AdminUsers = () => {
 										)}
 										<TableHead className="w-16">ID</TableHead>
 										<TableHead>User</TableHead>
+										<TableHead>Games</TableHead>
 										<TableHead>Standing</TableHead>
-										<TableHead>Roles &amp; Rules</TableHead>
+										<TableHead>Role</TableHead>
+										<TableHead>Rules</TableHead>
 										<TableHead>Created</TableHead>
 										<TableHead>Last Active</TableHead>
 										<TableHead>Arcades</TableHead>
@@ -545,7 +563,7 @@ const AdminUsers = () => {
 									{paginatedUsers.length === 0 ? (
 										<TableRow>
 											<TableCell
-												colSpan={canBulkAct ? 10 : 9}
+												colSpan={canBulkAct ? 12 : 11}
 												className="text-on-surface-variant py-10 text-center text-sm"
 											>
 												No users match the current filters.
@@ -556,13 +574,17 @@ const AdminUsers = () => {
 											const banned = isUserBanned(user)
 											const locked = isUserLocked(user)
 											const activeRestr = user.activeRestrictions ?? []
-											const gameHandles = [
-												user.gameUsernames.chunithm && `CHU: ${user.gameUsernames.chunithm}`,
-												user.gameUsernames.ongeki && `ONG: ${user.gameUsernames.ongeki}`,
-												user.gameUsernames.maimaidx && `MAI: ${user.gameUsernames.maimaidx}`,
-												user.gameUsernames.idac && `IDAC: ${user.gameUsernames.idac}`,
-												user.gameUsernames.popn && `POPN: ${user.gameUsernames.popn}`
-											].filter(Boolean)
+											const gameEntries = (
+												[
+													{ key: "chunithm", label: PERMISSION_GAMES.chunithm.label, handle: user.gameUsernames.chunithm },
+													{ key: "ongeki", label: PERMISSION_GAMES.ongeki.label, handle: user.gameUsernames.ongeki },
+													{ key: "maimaidx", label: PERMISSION_GAMES.maimaidx.label, handle: user.gameUsernames.maimaidx },
+													{ key: "idac", label: PERMISSION_GAMES.idac.label, handle: user.gameUsernames.idac },
+													{ key: "popn", label: PERMISSION_GAMES.popn.label, handle: user.gameUsernames.popn }
+												] as const
+											).filter((entry): entry is { key: PermissionGameKey; label: string; handle: string } =>
+												Boolean(entry.handle)
+											)
 
 											return (
 												<TableRow key={user.id} data-state={selectedIds.has(user.id) ? "selected" : undefined}>
@@ -582,22 +604,39 @@ const AdminUsers = () => {
 														<button
 															type="button"
 															onClick={() => openInspector(user.id, "overview")}
-															className="group text-left focus:outline-none"
+															className="font-display text-on-surface hover:text-primary max-w-[180px] truncate text-left text-sm leading-none font-semibold transition-colors focus:outline-none"
 														>
-															<div className="font-display text-on-surface group-hover:text-primary text-sm font-semibold transition-colors">
-																{user.username || (
-																	<span className="text-on-surface-variant font-normal">User #{user.id}</span>
-																)}
-															</div>
-															{gameHandles.length > 0 && (
-																<div className="text-on-surface-variant max-w-[240px] truncate text-[11px]">
-																	{gameHandles.join(" · ")}
-																</div>
+															{user.username || (
+																<span className="text-on-surface-variant font-normal">User #{user.id}</span>
 															)}
 														</button>
 													</TableCell>
 													<TableCell>
-														<div className="flex flex-wrap items-center gap-1">
+														{gameEntries.length > 0 ? (
+															<div className="flex flex-nowrap items-center gap-1">
+																{gameEntries.map(entry => (
+																	<Tooltip key={entry.key}>
+																		<TooltipTrigger asChild>
+																			<button
+																				type="button"
+																				onClick={() => openInspector(user.id, "profiles", entry.key)}
+																				className="bg-surface-container-highest text-on-surface-variant hover:bg-secondary-container hover:text-on-secondary-container inline-flex h-5.5 cursor-pointer items-center rounded-full px-2.5 text-[10px] leading-none font-semibold whitespace-nowrap transition-colors focus:outline-none"
+																			>
+																				{entry.label}
+																			</button>
+																		</TooltipTrigger>
+																		<TooltipContent side="top" sideOffset={6}>
+																			{entry.handle}
+																		</TooltipContent>
+																	</Tooltip>
+																))}
+															</div>
+														) : (
+															<span className="text-on-surface-variant text-xs">None</span>
+														)}
+													</TableCell>
+													<TableCell>
+														<div className="flex flex-nowrap items-center gap-1">
 															{banned && (
 																<button
 																	type="button"
@@ -605,10 +644,9 @@ const AdminUsers = () => {
 																	className="cursor-pointer"
 																>
 																	<Badge
-																		variant="destructive"
-																		className="h-5.5 gap-1 rounded-md px-2 text-[11px] font-bold"
+																		variant="outline"
+																		className="h-6 rounded-full border-red-700/80 bg-red-900 px-2.5 text-[11px] leading-none font-semibold text-white"
 																	>
-																		<ShieldSlashIcon className="size-3.5" />
 																		Banned
 																	</Badge>
 																</button>
@@ -621,10 +659,9 @@ const AdminUsers = () => {
 																	title={activeRestr.map(r => r.reason).join("; ")}
 																>
 																	<Badge
-																		variant="destructive"
-																		className="h-5.5 gap-1 rounded-md px-2 text-[11px] font-bold"
+																		variant="outline"
+																		className="h-6 rounded-full border-red-700/80 bg-red-900 px-2.5 text-[11px] leading-none font-semibold text-white"
 																	>
-																		<ProhibitIcon className="size-3.5" />
 																		{activeRestr.length === 1
 																			? (RESTRICTION_SCOPE_LABELS[activeRestr[0].scope]?.label ??
 																				activeRestr[0].scope)
@@ -634,10 +671,9 @@ const AdminUsers = () => {
 															)}
 															{locked && (
 																<Badge
-																	variant="secondary"
-																	className="bg-warning/15 text-warning h-5.5 gap-1 rounded-md px-2 text-[11px] font-bold"
+																	variant="outline"
+																	className="h-6 rounded-full border-amber-700/80 bg-amber-900 px-2.5 text-[11px] leading-none font-semibold text-white"
 																>
-																	<LockSimpleIcon className="size-3.5" />
 																	Locked
 																</Badge>
 															)}
@@ -647,36 +683,38 @@ const AdminUsers = () => {
 														</div>
 													</TableCell>
 													<TableCell>
-														<div className="flex flex-wrap items-center gap-1.5">
-															<InlineRolePicker
-																userId={user.id}
-																username={user.username}
-																userRoles={
-																	user.roles && user.roles.length > 0
-																		? user.roles
-																		: [user.permissions === UserRole.Admin ? "admin" : "member"]
-																}
-																userMaxRank={user.maxRank ?? (user.permissions === UserRole.Admin ? 80 : 0)}
-																allRoles={allRoles}
-																onOpenFullAccess={() => openInspector(user.id, "access")}
-															/>
-															{(user.versionPermissionCount ?? 0) > 0 && (
-																<button
-																	type="button"
-																	onClick={() => openInspector(user.id, "versions")}
-																	className="focus-visible:ring-primary/50 rounded-md focus:outline-none focus-visible:ring-2"
-																	title="Manage version rules"
+														<InlineRolePicker
+															userId={user.id}
+															username={user.username}
+															userRoles={
+																user.roles && user.roles.length > 0
+																	? user.roles
+																	: [user.permissions === UserRole.Admin ? "admin" : "member"]
+															}
+															userMaxRank={user.maxRank ?? (user.permissions === UserRole.Admin ? 80 : 0)}
+															allRoles={allRoles}
+															onOpenFullAccess={() => openInspector(user.id, "access")}
+														/>
+													</TableCell>
+													<TableCell>
+														{(user.versionPermissionCount ?? 0) > 0 ? (
+															<button
+																type="button"
+																onClick={() => openInspector(user.id, "versions")}
+																className="focus-visible:ring-primary/50 rounded-full focus:outline-none focus-visible:ring-2"
+																title="Manage version rules"
+															>
+																<Badge
+																	variant="outline"
+																	className="bg-surface-container-highest text-on-surface hover:bg-secondary-container hover:text-on-secondary-container h-6 cursor-pointer gap-1 rounded-full px-2.5 text-[11px] leading-none font-semibold tabular-nums transition-colors"
 																>
-																	<Badge
-																		variant="outline"
-																		className="hover:bg-surface-container-high h-5.5 cursor-pointer gap-1 rounded-md px-1.5 text-[11px] font-semibold tabular-nums transition-colors"
-																	>
-																		<KeyIcon className="size-3" />
-																		{user.versionPermissionCount}
-																	</Badge>
-																</button>
-															)}
-														</div>
+																	<KeyIcon className="size-3 shrink-0" />
+																	{user.versionPermissionCount}
+																</Badge>
+															</button>
+														) : (
+															<span className="text-on-surface-variant text-xs">None</span>
+														)}
 													</TableCell>
 													<TableCell
 														className="text-on-surface-variant text-xs tabular-nums"
@@ -865,7 +903,12 @@ const AdminUsers = () => {
 			<UserInspectorSheet
 				userId={inspectedUserId}
 				activeTab={inspectorTab}
-				onTabChange={setInspectorTab}
+				onTabChange={tab => {
+					setInspectorTab(tab)
+					if (tab !== "profiles") setInspectorGame(null)
+				}}
+				selectedGame={inspectorGame}
+				onSelectGame={setInspectorGame}
 				onClose={() => setInspectedUserId(null)}
 			/>
 

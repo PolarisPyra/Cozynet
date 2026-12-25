@@ -5,10 +5,8 @@ import {
 	ArrowsLeftRightIcon,
 	BinaryIcon,
 	BuildingsIcon,
-	DesktopIcon,
 	MagnifyingGlassIcon,
 	PasswordIcon,
-	ProhibitIcon,
 	ShuffleIcon,
 	SlidersHorizontalIcon,
 	XIcon
@@ -16,6 +14,7 @@ import {
 import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"
+import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
@@ -32,6 +31,8 @@ import { Input } from "@/app/shared/components/ui/input"
 import { Label } from "@/app/shared/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+import { usePagination } from "@/app/shared/hooks/use-pagination"
+import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { api } from "@/app/shared/utils"
 
@@ -126,6 +127,20 @@ const AdminArcades = () => {
 			)
 		})
 	}, [arcades, search, rulesFilter, statusFilter, assignmentFilter])
+
+	const { containerRef, pageSize } = useViewportTable({
+		rowHeight: 58,
+		headerHeight: 64,
+		minRows: 5,
+		fallback: 10
+	})
+
+	const {
+		page,
+		setPage,
+		totalPages,
+		paged: paginatedArcades
+	} = usePagination(filteredArcades, pageSize, [search, rulesFilter, statusFilter, assignmentFilter])
 
 	const generatePcbidMutation = useMutation({
 		mutationFn: async (payload: { userId: number; pcbid: string }) => {
@@ -341,7 +356,10 @@ const AdminArcades = () => {
 					)}
 				</div>
 
-				<div className="bg-surface-container-low flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px]">
+				<div
+					ref={containerRef}
+					className="bg-surface-container-low flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px]"
+				>
 					<div className="min-h-0 flex-1 overflow-auto">
 						{isLoading ? (
 							<div className="flex h-48 items-center justify-center">
@@ -363,25 +381,25 @@ const AdminArcades = () => {
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{filteredArcades.length === 0 ? (
+									{paginatedArcades.length === 0 ? (
 										<TableRow>
 											<TableCell colSpan={7} className="text-on-surface-variant py-10 text-center text-sm">
 												No arcades or machines found.
 											</TableCell>
 										</TableRow>
 									) : (
-										filteredArcades.map(arcade => {
+										paginatedArcades.map(arcade => {
 											const mr = arcade.machineRestriction
 											return (
 												<TableRow key={`${arcade.id}-${arcade.machineId}`}>
 													<TableCell>
-														<div className="flex items-center gap-2">
+														<div className="flex max-w-[260px] items-center gap-2">
 															<BuildingsIcon className="text-primary size-4 shrink-0" />
-															<div>
-																<div className="font-display text-on-surface text-sm font-semibold">
+															<div className="min-w-0">
+																<div className="font-display text-on-surface truncate text-sm leading-tight font-semibold">
 																	{getArcadeLabel(arcade)}
 																</div>
-																<div className="text-on-surface-variant font-mono text-[11px]">
+																<div className="text-on-surface-variant truncate font-mono text-[11px] leading-tight">
 																	Arcade #{arcade.id} · Machine #{arcade.machineId}
 																</div>
 															</div>
@@ -402,13 +420,17 @@ const AdminArcades = () => {
 													</TableCell>
 													<TableCell>
 														{mr?.isDisabled ? (
-															<Badge variant="destructive" className="h-5.5 gap-1 rounded-md text-[11px]">
-																<ProhibitIcon className="size-3.5" />
+															<Badge
+																variant="outline"
+																className="h-6 rounded-full border-red-700/80 bg-red-900 px-2.5 text-[11px] leading-none font-semibold text-white"
+															>
 																Disabled
 															</Badge>
 														) : mr?.maxRomVersion ? (
-															<Badge variant="secondary" className="h-5.5 gap-1 rounded-md font-mono text-[11px]">
-																<DesktopIcon className="size-3.5" />
+															<Badge
+																variant="outline"
+																className="h-6 rounded-full border-blue-700/80 bg-blue-900 px-2.5 font-mono text-[11px] leading-none font-semibold text-white"
+															>
 																ROM &le; {mr.maxRomVersion}
 															</Badge>
 														) : (
@@ -417,7 +439,10 @@ const AdminArcades = () => {
 													</TableCell>
 													<TableCell>
 														{arcade.versionRules.length > 0 ? (
-															<Badge variant="outline" className="h-5.5 rounded-md font-mono text-[11px]">
+															<Badge
+																variant="outline"
+																className="bg-surface-container-highest text-on-surface h-6 rounded-full px-2.5 font-mono text-[11px] leading-none"
+															>
 																{arcade.versionRules.length} rule{arcade.versionRules.length === 1 ? "" : "s"}
 															</Badge>
 														) : (
@@ -463,6 +488,8 @@ const AdminArcades = () => {
 						)}
 					</div>
 				</div>
+
+				<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
 			</Body>
 
 			<ArcadeRulesDialog

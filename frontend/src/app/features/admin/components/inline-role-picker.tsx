@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { CaretDownIcon, ShieldCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import { CaretDownIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
 
 import {
 	type AdminRoleDefinition,
@@ -56,14 +56,13 @@ export function InlineRolePicker({
 	}
 
 	const badges = (
-		<span className="inline-flex flex-wrap items-center gap-1">
+		<span className="inline-flex flex-nowrap items-center gap-1">
 			{effectiveRoles.map(roleSlug => (
 				<Badge
 					key={roleSlug}
 					variant="outline"
-					className={`h-5.5 gap-1 rounded-md px-2 text-[11px] font-bold capitalize ${ROLE_BADGE_STYLES[roleSlug] ?? ""}`}
+					className={`h-6 min-w-[82px] justify-center rounded-full px-2.5 text-[11px] leading-none font-semibold capitalize ${ROLE_BADGE_STYLES[roleSlug] ?? ""}`}
 				>
-					{(roleSlug === "owner" || roleSlug === "admin") && <ShieldCheckIcon className="size-3.5" />}
 					{roleSlug}
 				</Badge>
 			))}
@@ -75,10 +74,11 @@ export function InlineRolePicker({
 			<button
 				type="button"
 				onClick={onOpenFullAccess}
-				className="focus-visible:ring-primary/50 inline-flex items-center gap-1 rounded-md text-left transition-opacity hover:opacity-85 focus:outline-none focus-visible:ring-2"
+				className="focus-visible:ring-primary/50 -m-1 inline-flex items-center gap-1 rounded-lg p-1 text-left transition-opacity hover:opacity-85 focus:outline-none focus-visible:ring-2"
 				title="View roles & access"
 			>
 				{badges}
+				<span className="size-3.5 shrink-0" aria-hidden="true" />
 			</button>
 		)
 	}

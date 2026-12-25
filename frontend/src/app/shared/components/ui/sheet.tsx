@@ -25,10 +25,7 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
 	return (
 		<SheetPrimitive.Overlay
 			data-slot="sheet-overlay"
-			className={cn(
-				"data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px]",
-				className
-			)}
+			className={cn("fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px]", className)}
 			{...props}
 		/>
 	)
@@ -47,16 +44,15 @@ function SheetContent({
 			<SheetOverlay />
 			<SheetPrimitive.Content
 				data-slot="sheet-content"
+				data-side={side}
 				className={cn(
-					"bg-surface-container-low text-on-surface data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-2xl transition ease-out data-[state=closed]:duration-200 data-[state=open]:duration-300",
+					"bg-surface-container-low text-on-surface fixed z-50 flex flex-col gap-4 shadow-2xl",
 					side === "right" &&
-						"data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right top-0 right-0 bottom-auto h-[var(--visual-viewport-height,100svh)] max-h-[var(--visual-viewport-height,100svh)] w-3/4 overflow-hidden rounded-l-[28px] sm:max-w-sm",
+						"top-0 right-0 bottom-auto h-[var(--visual-viewport-height,100svh)] max-h-[var(--visual-viewport-height,100svh)] w-3/4 overflow-hidden rounded-l-[28px] sm:max-w-sm",
 					side === "left" &&
-						"data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left top-0 bottom-auto left-0 h-[var(--visual-viewport-height,100svh)] max-h-[var(--visual-viewport-height,100svh)] w-3/4 overflow-hidden rounded-r-[28px] sm:max-w-sm",
-					side === "top" &&
-						"data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto rounded-b-[28px]",
-					side === "bottom" &&
-						"data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto rounded-t-[28px]",
+						"top-0 bottom-auto left-0 h-[var(--visual-viewport-height,100svh)] max-h-[var(--visual-viewport-height,100svh)] w-3/4 overflow-hidden rounded-r-[28px] sm:max-w-sm",
+					side === "top" && "inset-x-0 top-0 h-auto rounded-b-[28px]",
+					side === "bottom" && "inset-x-0 bottom-0 h-auto rounded-t-[28px]",
 					className
 				)}
 				{...props}
