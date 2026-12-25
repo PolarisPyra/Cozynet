@@ -1,5 +1,7 @@
 # Cozynet monorepo
 
+@./AGENTS.md
+
 - `backend/`: Diana, the Go/PostgreSQL game server (port of ARTEMiS). See `backend/CLAUDE.md`.
 - `frontend/`: Cozynet, a Hono API and React SPA that reads the backend's database. See `frontend/CLAUDE.md`.
 - `docs/deployment.md`: fresh VPS setup. `docs/ci-cd.md`: GitHub Actions.
