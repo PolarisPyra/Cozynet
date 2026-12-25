@@ -89,16 +89,10 @@ export default defineConfig(({ mode }) => {
 			phosphorIcons(path.resolve(import.meta.dirname, "./src")),
 			tailwindcss(),
 			webUpdateNotice({
-				hiddenDefaultNotification: false,
+				hiddenDefaultNotification: true,
 				checkInterval: 60 * 1000,
 				checkImmediately: true,
 				checkOnLoadFileError: true,
-				notificationProps: {
-					title: "Site Update Available",
-					description: "A new version is available. Please refresh to update.",
-					buttonText: "Update Now",
-					dismissButtonText: "Later"
-				},
 				// Add this to reduce console noise in production
 				logVersion: isDev
 			})

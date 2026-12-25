@@ -7,6 +7,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom
 
 import { useIsAdmin } from "@/app/features/admin/hooks"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
+import { SiteUpdateToast } from "@/app/shared/components/common/site-update-toast"
 import { Toaster } from "@/app/shared/components/ui/sonner"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { startSession } from "@/app/shared/hooks/auth/remembered-session"
@@ -185,6 +186,7 @@ const app = (
 				<ThemeProvider>
 					<VisualViewportHeightUpdater />
 					<Toaster />
+					<SiteUpdateToast />
 					<Suspense
 						fallback={
 							<PageLoader fullScreen />
