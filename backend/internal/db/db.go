@@ -114,14 +114,24 @@ type Querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
+type txKey struct{}
+
+// querier returns the active transaction attached to ctx by InTx, or the pool.
+func (d *DB) querier(ctx context.Context) Querier {
+	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok && tx != nil {
+		return tx
+	}
+	return d.Pool
+}
+
 // Query runs a SELECT and returns all rows.
 func (d *DB) Query(ctx context.Context, sql string, args ...any) ([]Row, error) {
-	return query(ctx, d.Pool, sql, args...)
+	return query(ctx, d.querier(ctx), sql, args...)
 }
 
 // QueryOne returns the first row or nil.
 func (d *DB) QueryOne(ctx context.Context, sql string, args ...any) (Row, error) {
-	rows, err := query(ctx, d.Pool, sql, args...)
+	rows, err := query(ctx, d.querier(ctx), sql, args...)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -130,7 +140,7 @@ func (d *DB) QueryOne(ctx context.Context, sql string, args ...any) (Row, error)
 
 // Exec runs a statement and returns the affected row count.
 func (d *DB) Exec(ctx context.Context, sql string, args ...any) (int64, error) {
-	tag, err := d.Pool.Exec(ctx, sql, normArgs(args)...)
+	tag, err := d.querier(ctx).Exec(ctx, sql, normArgs(args)...)
 	if err != nil {
 		return 0, err
 	}
@@ -288,4 +298,32 @@ func IsUniqueViolation(err error) bool {
 // Tx runs fn inside a transaction.
 func (d *DB) Tx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, d.Pool, fn)
+}
+
+// InTx runs fn inside a transaction attached to the context so every DB method
+// called with that context shares the transaction. Nested calls use a
+// savepoint. If the transaction rolls back, any SkipUnchanged cache on ctx is
+// invalidated so uncommitted writes are not remembered.
+func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	if d == nil || d.Pool == nil {
+		return fn(ctx)
+	}
+	var skip *Skip
+	var snap skipSnapshot
+	if skip = skipFrom(ctx); skip != nil {
+		snap = skip.snapshot()
+	}
+	run := func(tx pgx.Tx) error {
+		return fn(context.WithValue(ctx, txKey{}, tx))
+	}
+	var err error
+	if parent, ok := ctx.Value(txKey{}).(pgx.Tx); ok && parent != nil {
+		err = pgx.BeginFunc(ctx, parent, run)
+	} else {
+		err = pgx.BeginFunc(ctx, d.Pool, run)
+	}
+	if err != nil && skip != nil {
+		skip.rollback(snap)
+	}
+	return err
 }

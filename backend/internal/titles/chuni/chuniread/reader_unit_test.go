@@ -2,6 +2,7 @@ package chuniread
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -10,8 +11,18 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/PolarisPyra/Cozynet/backend/internal/title"
 )
+
+func TestReadRejectsNegativeVersion(t *testing.T) {
+	err := Read(context.Background(), &title.Env{}, nil, title.ReaderArgs{Version: -1})
+	if err == nil || !strings.Contains(err.Error(), "invalid chunithm version -1") {
+		t.Fatalf("Read(version=-1) = %v, want invalid chunithm version -1", err)
+	}
+}
 
 func TestPyInt(t *testing.T) {
 	good := map[string]int64{"0": 0, " 12 ": 12, "-7": -7, "+3": 3, "1_000": 1000, "\t5\n": 5}

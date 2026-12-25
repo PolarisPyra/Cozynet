@@ -46,6 +46,23 @@ func (s *Skip) Counts() (created, changed, same int) {
 	return s.created, s.changed, s.same
 }
 
+type skipSnapshot struct {
+	created, changed, same int
+}
+
+func (s *Skip) snapshot() skipSnapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return skipSnapshot{s.created, s.changed, s.same}
+}
+
+func (s *Skip) rollback(snap skipSnapshot) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tables = map[string]map[string]knownRow{}
+	s.created, s.changed, s.same = snap.created, snap.changed, snap.same
+}
+
 // Count adds rows the caller itself wrote or skipped.
 func Count(ctx context.Context, created, changed, same int) {
 	if s := skipFrom(ctx); s != nil {

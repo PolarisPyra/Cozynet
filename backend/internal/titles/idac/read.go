@@ -83,40 +83,42 @@ func readProfile(ctx context.Context, d *Data, log *logging.Logger, path, access
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
-	uid, ok := d.Card.GetUserIdFromCard(ctx, accessCode)
-	if !ok {
-		if uid, ok = d.User.CreateUser(ctx, nil, nil, nil, nil, 1); !ok {
-			return errors.New("could not create a user")
-		}
-		if _, ok = d.Card.CreateCard(ctx, uid, accessCode); !ok {
-			return errors.New("could not register the access code")
-		}
-		log.Infof("Created user %d for the access code", uid)
-	}
-	failed := 0
-	for _, table := range tables.Keys() {
-		_, known := db.Lookup(table)
-		if !known || !strings.HasPrefix(table, "idac_profile") && !strings.HasPrefix(table, "idac_user_") {
-			log.Warnf("Unknown table %s, skipped", table)
-			continue
-		}
-		rows := tables.Objs(table)
-		if o := tables.Obj(table); o != nil {
-			rows = []*jsonx.Obj{o}
-		}
-		saved := 0
-		for _, r := range rows {
-			if d.Put(ctx, table, uid, r) {
-				saved++
+	return d.DB.InTx(ctx, func(ctx context.Context) error {
+		uid, ok := d.Card.GetUserIdFromCard(ctx, accessCode)
+		if !ok {
+			if uid, ok = d.User.CreateUser(ctx, nil, nil, nil, nil, 1); !ok {
+				return errors.New("could not create a user")
 			}
+			if _, ok = d.Card.CreateCard(ctx, uid, accessCode); !ok {
+				return errors.New("could not register the access code")
+			}
+			log.Infof("Created user %d for the access code", uid)
 		}
-		failed += len(rows) - saved
-		log.Infof("%s: imported %d of %d rows", table, saved, len(rows))
-	}
-	if failed > 0 {
-		return fmt.Errorf("%d rows were not imported", failed)
-	}
-	return nil
+		failed := 0
+		for _, table := range tables.Keys() {
+			_, known := db.Lookup(table)
+			if !known || !strings.HasPrefix(table, "idac_profile") && !strings.HasPrefix(table, "idac_user_") {
+				log.Warnf("Unknown table %s, skipped", table)
+				continue
+			}
+			rows := tables.Objs(table)
+			if o := tables.Obj(table); o != nil {
+				rows = []*jsonx.Obj{o}
+			}
+			saved := 0
+			for _, r := range rows {
+				if d.Put(ctx, table, uid, r) {
+					saved++
+				}
+			}
+			failed += len(rows) - saved
+			log.Infof("%s: imported %d of %d rows", table, saved, len(rows))
+		}
+		if failed > 0 {
+			return fmt.Errorf("%d rows were not imported", failed)
+		}
+		return nil
+	})
 }
 
 // readTimeRelease finds the time release data below dir (or the one file dir
@@ -129,45 +131,47 @@ func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir str
 		return err
 	}
 	found := 0
-	err = filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		m := reTimeRelease.FindStringSubmatch(e.Name())
-		ver, number, released := releasedName(e.Name())
-		if m == nil && !released || e.IsDir() {
-			return nil
-		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		var data *jsonx.Obj
-		if released {
-			data, err = parseReleased(raw)
-		} else {
-			if ver = release; m[1] != "" {
-				ver, _ = strconv.Atoi(m[1])
+	err = d.InTx(ctx, func(ctx context.Context) error {
+		return filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
-			number, data, err = parseTimeRelease(raw)
-		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-		found++
-		have, err := d.QueryOne(ctx, `SELECT "number" FROM idac_static_data WHERE kind = 'timerelease' AND "version" = $1`, ver)
-		if err != nil {
-			return err
-		}
-		if have != nil && have.Int("number") > number {
-			log.Infof("Time release data for %d.%02d: kept number %d, %s is older (%d)", ver/100, ver%100, have.Int("number"), e.Name(), number)
+			m := reTimeRelease.FindStringSubmatch(e.Name())
+			ver, number, released := releasedName(e.Name())
+			if m == nil && !released || e.IsDir() {
+				return nil
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			var data *jsonx.Obj
+			if released {
+				data, err = parseReleased(raw)
+			} else {
+				if ver = release; m[1] != "" {
+					ver, _ = strconv.Atoi(m[1])
+				}
+				number, data, err = parseTimeRelease(raw)
+			}
+			if err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			found++
+			have, err := d.QueryOne(ctx, `SELECT "number" FROM idac_static_data WHERE kind = 'timerelease' AND "version" = $1`, ver)
+			if err != nil {
+				return err
+			}
+			if have != nil && have.Int("number") > number {
+				log.Infof("Time release data for %d.%02d: kept number %d, %s is older (%d)", ver/100, ver%100, have.Int("number"), e.Name(), number)
+				return nil
+			}
+			if _, err := d.UpsertE(ctx, "idac_static_data", jsonx.O("kind", "timerelease", "version", ver, "number", number, "data", data), nil); err != nil {
+				return err
+			}
+			log.Infof("Time release data for %d.%02d (number %d)", ver/100, ver%100, number)
 			return nil
-		}
-		if _, err := d.UpsertE(ctx, "idac_static_data", jsonx.O("kind", "timerelease", "version", ver, "number", number, "data", data), nil); err != nil {
-			return err
-		}
-		log.Infof("Time release data for %d.%02d (number %d)", ver/100, ver%100, number)
-		return nil
+		})
 	})
 	if err == nil && found == 0 {
 		err = fmt.Errorf("no TimeReleaseData*.bin or <date>_timeRelease_v<version>.json in %s", dir)

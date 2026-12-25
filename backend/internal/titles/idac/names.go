@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
@@ -91,7 +89,7 @@ type nameTable struct {
 // rows in the tables that differ from the game.
 func saveNames(ctx context.Context, d *db.DB, log *logging.Logger, version int, tables []*nameTable) error {
 	bar := progress.From(ctx)
-	return d.Tx(ctx, func(tx pgx.Tx) error {
+	return d.InTx(ctx, func(ctx context.Context) error {
 		bar.SetTotal(len(tables))
 		for _, t := range tables {
 			if len(t.rows) == 0 {
@@ -124,11 +122,11 @@ func saveNames(ctx context.Context, d *db.DB, log *logging.Logger, version int, 
 				bar.Add(1)
 				continue
 			}
-			if _, err := tx.Exec(ctx, "DELETE FROM "+table+" WHERE version = $1", version); err != nil {
+			if _, err := d.Exec(ctx, "DELETE FROM "+table+" WHERE version = $1", version); err != nil {
 				return fmt.Errorf("%s: %w", table, err)
 			}
 			// One statement per table, as every round trip counts with --ssh.
-			_, err = tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %s (version, %s)
+			_, err = d.Exec(ctx, fmt.Sprintf(`INSERT INTO %s (version, %s)
 				SELECT $1, %s FROM jsonb_populate_recordset(NULL::%s, $2::text::jsonb)`,
 				table, list, list, table), version, jsonx.Dumps(t.rows))
 			if err != nil {

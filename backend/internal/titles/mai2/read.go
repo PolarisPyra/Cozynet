@@ -101,25 +101,30 @@ func (r *reader) read(ctx context.Context) error {
 		r.disable = slices.Clone(disabledEvents)
 		for _, dir := range dataDirs {
 			r.log.Infof("Read from %s", dir)
-			if err := r.getEvents(ctx, dir+"/event"); err != nil {
-				return err
-			}
-			if err := r.disableEvents(dir+"/information", dir+"/scoreRanking"); err != nil {
-				return err
-			}
-			if err := r.readMusic(ctx, dir+"/music"); err != nil {
-				return err
-			}
-			if err := r.readTickets(ctx, dir+"/ticket"); err != nil {
+			err := r.data.DB.InTx(ctx, func(ctx context.Context) error {
+				if err := r.getEvents(ctx, dir+"/event"); err != nil {
+					return err
+				}
+				if err := r.disableEvents(dir+"/information", dir+"/scoreRanking"); err != nil {
+					return err
+				}
+				if err := r.readMusic(ctx, dir+"/music"); err != nil {
+					return err
+				}
+				return r.readTickets(ctx, dir+"/ticket")
+			})
+			if err != nil {
 				return err
 			}
 			r.extractAssetBundleImages(dir + "/AssetBundleImages")
 		}
 		// At the end, as each takes one statement for all folders.
-		if err := r.data.Static.DisableEvents(ctx, int64(r.version), r.disable); err != nil {
-			return err
-		}
-		return r.data.Static.SetJackets(ctx, r.jackets)
+		return r.data.DB.InTx(ctx, func(ctx context.Context) error {
+			if err := r.data.Static.DisableEvents(ctx, int64(r.version), r.disable); err != nil {
+				return err
+			}
+			return r.data.Static.SetJackets(ctx, r.jackets)
+		})
 	}
 
 	binDir := optDir(r.args.BinDir)
@@ -156,7 +161,9 @@ func (r *reader) read(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := r.readOldEvents(ctx, evt); err != nil {
+		if err := r.data.DB.InTx(ctx, func(ctx context.Context) error {
+			return r.readOldEvents(ctx, evt)
+		}); err != nil {
 			return err
 		}
 		r.readOldMusic(score, txt)

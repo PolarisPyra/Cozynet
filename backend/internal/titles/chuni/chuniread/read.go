@@ -50,14 +50,13 @@ type reader struct {
 
 // Read is ChuniReader(...).read().
 //
-// Python wrapped each data folder in one database transaction; the chunidb
-// store writes through the connection pool, so every insert commits on its
-// own here. Where Python crashed (an exception it did not catch) Read
-// returns an error and stops the import.
+// Each data folder is wrapped in a database transaction, matching Python.
+// Where Python crashed (an exception it did not catch) Read returns an
+// error and stops the import.
 func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.ReaderArgs) error {
 	version := int64(args.Version)
 	n := int64(len(chuniconst.VersionNames))
-	if version >= n || version < -n {
+	if version < 0 || version >= n {
 		log.Errorf("Invalid chunithm version %d", version)
 		return fmt.Errorf("invalid chunithm version %d", version)
 	}
@@ -115,7 +114,12 @@ func (r *reader) read(args title.ReaderArgs) error {
 	}
 	r.bar.SetTotal(total)
 
-	r.readInterface(pictures)
+	if err := r.inTx(func() error {
+		r.readInterface(pictures)
+		return nil
+	}); err != nil {
+		return err
+	}
 
 	for _, dir := range dataDirs {
 		r.log.Infof("Reading DDSImage from %s", dir)
@@ -144,34 +148,49 @@ func (r *reader) read(args title.ReaderArgs) error {
 
 	for _, dir := range dataDirs {
 		r.log.Infof("Read from %s", dir)
-		optID, err := r.readOptInfo(dir)
+		err := r.inTx(func() error {
+			optID, err := r.readOptInfo(dir)
+			if err != nil {
+				return err
+			}
+			steps := []func() error{
+				func() error { return r.readEvents(filepath.Join(dir, "event"), optID) },
+				func() error { return r.readMusic(filepath.Join(dir, "music"), weDiff, optID) },
+				func() error { return r.readCharges(filepath.Join(dir, "chargeItem"), optID) },
+				func() error { return r.readAvatar(filepath.Join(dir, "avatarAccessory"), optID) },
+				func() error { return r.readLoginBonus(dir, optID) },
+				func() error { return r.readNameplate(filepath.Join(dir, "namePlate"), optID) },
+				func() error { return r.readSystemVoice(filepath.Join(dir, "systemVoice"), optID) },
+				func() error { return r.readMapIcon(filepath.Join(dir, "mapIcon"), optID) },
+				func() error { return r.readTrophy(filepath.Join(dir, "trophy"), optID) },
+				func() error { return r.readCharacter(filepath.Join(dir, "chara"), optID) },
+				func() error { return r.readTicket(filepath.Join(dir, "ticket"), optID) },
+				func() error { return r.readSkill(filepath.Join(dir, "skill"), optID) },
+			}
+			if r.version >= chuniconst.VerChunithmXVerse {
+				steps = append(steps, func() error { return r.readStages(filepath.Join(dir, "stage"), optID) })
+			}
+			for _, step := range steps {
+				if err := step(); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return err
 		}
-		steps := []func() error{
-			func() error { return r.readEvents(filepath.Join(dir, "event"), optID) },
-			func() error { return r.readMusic(filepath.Join(dir, "music"), weDiff, optID) },
-			func() error { return r.readCharges(filepath.Join(dir, "chargeItem"), optID) },
-			func() error { return r.readAvatar(filepath.Join(dir, "avatarAccessory"), optID) },
-			func() error { return r.readLoginBonus(dir, optID) },
-			func() error { return r.readNameplate(filepath.Join(dir, "namePlate"), optID) },
-			func() error { return r.readSystemVoice(filepath.Join(dir, "systemVoice"), optID) },
-			func() error { return r.readMapIcon(filepath.Join(dir, "mapIcon"), optID) },
-			func() error { return r.readTrophy(filepath.Join(dir, "trophy"), optID) },
-			func() error { return r.readCharacter(filepath.Join(dir, "chara"), optID) },
-			func() error { return r.readTicket(filepath.Join(dir, "ticket"), optID) },
-			func() error { return r.readSkill(filepath.Join(dir, "skill"), optID) },
-		}
-		if r.version >= chuniconst.VerChunithmXVerse {
-			steps = append(steps, func() error { return r.readStages(filepath.Join(dir, "stage"), optID) })
-		}
-		for _, step := range steps {
-			if err := step(); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
+}
+
+func (r *reader) inTx(fn func() error) error {
+	return r.data.DB.InTx(r.ctx, func(txCtx context.Context) error {
+		prev := r.ctx
+		r.ctx = txCtx
+		defer func() { r.ctx = prev }()
+		return fn()
+	})
 }
 
 // each goes through folders and moves the progress bar on.

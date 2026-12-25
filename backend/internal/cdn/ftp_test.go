@@ -231,6 +231,18 @@ func (f *fakeFTP) serve(c net.Conn) {
 				continue
 			}
 			reply("226 stored")
+		case "DELE":
+			f.mu.Lock()
+			_, ok := f.files[arg]
+			if ok {
+				delete(f.files, arg)
+			}
+			f.mu.Unlock()
+			if !ok {
+				reply("550 not found")
+				continue
+			}
+			reply("250 deleted")
 		case "QUIT":
 			reply("221 bye")
 			return
@@ -317,11 +329,11 @@ func TestSync(t *testing.T) {
 				"jacket/.d.webp.part": "half written",
 			})
 			c := dialFake(t, srv)
-			dry, err := Sync(c, local, "/cdn/chunithm", true, testLog{t}, nil)
+			dry, err := Sync(c, local, "/cdn/chunithm", SyncOptions{DryRun: true}, testLog{t}, nil)
 			if err != nil || dry.Uploaded != 2 || dry.Skipped != 1 || srv.stors != 0 {
 				t.Fatalf("dry run: %+v %v stors=%d", dry, err, srv.stors)
 			}
-			st, err := Sync(c, local, "/cdn/chunithm", false, testLog{t}, nil)
+			st, err := Sync(c, local, "/cdn/chunithm", SyncOptions{}, testLog{t}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -341,7 +353,7 @@ func TestSync(t *testing.T) {
 			defer out.Close()
 			bar := progress.New(out)
 			bar.Start("Uploading")
-			again, err := Sync(c, local, "/cdn/chunithm", false, testLog{t}, bar)
+			again, err := Sync(c, local, "/cdn/chunithm", SyncOptions{}, testLog{t}, bar)
 			bar.Stop()
 			if err != nil || again.Uploaded != 0 || again.Skipped != 3 {
 				t.Fatalf("second run: %+v %v", again, err)
@@ -361,7 +373,7 @@ func TestSyncAbortedUploads(t *testing.T) {
 
 	// One abort: the file is sent again in the same run.
 	srv.abort = 1
-	if st, err := Sync(c, local, "/", false, testLog{t}, nil); err != nil || st.Uploaded != 2 || string(srv.files["/a.webp"]) != "aaaa" {
+	if st, err := Sync(c, local, "/", SyncOptions{}, testLog{t}, nil); err != nil || st.Uploaded != 2 || string(srv.files["/a.webp"]) != "aaaa" {
 		t.Fatalf("%+v %v %q", st, err, srv.files["/a.webp"])
 	}
 
@@ -369,12 +381,61 @@ func TestSyncAbortedUploads(t *testing.T) {
 	// replaces the half file instead of skipping it.
 	delete(srv.files, "/b.webp")
 	srv.abort = 3
-	_, err := Sync(c, local, "/", false, testLog{t}, nil)
+	_, err := Sync(c, local, "/", SyncOptions{}, testLog{t}, nil)
 	if err == nil || !strings.Contains(err.Error(), "426 Connection closed") || string(srv.files["/b.webp"]) != "bb" {
 		t.Fatalf("%v %q", err, srv.files["/b.webp"])
 	}
-	if st, err := Sync(c, local, "/", false, testLog{t}, nil); err != nil || st.Uploaded != 1 || st.Skipped != 1 || string(srv.files["/b.webp"]) != "bbbb" {
+	if st, err := Sync(c, local, "/", SyncOptions{}, testLog{t}, nil); err != nil || st.Uploaded != 1 || st.Skipped != 1 || string(srv.files["/b.webp"]) != "bbbb" {
 		t.Fatalf("%+v %v %q", st, err, srv.files["/b.webp"])
+	}
+}
+
+func TestSyncSmallerAndForce(t *testing.T) {
+	srv := newFakeFTP(t, true)
+	srv.dirs["/cdn"], srv.dirs["/cdn/jacket"] = true, true
+	srv.files["/cdn/jacket/a.webp"] = []byte("larger-lossless-old")
+	srv.files["/cdn/jacket/b.webp"] = []byte("same")
+	local := writeTree(t, map[string]string{
+		"jacket/a.webp": "small", // re-encoded smaller than remote
+		"jacket/b.webp": "diff",  // same byte length, different bytes
+	})
+	c := dialFake(t, srv)
+	st, err := Sync(c, local, "/cdn", SyncOptions{}, testLog{t}, nil)
+	if err != nil || st.Uploaded != 1 || st.Changed != 1 || st.Skipped != 1 {
+		t.Fatalf("smaller re-encode: %+v %v", st, err)
+	}
+	if got := string(srv.files["/cdn/jacket/a.webp"]); got != "small" {
+		t.Fatalf("a.webp = %q, want small", got)
+	}
+	if got := string(srv.files["/cdn/jacket/b.webp"]); got != "same" {
+		t.Fatalf("b.webp overwritten without force: %q", got)
+	}
+
+	// Force re-uploads even same-size files.
+	st, err = Sync(c, local, "/cdn", SyncOptions{Force: true}, testLog{t}, nil)
+	if err != nil || st.Uploaded != 2 || st.Skipped != 0 {
+		t.Fatalf("force: %+v %v", st, err)
+	}
+	if got := string(srv.files["/cdn/jacket/b.webp"]); got != "diff" {
+		t.Fatalf("b.webp after force = %q, want diff", got)
+	}
+}
+
+func TestFTPDelete(t *testing.T) {
+	srv := newFakeFTP(t, false)
+	srv.files["/a.webp"] = []byte("hello")
+	c := dialFake(t, srv)
+	if err := c.Delete("/a.webp"); err != nil {
+		t.Fatalf("Delete existing: %v", err)
+	}
+	if _, ok := srv.files["/a.webp"]; ok {
+		t.Fatal("file still present after Delete")
+	}
+	if err := c.Delete("/missing.webp"); err != nil {
+		t.Fatalf("Delete missing should succeed: %v", err)
+	}
+	if err := c.Delete("/bad\r\nQUIT"); err == nil {
+		t.Fatal("expected CRLF injection in Delete to fail")
 	}
 }
 
@@ -392,7 +453,7 @@ func TestSyncConnections(t *testing.T) {
 				files[fmt.Sprintf("d%d/%d.webp", i%3, i)] = strings.Repeat("x", i*50+1)
 			}
 			c := dialFake(t, srv)
-			st, err := Sync(c, writeTree(t, files), "/cdn", false, testLog{t}, nil)
+			st, err := Sync(c, writeTree(t, files), "/cdn", SyncOptions{}, testLog{t}, nil)
 			if err != nil || st.Uploaded != len(files) {
 				t.Fatalf("%+v %v", st, err)
 			}

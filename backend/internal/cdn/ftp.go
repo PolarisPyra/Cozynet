@@ -30,8 +30,9 @@ type Client struct {
 	opts    Options
 }
 
-// Options configure Dial.
+// Options configure Dial, NewBunny and Open.
 type Options struct {
+	Protocol string // "", "auto", "bunny", "ftp"
 	Host     string
 	Port     int
 	User     string
@@ -40,6 +41,8 @@ type Options struct {
 	Timeout  time.Duration
 	// TLSConfig overrides the default (ServerName = Host); tests use it.
 	TLSConfig *tls.Config
+	// BaseURL overrides https://<Host> for Bunny HTTP; tests use it.
+	BaseURL string
 }
 
 // Dial connects and logs in.
@@ -377,21 +380,39 @@ func (e *ReplyError) Error() string { return fmt.Sprintf("%s: %d %s", e.Cmd, e.C
 // List returns the names in dir (files and folders) with their sizes, -1
 // if the server gives none. A folder that does not exist gives an empty list.
 func (c *Client) List(dir string) (map[string]int64, error) {
-	names := map[string]int64{}
-	read := func(line string, parse func(string) (string, int64)) error {
+	entries, err := c.ListEntries(dir)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]int64, len(entries))
+	for k, e := range entries {
+		names[k] = e.Size
+	}
+	return names, nil
+}
+
+// ListEntries returns the entries in dir with their sizes and directory flag.
+// A folder that does not exist gives an empty map.
+func (c *Client) ListEntries(dir string) (map[string]Entry, error) {
+	entries := map[string]Entry{}
+	read := func(line string, parse func(string) (string, Entry)) error {
 		return c.transfer(line, false, func(dc net.Conn) error {
 			sc := bufio.NewScanner(dc)
 			sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 			for sc.Scan() {
-				if debug && len(names) < 3 {
+				if debug && len(entries) < 3 {
 					fmt.Fprintf(os.Stderr, "ftp data: %q\n", sc.Text())
 				}
-				if n, size := parse(strings.TrimRight(sc.Text(), "\r")); n != "" && n != "." && n != ".." {
-					names[n] = size
+				if n, e := parse(strings.TrimRight(sc.Text(), "\r")); n != "" && n != "." && n != ".." {
+					entries[n] = e
 				}
 			}
 			return sc.Err()
 		})
+	}
+	parseList := func(l string) (string, Entry) {
+		name, size := parseListLine(l)
+		return name, Entry{Size: size, IsDir: strings.HasPrefix(l, "d")}
 	}
 	// Bunny rejects path arguments to MLSD/NLST/LIST (450), so change into
 	// the folder and list it without one. A folder that is missing is empty.
@@ -400,40 +421,44 @@ func (c *Client) List(dir string) (map[string]int64, error) {
 		return nil, err
 	}
 	if code == 550 || code == 450 {
-		return names, nil
+		return entries, nil
 	}
 	if code != 250 {
 		return nil, fmt.Errorf("CWD %s: %d %s", dir, code, msg)
 	}
 	if !c.mlsd {
-		err = read("LIST", parseListLine)
+		err = read("LIST", parseList)
 		if re, ok := err.(*ReplyError); ok && re.Code == 550 {
-			return map[string]int64{}, nil
+			return map[string]Entry{}, nil
 		}
-		return names, err
+		return entries, err
 	}
-	err = read("MLSD", func(l string) (string, int64) {
+	err = read("MLSD", func(l string) (string, Entry) {
 		facts, name, _ := strings.Cut(l, " ")
-		size := int64(-1)
+		e := Entry{Size: -1}
 		for _, f := range strings.Split(facts, ";") {
-			if k, v, _ := strings.Cut(f, "="); strings.EqualFold(k, "size") {
+			k, v, _ := strings.Cut(f, "=")
+			switch {
+			case strings.EqualFold(k, "size"):
 				if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-					size = n
+					e.Size = n
 				}
+			case strings.EqualFold(k, "type"):
+				e.IsDir = strings.EqualFold(v, "dir") || strings.EqualFold(v, "cdir") || strings.EqualFold(v, "pdir")
 			}
 		}
-		return name, size
+		return name, e
 	})
 	if re, ok := err.(*ReplyError); ok && re.Code >= 400 && re.Code != 550 {
 		// No MLSD: parse a Unix-style LIST. (NLST is skipped on purpose:
 		// Bunny opens its data connection but never sends the 226.)
-		names = map[string]int64{}
-		err = read("LIST", parseListLine)
+		entries = map[string]Entry{}
+		err = read("LIST", parseList)
 	}
 	if re, ok := err.(*ReplyError); ok && re.Code == 550 {
-		return map[string]int64{}, nil
+		return map[string]Entry{}, nil
 	}
-	return names, err
+	return entries, err
 }
 
 // MkdirAll creates dir and its parents; existing folders are fine.
@@ -464,6 +489,18 @@ func (c *Client) Store(name string, r io.Reader) error {
 		_, err := io.Copy(dc, r)
 		return err
 	})
+}
+
+// Delete removes the remote file name. A missing file (550) is not an error.
+func (c *Client) Delete(name string) error {
+	code, msg, err := c.send("DELE " + name)
+	if err != nil {
+		return err
+	}
+	if code == 250 || code == 550 {
+		return nil
+	}
+	return &ReplyError{Cmd: "DELE " + name, Code: code, Msg: msg}
 }
 
 // parseListLine returns the name and size from a Unix "ls -l" style LIST line

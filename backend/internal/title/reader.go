@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
@@ -32,18 +34,35 @@ func RegisterReader(gameCodes []string, fn ReaderFunc) {
 	readers = append(readers, readerEntry{gameCodes, fn})
 }
 
-// ReadersFor returns the importers for a game code (read.py ran every
-// title module whose game_codes contained --game).
+// ReadersFor returns the importers for a game code (case-insensitive;
+// read.py ran every title module whose game_codes contained --game).
 func ReadersFor(gameCode string) []ReaderFunc {
 	var out []ReaderFunc
 	for _, r := range readers {
 		for _, c := range r.codes {
-			if c == gameCode {
+			if strings.EqualFold(c, gameCode) {
 				out = append(out, r.fn)
 				break
 			}
 		}
 	}
+	return out
+}
+
+// RegisteredGames returns the sorted list of game codes that have an importer.
+func RegisteredGames() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, r := range readers {
+		for _, c := range r.codes {
+			u := strings.ToUpper(c)
+			if !seen[u] {
+				seen[u] = true
+				out = append(out, u)
+			}
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 

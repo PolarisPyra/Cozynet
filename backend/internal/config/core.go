@@ -38,11 +38,15 @@ func NewCore(t *Tree) *Core {
 		Aimedb: AimedbConfig{t}, Chimedb: ChimedbConfig{t}, Mucha: MuchaConfig{t}, Cdn: CdnConfig{t}, Eamuse: EamuseConfig{t}}
 }
 
-// CdnConfig is the FTP storage diana-read uploads extracted images to
+// CdnConfig is the storage diana-read uploads extracted images to
 // (Diana only; Python has no such section).
 type CdnConfig struct{ t *Tree }
 
-func (c CdnConfig) Enable() bool     { return c.t.Bool(false, "cdn", "enable") }
+func (c CdnConfig) Enable() bool { return c.t.Bool(false, "cdn", "enable") }
+
+// Protocol selects the CDN transport: "bunny" (Bunny Storage HTTP/2 API),
+// "ftp" (FTP/FTPS), or "" to auto-detect ("bunny" for *.bunnycdn.com, else "ftp").
+func (c CdnConfig) Protocol() string { return c.t.Str("", "cdn", "protocol") }
 func (c CdnConfig) Host() string     { return c.t.Str("", "cdn", "host") }
 func (c CdnConfig) Port() int        { return c.t.Int(21, "cdn", "port") }
 func (c CdnConfig) Username() string { return c.t.Str("", "cdn", "username") }

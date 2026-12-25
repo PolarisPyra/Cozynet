@@ -197,29 +197,35 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 		if err != nil {
 			return err
 		}
-		for _, s := range songs {
-			if s.placeholder() {
-				continue
-			}
-			if s.title == "ＤＵＭＭＹ" && s.artist == "ＤＵＭＭＹ" && s.genre == "ＤＵＭＭＹ" {
-				continue
-			}
-			t, a := s.titleEn, s.artistEn
-			if t == "" {
-				t = s.title
-			}
-			if a == "" {
-				a = s.artist
-			}
-			for chart, diff := range s.difficulty {
-				_, ok := data.PutMusic(ctx, int64(args.Version), s.id, int64(chart), t, a, s.genre,
-					strconv.FormatUint(s.folder, 10), diff, s.isLicense)
-				if ok {
-					log.Infof("Imported song %d chart %d: %s", s.id, chart, t)
-				} else {
-					log.Warnf("Failed to import song %d chart %d: %s", s.id, chart, t)
+		err = env.DB.InTx(ctx, func(ctx context.Context) error {
+			for _, s := range songs {
+				if s.placeholder() {
+					continue
+				}
+				if s.title == "ＤＵＭＭＹ" && s.artist == "ＤＵＭＭＹ" && s.genre == "ＤＵＭＭＹ" {
+					continue
+				}
+				t, a := s.titleEn, s.artistEn
+				if t == "" {
+					t = s.title
+				}
+				if a == "" {
+					a = s.artist
+				}
+				for chart, diff := range s.difficulty {
+					_, ok := data.PutMusic(ctx, int64(args.Version), s.id, int64(chart), t, a, s.genre,
+						strconv.FormatUint(s.folder, 10), diff, s.isLicense)
+					if ok {
+						log.Infof("Imported song %d chart %d: %s", s.id, chart, t)
+					} else {
+						log.Warnf("Failed to import song %d chart %d: %s", s.id, chart, t)
+					}
 				}
 			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
 	}
 	return nil

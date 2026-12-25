@@ -145,20 +145,27 @@ after a successful import.
       --binfolder "/path/to/App/data" --optfolder "/path/to/options"
 
 To upload the extracted images to a CDN after the import, fill in the `cdn:` section of
-`core.yaml` (host, port, username, password, `tls` and the game's line in `paths`) and set
+`core.yaml` (host, username, password, and the game's line in `paths`) and set
 `enable: True`. The images go to `<path>/<folder>/<hash>.webp`. Cozynet reads them from
 `<CDN_URL>/<game>/assets`, where `<game>` is `chunithm`, `ongeki`, `maimai` or `idac`, so the
-paths must end like that (`mai2: "/myzone/client/maimai/assets"`). The upload uses FTP, over
-explicit TLS unless `tls: False`. It lists each remote folder once and only uploads files that are not already there,
-16 at a time (fewer if the server allows fewer), so
-an interrupted upload can be run again. Existing files are never overwritten, unless they are
-smaller than the local file (an upload that was cut off). Flags:
-`--no-cdn` skips the upload, `--cdn-dry-run` shows what would be uploaded without
-uploading anything, and `--cdn-only` uploads the images already in `titles/` without
-importing (only `--game` is needed). `DIANA_FTP_DEBUG=1` prints the FTP dialogue, with
-the password masked.
+paths must end like that (`mai2: "/myzone/client/maimai/assets"`).
+
+For `*.bunnycdn.com` hosts, `diana-read` automatically uses Bunny's Storage HTTP/2 API with
+SHA-256 upload checksums (multiplexed over one connection); for other hosts it falls back to
+FTP/FTPS (override with `cdn.protocol: "bunny"` or `"ftp"`). It lists each remote folder once
+and skips files that already match remotely (size on FTP, size and SHA-256 on Bunny HTTP),
+re-uploading any missing, truncated, or re-encoded files, 16 at a time. Flags:
+`--no-cdn` skips the upload, `--cdn-dry-run` shows what would be uploaded or pruned without
+changing anything, `--cdn-force` re-uploads every local image even when it already matches,
+`--cdn-only` uploads the images already in `titles/` without importing (only `--game` is
+needed), `--verify` checks that every image referenced in the database for `--game` exists on
+the CDN and flags missing or orphaned files, and `--prune` (with `--verify`) deletes orphaned
+files not referenced by any version in the database. `DIANA_FTP_DEBUG=1` prints the FTP
+dialogue, with the password masked.
 
     bin/diana-read --game SDHD --cdn-only --cdn-dry-run
+    bin/diana-read --game SDHD --verify
+    bin/diana-read --game SDHD --verify --prune --cdn-dry-run
 
 In a terminal, the import and the upload each show one progress bar with the time taken and
 the time left. Only warnings are printed above it; the details are in `logs/reader.log`.

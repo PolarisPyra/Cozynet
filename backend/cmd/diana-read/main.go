@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PolarisPyra/Cozynet/backend/internal/cdn"
 	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
@@ -38,17 +39,32 @@ func run(argv []string) int {
 	sshDB := fs.String("ssh-db", "127.0.0.1:5432", "With an ssh tunnel: the database address as seen from the ssh host.")
 	assetsTo := fs.String("assets-to", "", "After a successful import, rsync the extracted titles/ folder into this destination (local path or host:path), e.g. the folder holding the frontend's titles/.")
 	noCdn := fs.Bool("no-cdn", false, "Do not upload the extracted images to the CDN set in core.yaml.")
-	cdnDry := fs.Bool("cdn-dry-run", false, "List what would be uploaded to the CDN; upload nothing.")
+	cdnDry := fs.Bool("cdn-dry-run", false, "List what would be uploaded to (or pruned from) the CDN; change nothing.")
+	cdnForce := fs.Bool("cdn-force", false, "Re-upload every local image to the CDN even when it already matches remotely.")
 	cdnOnly := fs.Bool("cdn-only", false, "Only upload the images already extracted in the working directory to the CDN; import nothing (--version and the data folders are not needed).")
+	verify := fs.Bool("verify", false, "Verify that every image referenced in the database for --game exists on the CDN, and report missing or orphaned files. Can run alone or after an import.")
+	prune := fs.Bool("prune", false, "With --verify, delete orphaned files on the CDN that no version in the database references (honors --cdn-dry-run).")
 	if err := fs.Parse(argv); err != nil {
 		return 2
 	}
 	seen := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { seen[f.Name] = true })
+
+	if *prune && !*verify {
+		fmt.Fprintln(os.Stderr, "diana-read: error: --prune requires --verify")
+		return 2
+	}
+	if *cdnOnly && *verify {
+		fmt.Fprintln(os.Stderr, "diana-read: error: --cdn-only and --verify cannot be used together")
+		return 2
+	}
+
+	doImport := !*cdnOnly && (!*verify || seen["binfolder"] || seen["optfolder"])
+
 	var missing []string
-	required := []string{"game", "version"}
-	if *cdnOnly {
-		required = []string{"game"}
+	required := []string{"game"}
+	if doImport {
+		required = append(required, "version")
 	}
 	for _, n := range required {
 		if !seen[n] {
@@ -58,6 +74,13 @@ func run(argv []string) int {
 	if len(missing) > 0 {
 		fs.Usage()
 		fmt.Fprintf(os.Stderr, "diana-read: error: the following arguments are required: %s\n", strings.Join(missing, ", "))
+		return 2
+	}
+
+	*game = strings.ToUpper(strings.TrimSpace(*game))
+	readers := title.ReadersFor(*game)
+	if len(readers) == 0 {
+		fmt.Fprintf(os.Stderr, "diana-read: error: unknown --game %q (supported: %s)\n", *game, strings.Join(title.RegisteredGames(), ", "))
 		return 2
 	}
 
@@ -106,25 +129,26 @@ func run(argv []string) int {
 	}
 	// Checked before an import that takes minutes.
 	pictures, hasPictures := pictureGameFor(*game)
-	upload := hasPictures && (*cdnOnly || (cfg.Cdn.Enable() || *cdnDry) && !*noCdn)
-	if hasPictures && !*cdnOnly {
+	upload := hasPictures && (*cdnOnly || (doImport && (cfg.Cdn.Enable() || *cdnDry || *cdnForce) && !*noCdn))
+	if hasPictures && doImport {
 		if err := pictures.checkAssetKey(cfg, *cfgDir); err != nil {
 			fmt.Fprintln(os.Stderr, "diana-read:", err)
 			return 1
 		}
 	}
-	if upload {
+	if upload || (*verify && hasPictures) {
 		if err := pictures.checkUpload(cfg); err != nil {
 			fmt.Fprintln(os.Stderr, "diana-read:", err)
 			return 1
 		}
 	}
 
+	needsDB := doImport || (*verify && hasPictures)
 	if !seen["ssh"] {
 		*sshHost = cfg.Database.SSHHost()
 	}
 	var tunnel *sshTunnel
-	if *sshHost != "" && !*cdnOnly {
+	if *sshHost != "" && needsDB {
 		fmt.Fprintf(os.Stderr, "diana-read: opening ssh tunnel to %s (%s)...\n", *sshHost, *sshDB)
 		t, err := openTunnel(*sshHost, *sshDB, 20*time.Second)
 		if err != nil {
@@ -152,7 +176,7 @@ func run(argv []string) int {
 	log := logging.New(cfg.Server.LogDir(), "reader", "Reader", lv)
 
 	if *cdnOnly {
-		if !cfg.Cdn.Enable() && !*cdnDry {
+		if !cfg.Cdn.Enable() && !*cdnDry && !*cdnForce {
 			log.Errorf("--cdn-only: cdn.enable is not True in %s/core.yaml", *cfgDir)
 			return 1
 		}
@@ -160,39 +184,29 @@ func run(argv []string) int {
 			log.Infof("CDN: %s has no images to upload", *game)
 			return 0
 		}
-		if err := uploadAssets(cfg, pictures, *cdnDry, log, bar); err != nil {
+		if err := uploadAssets(cfg, pictures, cdn.SyncOptions{DryRun: *cdnDry, Force: *cdnForce}, log, bar); err != nil {
 			log.Errorf("%v", err)
 			return 1
 		}
 		return 0
 	}
 
-	if !seen["binfolder"] && !seen["optfolder"] {
+	if doImport && !seen["binfolder"] && !seen["optfolder"] {
 		log.Errorf("Must specify either bin or opt directory")
 		fs.Usage()
 		return 1
 	}
-	trim := func(s string) string {
-		if strings.HasSuffix(s, "\\") || strings.HasSuffix(s, "/") {
-			return s[:len(s)-1]
-		}
-		return s
-	}
-	args := title.ReaderArgs{Version: *version, Extra: *extra}
-	if seen["binfolder"] {
-		args.BinDir = trim(*bin)
-	}
-	if seen["optfolder"] {
-		args.OptDir = trim(*opt)
-	}
 
-	log.Infof("Starting importer...")
+	if *verify && !doImport && !hasPictures {
+		log.Infof("CDN verify: %s has no images to verify", *game)
+		return 0
+	}
 
 	ctx, skip := db.SkipUnchanged(progress.With(context.Background(), bar))
-	readers := title.ReadersFor(*game)
-	if len(readers) > 0 {
+	var database *db.DB
+	if needsDB {
 		dbLog := logging.New(cfg.Server.LogDir(), "db", "Database", cfg.Database.Loglevel())
-		database, err := db.Open(ctx, server.OptionsFrom(cfg), dbLog)
+		database, err = db.Open(ctx, server.OptionsFrom(cfg), dbLog)
 		if err != nil {
 			log.Errorf("Failed to connect to the database: %v", err)
 			if tunnel != nil {
@@ -204,6 +218,24 @@ func run(argv []string) int {
 			return 1
 		}
 		defer database.Close()
+	}
+
+	if doImport {
+		trim := func(s string) string {
+			if strings.HasSuffix(s, "\\") || strings.HasSuffix(s, "/") {
+				return s[:len(s)-1]
+			}
+			return s
+		}
+		args := title.ReaderArgs{Version: *version, Extra: *extra}
+		if seen["binfolder"] {
+			args.BinDir = trim(*bin)
+		}
+		if seen["optfolder"] {
+			args.OptDir = trim(*opt)
+		}
+
+		log.Infof("Starting importer...")
 		env := &title.Env{Core: cfg, CfgDir: *cfgDir, DB: database, Data: store.New(database, cfg)}
 		bar.Start("Importing")
 		for _, fn := range readers {
@@ -217,28 +249,44 @@ func run(argv []string) int {
 		if created, changed, same := skip.Counts(); created+changed+same > 0 {
 			log.Infof("Database: %d new, %d changed, %d already up to date", created, changed, same)
 		}
-	}
 
-	if upload {
-		if err := uploadAssets(cfg, pictures, *cdnDry, log, bar); err != nil {
-			log.Errorf("%v", err)
-			return 1
+		if upload {
+			if err := uploadAssets(cfg, pictures, cdn.SyncOptions{DryRun: *cdnDry, Force: *cdnForce}, log, bar); err != nil {
+				log.Errorf("%v", err)
+				return 1
+			}
+		}
+
+		if *assetsTo != "" {
+			if strings.HasPrefix(*assetsTo, "-") {
+				log.Errorf("--assets-to %q: destination must not start with '-'", *assetsTo)
+				return 1
+			}
+			if _, err := os.Stat("titles"); err != nil {
+				log.Warnf("--assets-to: no titles/ folder in the working directory, nothing to copy")
+			} else {
+				log.Infof("Copying titles/ to %s", *assetsTo)
+				cmd := exec.Command("rsync", "-a", "--", "titles", strings.TrimSuffix(*assetsTo, "/")+"/")
+				cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+				if err := cmd.Run(); err != nil {
+					log.Errorf("rsync to %s failed: %v", *assetsTo, err)
+					return 1
+				}
+			}
 		}
 	}
 
-	if *assetsTo != "" {
-		if strings.HasPrefix(*assetsTo, "-") {
-			log.Errorf("--assets-to %q: destination must not start with '-'", *assetsTo)
-			return 1
-		}
-		if _, err := os.Stat("titles"); err != nil {
-			log.Warnf("--assets-to: no titles/ folder in the working directory, nothing to copy")
+	if *verify {
+		if !hasPictures {
+			log.Infof("CDN verify: %s has no images to verify", *game)
 		} else {
-			log.Infof("Copying titles/ to %s", *assetsTo)
-			cmd := exec.Command("rsync", "-a", "--", "titles", strings.TrimSuffix(*assetsTo, "/")+"/")
-			cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-			if err := cmd.Run(); err != nil {
-				log.Errorf("rsync to %s failed: %v", *assetsTo, err)
+			vopts := verifyOptions{Prune: *prune, DryRun: *cdnDry}
+			if seen["version"] {
+				v := *version
+				vopts.Version = &v
+			}
+			if err := verifyAssets(ctx, database, cfg, pictures, vopts, log); err != nil {
+				log.Errorf("%v", err)
 				return 1
 			}
 		}

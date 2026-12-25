@@ -1,8 +1,11 @@
 package cdn
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -21,19 +24,25 @@ type Logger interface {
 	Warnf(format string, args ...any)
 }
 
-// Stats counts what Sync did.
-type Stats struct {
-	Uploaded, Skipped, Dirs int
-	Bytes                   int64
+// SyncOptions controls what Sync uploads.
+type SyncOptions struct {
+	DryRun bool
+	Force  bool // re-upload every local file even when it already matches remotely
 }
 
-// Sync uploads every file under localDir to remoteDir (same relative
-// paths), skipping files whose name already exists in the remote folder.
-// A remote file that is smaller than the local one was cut off by an
-// interrupted upload and is uploaded again.
-// Each remote folder is listed once. With dryRun nothing is created or
+// Stats counts what Sync did.
+type Stats struct {
+	Uploaded, Changed, Skipped, Dirs int
+	Bytes                            int64
+}
+
+// Sync uploads every file under localDir to remoteDir (same relative paths).
+// Files that already exist remotely are skipped only when their size (and, on
+// transports that report it like Bunny HTTP, their SHA-256) matches the local
+// file. When opts.Force is set, every local file is uploaded.
+// Each remote folder is listed once. With opts.DryRun nothing is created or
 // uploaded; the stats say what would have been.
-func Sync(c *Client, localDir, remoteDir string, dryRun bool, log Logger, bar *progress.Bar) (Stats, error) {
+func Sync(s Storage, localDir, remoteDir string, opts SyncOptions, log Logger, bar *progress.Bar) (Stats, error) {
 	var st Stats
 	byDir := map[string][]string{} // relative dir -> file names
 	err := filepath.WalkDir(localDir, func(p string, d os.DirEntry, err error) error {
@@ -69,36 +78,47 @@ func Sync(c *Client, localDir, remoteDir string, dryRun bool, log Logger, bar *p
 	bar.SetTotal(all)
 	for _, rel := range slices.Sorted(maps.Keys(byDir)) {
 		f := folder{local: filepath.Join(localDir, filepath.FromSlash(rel)), remote: path.Join(remoteDir, rel)}
-		existing, err := c.List(f.remote)
+		existing, err := s.ListEntries(f.remote)
 		if err != nil {
 			return st, fmt.Errorf("listing %s: %w", f.remote, err)
 		}
 		f.create = len(existing) == 0
 		files := byDir[rel]
 		slices.Sort(files)
-		cut := 0
+		changed := 0
 		for _, name := range files {
-			size, there := existing[name]
-			if there && size >= 0 {
-				info, err := os.Stat(filepath.Join(f.local, name))
+			entry, there := existing[name]
+			if entry.IsDir {
+				there = false
+			}
+			switch {
+			case opts.Force:
+				if there {
+					changed++
+				}
+				f.todo = append(f.todo, name)
+			case !there:
+				f.todo = append(f.todo, name)
+			default:
+				same, err := sameFile(filepath.Join(f.local, name), entry)
 				if err != nil {
 					return st, err
 				}
-				if size < info.Size() {
-					there = false
-					cut++
+				if same {
+					st.Skipped++
+				} else {
+					changed++
+					f.todo = append(f.todo, name)
 				}
-			}
-			if there {
-				st.Skipped++
-			} else {
-				f.todo = append(f.todo, name)
 			}
 		}
 		st.Dirs++
-		log.Infof("CDN %s: %d new, %d already there", f.remote, len(f.todo)-cut, len(files)-len(f.todo))
-		if cut > 0 {
-			log.Infof("CDN %s: %d incomplete, uploading again", f.remote, cut)
+		st.Changed += changed
+		newCount := len(f.todo) - changed
+		if changed > 0 {
+			log.Infof("CDN %s: %d new, %d changed, %d already there", f.remote, newCount, changed, len(files)-len(f.todo))
+		} else {
+			log.Infof("CDN %s: %d new, %d already there", f.remote, newCount, len(files)-len(f.todo))
 		}
 		total += len(f.todo)
 		bar.Skip(len(files) - len(f.todo))
@@ -106,14 +126,14 @@ func Sync(c *Client, localDir, remoteDir string, dryRun bool, log Logger, bar *p
 			folders = append(folders, f)
 		}
 	}
-	if dryRun {
+	if opts.DryRun {
 		st.Uploaded = total
 		return st, nil
 	}
 
 	for _, f := range folders {
 		if f.create {
-			if err := c.MkdirAll(f.remote); err != nil {
+			if err := s.MkdirAll(f.remote); err != nil {
 				return st, err
 			}
 		}
@@ -125,19 +145,59 @@ func Sync(c *Client, localDir, remoteDir string, dryRun bool, log Logger, bar *p
 			u.files = append(u.files, upload{filepath.Join(f.local, name), path.Join(f.remote, name)})
 		}
 	}
-	err = u.run(c)
+	if fc, ok := s.(*Client); ok {
+		err = u.runFTP(fc)
+	} else {
+		err = u.runConcurrent(s)
+	}
 	st.Uploaded, st.Bytes = u.done, u.bytes
 	return st, err
 }
 
+func sameFile(localPath string, remote Entry) (bool, error) {
+	if remote.Size < 0 && remote.SHA256 == "" {
+		return true, nil
+	}
+	info, err := os.Stat(localPath)
+	if err != nil {
+		return false, err
+	}
+	if remote.Size >= 0 && remote.Size != info.Size() {
+		return false, nil
+	}
+	if remote.SHA256 != "" {
+		sum, err := fileSHA256(localPath)
+		if err != nil {
+			return false, err
+		}
+		if sum != remote.SHA256 {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func fileSHA256(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return strings.ToUpper(hex.EncodeToString(h.Sum(nil))), nil
+}
+
 // maxConns is how many files are uploaded at the same time: almost all of a
 // small file's time is waiting for replies. Bunny allows 25 FTP connections
-// from one address.
+// from one address, and HTTP/2 multiplexes all of them over one connection.
 const maxConns = 16
 
 type upload struct{ local, remote string }
 
-// uploader sends files over several connections.
+// uploader sends files concurrently.
 type uploader struct {
 	log Logger
 	bar *progress.Bar
@@ -146,12 +206,34 @@ type uploader struct {
 	files []upload // still to do
 	done  int
 	bytes int64
-	err   error // stops all connections
+	err   error // stops all workers
 }
 
-// run uploads the files over c and up to maxConns-1 further connections. The
-// upload goes on with those the server accepts.
-func (u *uploader) run(c *Client) error {
+// runConcurrent uploads files concurrently over a thread-safe Storage (e.g. Bunny HTTP/2).
+func (u *uploader) runConcurrent(s Storage) error {
+	var wg sync.WaitGroup
+	workers := min(maxConns, len(u.files))
+	for range workers {
+		wg.Go(func() {
+			for {
+				f, ok := u.next()
+				if !ok {
+					return
+				}
+				if err := u.send(s, f); err != nil {
+					u.fail(f, err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	return u.err
+}
+
+// runFTP uploads the files over c and up to maxConns-1 further FTP connections.
+// The upload goes on with those the server accepts.
+func (u *uploader) runFTP(c *Client) error {
 	var wg sync.WaitGroup
 	opts := c.opts
 	for range min(maxConns, len(u.files)) - 1 {
@@ -225,8 +307,8 @@ func (u *uploader) fail(f upload, err error) {
 	}
 }
 
-func (u *uploader) send(c *Client, f upload) error {
-	n, err := storeFile(c, f.local, f.remote, u.log)
+func (u *uploader) send(s Storage, f upload) error {
+	n, err := storeFile(s, f.local, f.remote, u.log)
 	if err != nil {
 		return err
 	}
@@ -238,8 +320,8 @@ func (u *uploader) send(c *Client, f upload) error {
 	return nil
 }
 
-// lostConn reports whether err ended the connection: it broke, or the server
-// closes it (421).
+// lostConn reports whether err ended the FTP connection: it broke, or the
+// server closes it (421).
 func lostConn(err error) bool {
 	if err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 		return false
@@ -250,7 +332,7 @@ func lostConn(err error) bool {
 
 // storeFile uploads one file. FTP's 4xx replies mean "try again", so it does,
 // up to three times in all; after 421 the connection is closed.
-func storeFile(c *Client, local, remote string, log Logger) (int64, error) {
+func storeFile(s Storage, local, remote string, log Logger) (int64, error) {
 	for try := 1; ; try++ {
 		fh, err := os.Open(local)
 		if err != nil {
@@ -258,7 +340,7 @@ func storeFile(c *Client, local, remote string, log Logger) (int64, error) {
 		}
 		info, err := fh.Stat()
 		if err == nil {
-			err = c.Store(remote, fh)
+			err = s.Store(remote, fh)
 		}
 		fh.Close()
 		if err == nil {

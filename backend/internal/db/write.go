@@ -395,11 +395,12 @@ func (d *DB) upsert(ctx context.Context, t *Table, target []string, p prepared, 
 
 // writeRow runs an INSERT and returns the row id (0 without one).
 func (d *DB) writeRow(ctx context.Context, t *Table, sql string, args []any) (int64, error) {
+	q := d.querier(ctx)
 	if !t.HasID() {
-		_, err := d.Pool.Exec(ctx, sql, normArgs(args)...)
+		_, err := q.Exec(ctx, sql, normArgs(args)...)
 		return 0, err
 	}
-	rows, err := query(ctx, d.Pool, sql+returning(t), args...)
+	rows, err := query(ctx, q, sql+returning(t), args...)
 	if err != nil || len(rows) == 0 {
 		return 0, err
 	}

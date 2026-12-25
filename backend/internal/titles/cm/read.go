@@ -47,30 +47,36 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 
 	if args.BinDir != "" {
 		dataDir := cardMakerDirectory(args.BinDir)
-		if err := r.readChuniCard(ctx, dataDir+"/CHU/Data/A000/card"); err != nil {
-			return err
-		}
-		if err := r.readChuniGacha(ctx, dataDir+"/CHU/Data/A000/gacha"); err != nil {
-			return err
-		}
-		if err := r.readMai2Card(ctx, dataDir+"/MAI/Data/A000/card"); err != nil {
-			return err
-		}
-		for _, f := range []struct {
-			file string
-			fn   func(context.Context, string) error
-		}{
-			{"static_gachas.csv", r.readOngekiGachaCSV},
-			{"static_gacha_cards.csv", r.readOngekiGachaCardCSV},
-		} {
-			p := args.BinDir + "/MU3/" + f.file
-			if _, err := os.Stat(p); err != nil {
-				log.Warnf("Couldn't find %s file in %s, skipping", f.file, args.BinDir)
-				continue
-			}
-			if err := f.fn(ctx, p); err != nil {
+		err := env.DB.InTx(ctx, func(ctx context.Context) error {
+			if err := r.readChuniCard(ctx, dataDir+"/CHU/Data/A000/card"); err != nil {
 				return err
 			}
+			if err := r.readChuniGacha(ctx, dataDir+"/CHU/Data/A000/gacha"); err != nil {
+				return err
+			}
+			if err := r.readMai2Card(ctx, dataDir+"/MAI/Data/A000/card"); err != nil {
+				return err
+			}
+			for _, f := range []struct {
+				file string
+				fn   func(context.Context, string) error
+			}{
+				{"static_gachas.csv", r.readOngekiGachaCSV},
+				{"static_gacha_cards.csv", r.readOngekiGachaCardCSV},
+			} {
+				p := args.BinDir + "/MU3/" + f.file
+				if _, err := os.Stat(p); err != nil {
+					log.Warnf("Couldn't find %s file in %s, skipping", f.file, args.BinDir)
+					continue
+				}
+				if err := f.fn(ctx, p); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
 	}
 
@@ -78,16 +84,19 @@ func Read(ctx context.Context, env *title.Env, log *logging.Logger, args title.R
 		// ONGEKI (MU3) cannot easily access the bin data (A000.pac), so only
 		// the option folders are read for it.
 		for _, dir := range title.GetDataDirectories(args.OptDir) {
-			if err := r.readChuniCard(ctx, dir+"/CHU/card"); err != nil {
-				return err
-			}
-			if err := r.readChuniGacha(ctx, dir+"/CHU/gacha"); err != nil {
-				return err
-			}
-			if err := r.readMai2Card(ctx, dir+"/MAI/card"); err != nil {
-				return err
-			}
-			if err := r.readOngekiGacha(ctx, dir+"/MU3/gacha"); err != nil {
+			err := env.DB.InTx(ctx, func(ctx context.Context) error {
+				if err := r.readChuniCard(ctx, dir+"/CHU/card"); err != nil {
+					return err
+				}
+				if err := r.readChuniGacha(ctx, dir+"/CHU/gacha"); err != nil {
+					return err
+				}
+				if err := r.readMai2Card(ctx, dir+"/MAI/card"); err != nil {
+					return err
+				}
+				return r.readOngekiGacha(ctx, dir+"/MU3/gacha")
+			})
+			if err != nil {
 				return err
 			}
 		}

@@ -88,19 +88,22 @@ eamuse:
   global_paseli_balances: True
   global_infinite_paseli: True
 
-# Diana only: the images diana-read extracts. It uploads them with FTP or
-# explicit FTPS (e.g. to a Bunny storage zone) to <path>/<folder>/<hash>.webp,
-# where <path> is the game's line in paths. Files that already exist on the
-# server are skipped. diana-read --no-cdn skips the upload, --cdn-dry-run only
-# reports what would be uploaded. asset_hmac_key is also needed without the CDN.
-# Cozynet looks for the folders below in its CDN_URL (here: .../client).
+# Diana only: the images diana-read extracts. For *.bunnycdn.com hosts it uses
+# Bunny's Storage HTTP/2 API with SHA-256 upload checksums; for other hosts it
+# falls back to FTP/FTPS (override with protocol: "bunny" or "ftp"). Images go
+# to <path>/<folder>/<hash>.webp, where <path> is the game's line in paths.
+# Unchanged files on the server are skipped; changed or truncated files are
+# re-uploaded (--cdn-force re-uploads everything, --no-cdn skips uploading,
+# --cdn-dry-run only reports what would happen). asset_hmac_key is also needed
+# without the CDN. Cozynet looks for the folders below in its CDN_URL (here: .../client).
 cdn:
   enable: False
+  protocol: ""      # auto: "bunny" for *.bunnycdn.com, otherwise "ftp"
   host: ""          # e.g. ny.storage.bunnycdn.com
-  port: 21
+  port: 21          # FTP/FTPS only
   username: ""      # Bunny: the storage zone name
-  password: ""      # Bunny: the storage zone password
-  tls: True         # explicit FTP over TLS (AUTH TLS)
+  password: ""      # Bunny: the storage zone password (AccessKey)
+  tls: True         # FTP only: explicit FTP over TLS (AUTH TLS)
   paths:            # Bunny paths start with the zone name
     chuni: ""       # e.g. /myzone/client/chunithm/assets
     ongeki: ""      # e.g. /myzone/client/ongeki/assets

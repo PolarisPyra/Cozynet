@@ -472,19 +472,27 @@ func (r *Reader) Read() error {
 	r.bar.SetTotal(total)
 
 	for _, dir := range dataDirs {
-		optID := r.ReadOptInfo(dir)
-		steps := []func() error{
-			func() error { return r.ReadEvents(dir+"/event", optID) },
-			func() error { return r.ReadMusic(dir+"/music", optID) },
-			func() error { return r.ReadCard(dir+"/card", optID) },
-			func() error { return r.ReadReward(dir+"/reward", optID) },
-			func() error { return r.ReadNameplates(dir+"/nameplate", optID) },
-			func() error { return r.ExtractAssets(dir + "/assets") },
-		}
-		for _, step := range steps {
-			if err := step(); err != nil {
-				return err
+		err := r.inTx(func() error {
+			optID := r.ReadOptInfo(dir)
+			steps := []func() error{
+				func() error { return r.ReadEvents(dir+"/event", optID) },
+				func() error { return r.ReadMusic(dir+"/music", optID) },
+				func() error { return r.ReadCard(dir+"/card", optID) },
+				func() error { return r.ReadReward(dir+"/reward", optID) },
+				func() error { return r.ReadNameplates(dir+"/nameplate", optID) },
 			}
+			for _, step := range steps {
+				if err := step(); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if err := r.ExtractAssets(dir + "/assets"); err != nil {
+			return err
 		}
 	}
 
@@ -493,10 +501,24 @@ func (r *Reader) Read() error {
 			return err
 		}
 	}
-	if gameData != "" {
-		r.ReadInterface(gameData)
+	return r.inTx(func() error {
+		if gameData != "" {
+			r.ReadInterface(gameData)
+		}
+		return r.savePaths()
+	})
+}
+
+func (r *Reader) inTx(fn func() error) error {
+	if r.Data == nil || r.Data.DB == nil {
+		return fn()
 	}
-	return r.savePaths()
+	return r.Data.DB.InTx(r.ctx, func(txCtx context.Context) error {
+		prev := r.ctx
+		r.ctx = txCtx
+		defer func() { r.ctx = prev }()
+		return fn()
+	})
 }
 
 // walk is walkDirs that moves the progress bar on.
