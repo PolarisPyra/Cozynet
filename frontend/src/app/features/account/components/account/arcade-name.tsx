@@ -39,6 +39,9 @@ export function ArcadeName({ hideHeader = false }: { hideHeader?: boolean }) {
 	const [nickname, setNickname] = useState("")
 
 	const selectedArcade = selectedArcadeIndex !== null ? (currentArcade?.[selectedArcadeIndex] as Arcade) : null
+	const selectedArcadeValue = selectedArcade
+		? `${selectedArcade.name} ${selectedArcade.serial} ${selectedArcade.nickname ?? ""}`.trim()
+		: undefined
 
 	useEffect(() => {
 		setName("")
@@ -132,7 +135,7 @@ export function ArcadeName({ hideHeader = false }: { hideHeader?: boolean }) {
 								</Button>
 							</PopoverTrigger>
 							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
-								<Command className="bg-transparent">
+								<Command defaultValue={selectedArcadeValue} className="bg-transparent">
 									<CommandInput placeholder="Search arcades..." />
 									<CommandList>
 										<CommandEmpty>No arcade found.</CommandEmpty>
@@ -142,7 +145,7 @@ export function ArcadeName({ hideHeader = false }: { hideHeader?: boolean }) {
 												return (
 													<CommandItem
 														key={arcade.id}
-														value={`${arcade.name} ${arcade.serial} ${arcade.nickname ?? ""}`}
+														value={`${arcade.name} ${arcade.serial} ${arcade.nickname ?? ""}`.trim()}
 														className={cn(
 															"group/menu-item data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container cursor-pointer justify-between gap-2 rounded-full px-3 py-2",
 															isSelected && "font-semibold"

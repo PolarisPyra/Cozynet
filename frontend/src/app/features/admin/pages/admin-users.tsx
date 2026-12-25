@@ -63,6 +63,7 @@ import { Input } from "@/app/shared/components/ui/input"
 import { Label } from "@/app/shared/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
 import { Skeleton } from "@/app/shared/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
@@ -70,7 +71,7 @@ import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { UserRole } from "@/app/shared/types"
-import { api } from "@/app/shared/utils"
+import { api, cn } from "@/app/shared/utils"
 
 import { AdminGameProfiles } from "../components/admin-game-profiles"
 import { KeychipGenerator } from "../components/keychip-generator"
@@ -135,6 +136,12 @@ const commandFilter = (value: string, search: string) =>
 
 const getArcadeLabel = (arcade: { id: number; name: string | null; nickname: string | null }) =>
 	arcade.nickname || arcade.name || `Arcade #${arcade.id}`
+
+const getArcadeCommandValue = (arcade: ArcadeLookup) =>
+	`${arcade.serial} ${arcade.name ?? ""} ${arcade.nickname ?? ""} ${arcade.ownerUsername ?? ""}`.trim()
+
+const getUserCommandValue = (user: UserWithDetails) =>
+	`${user.username ?? ""} ${user.id} ${user.gameUsernames.chunithm ?? ""} ${user.gameUsernames.ongeki ?? ""} ${user.gameUsernames.maimaidx ?? ""}`.trim()
 
 const AdminUsers = () => {
 	const [searchParams, setSearchParams] = useSearchParams()
@@ -693,29 +700,40 @@ const AdminUsers = () => {
 											container={ownerDialogContentRef.current}
 											className="w-[var(--radix-popover-trigger-width)] p-0"
 										>
-											<Command filter={commandFilter}>
+											<Command
+												defaultValue={arcadeLookup ? getArcadeCommandValue(arcadeLookup) : undefined}
+												filter={commandFilter}
+											>
 												<CommandInput autoFocus placeholder="Search serials or arcades..." />
 												<CommandList className="max-h-64 overflow-y-auto">
 													<CommandEmpty>No matching arcade found.</CommandEmpty>
 													<CommandGroup>
-														{availableArcades.map(arcade => (
-															<CommandItem
-																key={`${arcade.id}-${arcade.serial}`}
-																value={`${arcade.serial} ${arcade.name ?? ""} ${arcade.nickname ?? ""} ${arcade.ownerUsername ?? ""}`}
-																onSelect={() => {
-																	selectArcade(arcade.serial)
-																	setSerialPickerOpen(false)
-																}}
-															>
-																<div className="flex min-w-0 flex-col">
-																	<span className="font-mono text-xs">{arcade.serial}</span>
-																	<span className="text-muted-foreground truncate text-xs">
-																		{getArcadeLabel(arcade)} ·{" "}
-																		{arcade.ownerUsername ? `Owner: ${arcade.ownerUsername}` : "No owner"}
-																	</span>
-																</div>
-															</CommandItem>
-														))}
+														{availableArcades.map(arcade => {
+															const isSelected = arcadeLookup?.serial === arcade.serial && arcadeLookup?.id === arcade.id
+															return (
+																<CommandItem
+																	key={`${arcade.id}-${arcade.serial}`}
+																	value={getArcadeCommandValue(arcade)}
+																	className={cn(
+																		"group/menu-item cursor-pointer justify-between gap-2",
+																		isSelected && "font-semibold"
+																	)}
+																	onSelect={() => {
+																		selectArcade(arcade.serial)
+																		setSerialPickerOpen(false)
+																	}}
+																>
+																	<div className="flex min-w-0 flex-1 flex-col">
+																		<span className="font-mono text-xs">{arcade.serial}</span>
+																		<span className="text-muted-foreground truncate text-xs font-normal">
+																			{getArcadeLabel(arcade)} ·{" "}
+																			{arcade.ownerUsername ? `Owner: ${arcade.ownerUsername}` : "No owner"}
+																		</span>
+																	</div>
+																	<MenuRadioIndicator selected={isSelected} />
+																</CommandItem>
+															)
+														})}
 													</CommandGroup>
 												</CommandList>
 											</Command>
@@ -760,30 +778,44 @@ const AdminUsers = () => {
 														container={ownerDialogContentRef.current}
 														className="w-[var(--radix-popover-trigger-width)] p-0"
 													>
-														<Command filter={commandFilter}>
+														<Command
+															defaultValue={(() => {
+																const selectedUser = allUsers.find(user => user.id.toString() === selectedOwnerId)
+																return selectedUser ? getUserCommandValue(selectedUser) : undefined
+															})()}
+															filter={commandFilter}
+														>
 															<CommandInput autoFocus placeholder="Search usernames or player names..." />
 															<CommandList className="max-h-64 overflow-y-auto">
 																<CommandEmpty>No matching user found.</CommandEmpty>
 																<CommandGroup>
-																	{allUsers.map(user => (
-																		<CommandItem
-																			key={user.id}
-																			value={`${user.username ?? ""} ${user.id} ${user.gameUsernames.chunithm ?? ""} ${user.gameUsernames.ongeki ?? ""} ${user.gameUsernames.maimaidx ?? ""}`}
-																			onSelect={() => {
-																				setSelectedOwnerId(user.id.toString())
-																				setOwnerPickerOpen(false)
-																			}}
-																		>
-																			<div className="flex min-w-0 flex-col">
-																				<span>
-																					{getUserLabel(user.username, user.id)} (ID {user.id})
-																				</span>
-																				<span className="text-muted-foreground truncate text-xs">
-																					{getGameUsernameSummary(user.gameUsernames) || "No game usernames"}
-																				</span>
-																			</div>
-																		</CommandItem>
-																	))}
+																	{allUsers.map(user => {
+																		const isSelected = selectedOwnerId === user.id.toString()
+																		return (
+																			<CommandItem
+																				key={user.id}
+																				value={getUserCommandValue(user)}
+																				className={cn(
+																					"group/menu-item cursor-pointer justify-between gap-2",
+																					isSelected && "font-semibold"
+																				)}
+																				onSelect={() => {
+																					setSelectedOwnerId(user.id.toString())
+																					setOwnerPickerOpen(false)
+																				}}
+																			>
+																				<div className="flex min-w-0 flex-1 flex-col">
+																					<span>
+																						{getUserLabel(user.username, user.id)} (ID {user.id})
+																					</span>
+																					<span className="text-muted-foreground truncate text-xs font-normal">
+																						{getGameUsernameSummary(user.gameUsernames) || "No game usernames"}
+																					</span>
+																				</div>
+																				<MenuRadioIndicator selected={isSelected} />
+																			</CommandItem>
+																		)
+																	})}
 																</CommandGroup>
 															</CommandList>
 														</Command>

@@ -32,20 +32,23 @@ interface LeaderboardProps {
 	emptyMessage?: string
 }
 
-function RankBadge({ rank }: { rank: number }) {
+function RankBadge({ rank, highlighted }: { rank: number; highlighted?: boolean }) {
 	const style =
-		rank === 1
-			? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
-			: rank === 2
-				? "bg-slate-400/20 text-slate-800 dark:text-slate-200"
-				: rank === 3
-					? "bg-orange-500/20 text-orange-800 dark:text-orange-300"
-					: "bg-surface-container-highest text-on-surface-variant"
+		highlighted && rank === 1
+			? "bg-primary text-on-primary"
+			: rank === 1
+				? "bg-primary-container text-on-primary-container"
+				: rank === 2
+					? "bg-secondary-container text-on-secondary-container"
+					: rank === 3
+						? "bg-tertiary-container text-on-tertiary-container"
+						: "bg-surface-container-highest text-on-surface-variant"
 
 	return (
 		<div
 			className={cn(
-				"font-display flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums",
+				"font-display flex size-8 shrink-0 items-center justify-center text-xs font-bold tabular-nums",
+				rank <= 3 ? "rounded-[10px]" : "rounded-full",
 				style
 			)}
 		>
@@ -116,7 +119,7 @@ export function Leaderboard({
 										)}
 									>
 										<div className="flex min-w-0 items-center gap-3">
-											<RankBadge rank={rank} />
+											<RankBadge rank={rank} highlighted={isUserScore} />
 											<div className="min-w-0">
 												<div className="flex items-center gap-2">
 													<p

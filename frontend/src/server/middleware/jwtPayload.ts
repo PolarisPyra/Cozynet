@@ -93,6 +93,16 @@ export const jwtPayloadMiddleware = (): MiddlewareHandler => {
 		try {
 			if (jwtPayload && jwtPayload.user) {
 				payload = JSON.parse(jwtPayload.user) as UserMeta
+				if (payload.versions && typeof payload.versions === "object") {
+					for (const [key, value] of Object.entries(payload.versions)) {
+						if (typeof value === "string" && value !== "") {
+							const parsed = Number(value)
+							if (Number.isFinite(parsed)) {
+								;(payload.versions as Record<string, number>)[key] = parsed
+							}
+						}
+					}
+				}
 			}
 		} catch {
 			throw new HTTPException(401, { message: "Unauthorized" })

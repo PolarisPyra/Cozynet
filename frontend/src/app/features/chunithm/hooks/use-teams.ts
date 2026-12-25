@@ -40,6 +40,7 @@ export function useUpdateTeam() {
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["teams"] })
+			queryClient.invalidateQueries({ queryKey: ["chunithm", "profile"] })
 		}
 	})
 }
@@ -63,6 +64,7 @@ export function useCreateTeam() {
 
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["teams"] })
+			queryClient.invalidateQueries({ queryKey: ["chunithm", "profile"] })
 		}
 	})
 }

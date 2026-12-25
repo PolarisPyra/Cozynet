@@ -64,6 +64,18 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 	const states = useMemo(() => getStatesForCountry(selectedCountry || null), [selectedCountry])
 
 	const selectedArcade = selectedArcadeIndex !== null ? currentArcade?.[selectedArcadeIndex] : null
+	const selectedArcadeValue = selectedArcade ? `${selectedArcade.name} ${selectedArcade.serial}`.trim() : undefined
+
+	const handleSelectArcade = (index: number) => {
+		setSelectedArcadeIndex(index)
+		setOpenArcade(false)
+		const arcade = currentArcade?.[index]
+		const nextCountry = arcade?.country && countries.includes(arcade.country) ? arcade.country : ""
+		const nextStates = getStatesForCountry(nextCountry || null)
+		const nextState = arcade?.state && nextStates.some(s => s.state === arcade.state) ? arcade.state : ""
+		setSelectedCountry(nextCountry)
+		setSelectedState(nextState)
+	}
 
 	const handleSubmit = () => {
 		if (!selectedCountry || !selectedState || !selectedArcade) return
@@ -150,7 +162,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 								</Button>
 							</PopoverTrigger>
 							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
-								<Command className="bg-transparent">
+								<Command defaultValue={selectedArcadeValue} className="bg-transparent">
 									<CommandInput placeholder="Search arcades..." />
 									<CommandList>
 										<CommandEmpty>No arcade found.</CommandEmpty>
@@ -160,15 +172,12 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 												return (
 													<CommandItem
 														key={arcade.id}
-														value={`${arcade.name} ${arcade.serial}`}
+														value={`${arcade.name} ${arcade.serial}`.trim()}
 														className={cn(
 															"group/menu-item data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container cursor-pointer justify-between gap-2 rounded-full px-3 py-2",
 															isSelected && "font-semibold"
 														)}
-														onSelect={() => {
-															setSelectedArcadeIndex(index)
-															setOpenArcade(false)
-														}}
+														onSelect={() => handleSelectArcade(index)}
 													>
 														<span className="truncate font-medium">
 															{arcade.name}{" "}
@@ -201,7 +210,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 								</Button>
 							</PopoverTrigger>
 							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
-								<Command className="bg-transparent">
+								<Command defaultValue={selectedCountry || undefined} className="bg-transparent">
 									<CommandInput placeholder="Search countries..." />
 									<CommandList>
 										<CommandEmpty>No country found.</CommandEmpty>
@@ -250,7 +259,7 @@ export function ArcadeLocation({ hideHeader = false }: { hideHeader?: boolean })
 								</Button>
 							</PopoverTrigger>
 							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
-								<Command className="bg-transparent">
+								<Command defaultValue={selectedState || undefined} className="bg-transparent">
 									<CommandInput placeholder="Search states..." />
 									<CommandList>
 										<CommandEmpty>No state found.</CommandEmpty>

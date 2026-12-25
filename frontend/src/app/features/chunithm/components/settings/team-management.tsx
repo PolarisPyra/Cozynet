@@ -3,7 +3,7 @@ import { useState } from "react"
 import { CaretDownIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
-import { useCreateTeam, useTeams, useUpdateTeam } from "@/app/features/chunithm/hooks"
+import { useChunithmProfile, useCreateTeam, useTeams, useUpdateTeam } from "@/app/features/chunithm/hooks"
 import { Button } from "@/app/shared/components/ui/button"
 import {
 	Command,
@@ -21,16 +21,21 @@ import { cn } from "@/app/shared/utils"
 
 const TeamManagement = () => {
 	const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-	const [selectedTeam, setSelectedTeam] = useState<string>("Select team")
 	const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null)
 	const [newTeamName, setNewTeamName] = useState("")
 
+	const { data: profile } = useChunithmProfile()
 	const { data: teams } = useTeams()
 	const { mutate: updateTeamMutation, isPending: isUpdatingTeam } = useUpdateTeam()
 	const { mutate: createTeamMutation, isPending: isCreatingTeam } = useCreateTeam()
 
-	const handleTeamSelect = (teamId: number, teamName: string) => {
-		setSelectedTeam(teamName)
+	const currentTeamId = profile?.teamId ?? null
+	const activeTeamId = selectedTeamId ?? currentTeamId
+	const activeTeam = teams?.find(team => team.id === activeTeamId)
+	const activeTeamLabel = activeTeam?.teamName ?? "Select team"
+	const activeItemValue = activeTeam ? `${activeTeam.teamName} ${activeTeam.id}`.trim() : undefined
+
+	const handleTeamSelect = (teamId: number) => {
 		setSelectedTeamId(teamId)
 		setIsDropdownOpen(false)
 	}
@@ -42,7 +47,10 @@ const TeamManagement = () => {
 		}
 
 		updateTeamMutation(selectedTeamId, {
-			onSuccess: () => toast.success("Team updated successfully!"),
+			onSuccess: () => {
+				setSelectedTeamId(null)
+				toast.success("Team updated successfully!")
+			},
 			onError: () => toast.error("Failed to update team")
 		})
 	}
@@ -77,19 +85,19 @@ const TeamManagement = () => {
 								aria-expanded={isDropdownOpen}
 								className="bg-surface-container-high hover:bg-surface-container-highest text-on-surface h-9 min-w-0 flex-1 justify-between rounded-[12px] px-3 text-xs font-medium"
 							>
-								<span className="truncate">{selectedTeam}</span>
+								<span className="truncate">{activeTeamLabel}</span>
 								<CaretDownIcon weight="bold" className="size-3.5 shrink-0 opacity-70" />
 							</Button>
 						</PopoverTrigger>
 
 						<PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1.5">
-							<Command className="bg-transparent">
+							<Command defaultValue={activeItemValue} className="bg-transparent">
 								<CommandInput placeholder="Search teams..." />
 								<CommandList>
 									<CommandEmpty>No team found.</CommandEmpty>
 									<CommandGroup>
 										{teams?.map(team => {
-											const isSelected = selectedTeamId === team.id
+											const isSelected = activeTeamId === team.id
 											return (
 												<CommandItem
 													className={cn(
@@ -97,8 +105,8 @@ const TeamManagement = () => {
 														isSelected && "font-semibold"
 													)}
 													key={team.id}
-													value={`${team.teamName} ${team.id}`}
-													onSelect={() => handleTeamSelect(team.id, team.teamName)}
+													value={`${team.teamName} ${team.id}`.trim()}
+													onSelect={() => handleTeamSelect(team.id)}
 												>
 													<span className="flex-1 truncate">{team.teamName}</span>
 													<MenuRadioIndicator selected={isSelected} />
@@ -115,7 +123,7 @@ const TeamManagement = () => {
 						type="button"
 						onClick={handleUpdateTeam}
 						size="sm"
-						disabled={isUpdatingTeam || selectedTeamId === null}
+						disabled={isUpdatingTeam || selectedTeamId === null || selectedTeamId === currentTeamId}
 						className="h-9 w-[74px] shrink-0 px-0"
 					>
 						{isUpdatingTeam ? "Saving..." : "Join"}

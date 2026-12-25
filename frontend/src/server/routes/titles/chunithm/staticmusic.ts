@@ -3,7 +3,16 @@ import { Hono } from "hono"
 import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
-import { STATIC_TTL_MS, cached, cachedJsonResponse, hasWebPermission } from "@/server/utils/cache"
+import {
+	type EncodedPayload,
+	STATIC_TTL_MS,
+	cached,
+	cachedJsonResponse,
+	encodeJsonPayload,
+	hasWebPermission,
+	invalidateCacheKey,
+	sendEncodedJson
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 export interface ChuniPlaylogMusicMeta {
@@ -80,7 +89,7 @@ const ChunithmStaticMusic = new Hono()
 	// Pictures of the game's interface: version logos, trophy plates, badges and the bare avatar
 	.get("interface", async c => {
 		try {
-			return await cachedJsonResponse(c, "chuni_static_interface", STATIC_TTL_MS, async () => {
+			const payload = await cached<EncodedPayload>("resp:chuni_static_interface", STATIC_TTL_MS, async () => {
 				const [rows] = await db.execute<(ChuniInterfacePicture & Row)[]>(
 					`SELECT DISTINCT ON (kind, key)
 						kind,
@@ -89,8 +98,14 @@ const ChunithmStaticMusic = new Hono()
 					FROM cozynet_static_chuni_interface
 					ORDER BY kind, key, version DESC`
 				)
-				return rows
+				if (rows.length === 0) invalidateCacheKey("resp:chuni_static_interface")
+				return encodeJsonPayload(rows)
 			})
+			return sendEncodedJson<ChuniInterfacePicture[]>(
+				c,
+				payload,
+				payload.json.byteLength <= 2 ? "no-store" : "private, max-age=60, stale-while-revalidate=300"
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get interface pictures", error)
 		}

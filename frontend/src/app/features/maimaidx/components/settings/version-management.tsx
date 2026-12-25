@@ -9,7 +9,9 @@ import { cn } from "@/app/shared/utils"
 import { MaimaiDxVersions } from "@/app/shared/utils/maimai"
 
 export function MaimaiDxVersionManager() {
-	const currentVersion = useMaimaiDxVersion()
+	const rawCurrentVersion = useMaimaiDxVersion()
+	const currentVersion =
+		rawCurrentVersion !== undefined && Number.isFinite(Number(rawCurrentVersion)) ? Number(rawCurrentVersion) : undefined
 	const { data: availableVersions } = useMaimaiDxVersions()
 	const { mutate: updateVersion, isPending } = useUpdateMaimaiDxVersion()
 	const [selectedVersion, setSelectedVersion] = useState<number | null>(null)
@@ -47,7 +49,8 @@ export function MaimaiDxVersionManager() {
 			</div>
 
 			<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-				{availableVersions?.map(version => {
+				{availableVersions?.map(rawVersion => {
+					const version = Number(rawVersion)
 					const label = MaimaiDxVersions[version] ?? `Version ${version}`
 					const isSelected = activeVersion === version
 					const isCurrent = currentVersion === version

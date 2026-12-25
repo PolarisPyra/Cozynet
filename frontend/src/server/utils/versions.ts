@@ -74,8 +74,11 @@ export const getUserGameVersions = async (userId: number, conn: Connection): Pro
 
 		const gameVersions: GameVersions = versionKeys.reduce((acc, title) => {
 			const { value } = rows.find(v => v.key === title) ?? {}
-			if (value) {
-				acc[title] = value as number
+			if (value !== undefined && value !== null && value !== "") {
+				const parsed = Number(value)
+				if (Number.isFinite(parsed)) {
+					acc[title] = parsed
+				}
 			}
 			return acc
 		}, {} as GameVersions)

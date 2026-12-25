@@ -42,12 +42,18 @@ export function VersionManagement({
 	const [selectedVersion, setSelectedVersion] = useState<number | null>(null)
 	const [openDropdown, setOpenDropdown] = useState(false)
 
+	const normalizedCurrentVersion =
+		currentVersion !== undefined && Number.isFinite(Number(currentVersion)) ? Number(currentVersion) : undefined
+
 	const getGameTitle = (version: number | undefined): string => {
 		if (version === undefined) return "Select a version"
 		return versions[version] || `Version ${version}`
 	}
 
-	const activeVersion = selectedVersion ?? currentVersion
+	const getItemValue = (version: number) => `${getGameTitle(version)} ${version}`.trim()
+
+	const activeVersion = selectedVersion ?? normalizedCurrentVersion
+	const activeItemValue = activeVersion !== undefined ? getItemValue(activeVersion) : undefined
 
 	const handleUpdate = () => {
 		if (selectedVersion === null) {
@@ -62,8 +68,8 @@ export function VersionManagement({
 		<div className="space-y-1.5">
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-on-surface-variant text-xs font-semibold">{title}</span>
-				{currentVersion !== undefined && (
-					<span className="text-on-surface-variant/80 font-mono text-[11px]">v{currentVersion}</span>
+				{normalizedCurrentVersion !== undefined && (
+					<span className="text-on-surface-variant/80 font-mono text-[11px]">v{normalizedCurrentVersion}</span>
 				)}
 			</div>
 
@@ -82,12 +88,13 @@ export function VersionManagement({
 						</Button>
 					</PopoverTrigger>
 					<PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] overflow-hidden p-1.5">
-						<Command className="bg-transparent">
+						<Command defaultValue={activeItemValue} className="bg-transparent">
 							<CommandInput placeholder="Search versions..." />
 							<CommandList>
 								<CommandEmpty>No version found.</CommandEmpty>
 								<CommandGroup>
-									{availableVersions?.map(version => {
+									{availableVersions?.map(rawVersion => {
+										const version = Number(rawVersion)
 										const label = getGameTitle(version)
 										const isSelected = activeVersion === version
 										return (
@@ -97,7 +104,7 @@ export function VersionManagement({
 													isSelected && "font-semibold"
 												)}
 												key={version}
-												value={`${label} ${version}`}
+												value={getItemValue(version)}
 												onSelect={() => {
 													setSelectedVersion(version)
 													setOpenDropdown(false)
@@ -118,7 +125,7 @@ export function VersionManagement({
 					type="button"
 					size="sm"
 					onClick={handleUpdate}
-					disabled={isUpdating || selectedVersion === null || selectedVersion === currentVersion}
+					disabled={isUpdating || selectedVersion === null || selectedVersion === normalizedCurrentVersion}
 					className="h-9 w-[74px] shrink-0 px-0"
 				>
 					{isUpdating ? updatingLabel : buttonLabel}

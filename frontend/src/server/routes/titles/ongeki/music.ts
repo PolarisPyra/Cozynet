@@ -3,7 +3,16 @@ import { Hono } from "hono"
 import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
-import { STATIC_TTL_MS, cached, cachedJsonResponse, hasWebPermission } from "@/server/utils/cache"
+import {
+	type EncodedPayload,
+	STATIC_TTL_MS,
+	cached,
+	cachedJsonResponse,
+	encodeJsonPayload,
+	hasWebPermission,
+	invalidateCacheKey,
+	sendEncodedJson
+} from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 export interface OngekiPlaylogMusicMeta {
@@ -62,7 +71,7 @@ const OngekiStaticMusic = new Hono()
 	// picture, so each one comes from the newest version that has it.
 	.get("interface", async c => {
 		try {
-			return await cachedJsonResponse(c, "ongeki_static_interface", STATIC_TTL_MS, async () => {
+			const payload = await cached<EncodedPayload>("resp:ongeki_static_interface", STATIC_TTL_MS, async () => {
 				const [rows] = await db.execute<(OngekiInterfacePicture & Row)[]>(
 					`SELECT DISTINCT ON (kind, key)
 						kind,
@@ -71,8 +80,14 @@ const OngekiStaticMusic = new Hono()
 					FROM cozynet_static_ongeki_interface
 					ORDER BY kind, key, version DESC`
 				)
-				return rows
+				if (rows.length === 0) invalidateCacheKey("resp:ongeki_static_interface")
+				return encodeJsonPayload(rows)
 			})
+			return sendEncodedJson<OngekiInterfacePicture[]>(
+				c,
+				payload,
+				payload.json.byteLength <= 2 ? "no-store" : "private, max-age=60, stale-while-revalidate=300"
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to get interface pictures", error)
 		}

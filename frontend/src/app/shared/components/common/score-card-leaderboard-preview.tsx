@@ -16,10 +16,10 @@ interface ScoreCardLeaderboardPreviewProps {
 }
 
 const getRankToneClass = (rank: number) => {
-	if (rank === 1) return "bg-amber-500/20 text-amber-700 dark:bg-amber-400/22 dark:text-amber-300"
-	if (rank === 2) return "bg-slate-400/20 text-slate-700 dark:bg-slate-300/20 dark:text-slate-200"
-	if (rank === 3) return "bg-orange-500/20 text-orange-700 dark:bg-orange-400/22 dark:text-orange-300"
-	return "bg-surface-container-high text-on-surface-variant"
+	if (rank === 1) return "bg-primary-container text-on-primary-container"
+	if (rank === 2) return "bg-secondary-container text-on-secondary-container"
+	if (rank === 3) return "bg-tertiary-container text-on-tertiary-container"
+	return "bg-surface-container-highest text-on-surface-variant"
 }
 
 export function ScoreCardLeaderboardPreview({
@@ -29,19 +29,22 @@ export function ScoreCardLeaderboardPreview({
 }: ScoreCardLeaderboardPreviewProps) {
 	return (
 		<div className="flex shrink-0 items-center gap-1.5">
-			<div className="flex items-center gap-1">
+			<div className="flex items-center -space-x-1.5">
 				{isLoading ? (
 					Array.from({ length: 3 }, (_, i) => (
-						<div key={i} className="bg-surface-container-high size-5 animate-pulse rounded-full" />
+						<div
+							key={i}
+							className="bg-surface-container-high ring-surface-container-low size-6 animate-pulse rounded-[8px] ring-2"
+						/>
 					))
 				) : topFourEntries.length > 0 ? (
 					topFourEntries.slice(0, 4).map((entry, index) => (
 						<Tooltip key={`${entry.userId ?? index}-${index}`}>
 							<TooltipTrigger asChild>
-								<Avatar className="size-5">
+								<Avatar className="m3-spring-fast ring-surface-container-low size-6 rounded-[8px] ring-2 hover:z-10 hover:scale-105 hover:rounded-full">
 									<AvatarFallback
 										className={cn(
-											"font-display text-[10px] font-bold",
+											"font-display rounded-[inherit] text-[11px] font-semibold tracking-tight",
 											getRankToneClass(index + 1)
 										)}
 									>
