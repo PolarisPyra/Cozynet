@@ -11,7 +11,7 @@ TARGET ?= both
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	deploy rollback status setup setup-server setup-ci clean
+	deploy rollback status watch setup setup-server setup-ci clean
 
 all: build
 
@@ -43,9 +43,12 @@ check-frontend:
 	else echo "DATABASE_URL not set; skipping the SQL check"; fi
 
 # make deploy | rollback | status [TARGET=both|backend|frontend]
+# make watch [RUN=<id>] watches the latest (or given) CI run with a live progress bar.
 deploy rollback status:
-	gh workflow run ci.yml --ref main -f target=$(TARGET) -f action=$@
-	@sleep 3; gh run list --workflow ci.yml --limit 1
+	python3 scripts/watch-ci.py --dispatch --ref main --target $(TARGET) --action $@
+
+watch:
+	python3 scripts/watch-ci.py $(RUN)
 
 # One-time setup (and again whenever a release helper changes).
 # Runs the two steps one after the other: both prompt on the terminal.
