@@ -11,11 +11,11 @@ import (
 
 // Data is core.data.Data.
 type Data struct {
-	DB     *db.DB
-	Cfg    *config.Core
-	Log    *logging.Logger
-	User   *UserData
-	Card   *CardData
+	DB      *db.DB
+	Cfg     *config.Core
+	Log     *logging.Logger
+	User    *UserData
+	Card    *CardData
 	Arcade  *ArcadeData
 	Perm    *PermissionData
 	Options *OptionsData
@@ -27,9 +27,9 @@ func New(d *db.DB, cfg *config.Core) *Data {
 	base := &BaseData{DB: d, Cfg: cfg, Log: d.Log}
 	return &Data{
 		DB: d, Cfg: cfg, Log: d.Log,
-		Base:   base,
-		User:   &UserData{BaseData: base},
-		Card:   &CardData{BaseData: base},
+		Base:    base,
+		User:    &UserData{BaseData: base},
+		Card:    &CardData{BaseData: base},
 		Arcade:  &ArcadeData{BaseData: base},
 		Perm:    &PermissionData{BaseData: base},
 		Options: &OptionsData{BaseData: base},

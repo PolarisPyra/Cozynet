@@ -353,8 +353,8 @@ const (
 )
 
 // checkMachineAndArcadeRules evaluates Layer 2 relational overrides:
-//   1. diana_machine_restrictions (machine disable or machine ROM cap)
-//   2. diana_arcade_version_rules (explicit deny > cap > allow)
+//  1. diana_machine_restrictions (machine disable or machine ROM cap)
+//  2. diana_arcade_version_rules (explicit deny > cap > allow)
 func (p *PermissionData) checkMachineAndArcadeRules(
 	ctx context.Context,
 	machineID int64,
@@ -433,11 +433,11 @@ func (p *PermissionData) checkMachineAndArcadeRules(
 
 // HasCabinetVersionAccess decides whether a cabinet machine may connect for
 // (game, internalVersion, romVersion) using the deterministic 4-layer engine:
-//   1. diana_machine_restrictions (disabled machine or machine ROM cap)
-//   2. diana_arcade_version_rules (explicit arcade deny / cap / allow)
-//   3. Legacy machine.data[legacyDataKey] override (if still present)
-//   4. diana_game_version_policy public n-1 cap + owner diana_version_permissions
-//      (explicit deny > explicit allow > versions.preview capability)
+//  1. diana_machine_restrictions (disabled machine or machine ROM cap)
+//  2. diana_arcade_version_rules (explicit arcade deny / cap / allow)
+//  3. Legacy machine.data[legacyDataKey] override (if still present)
+//  4. diana_game_version_policy public n-1 cap + owner diana_version_permissions
+//     (explicit deny > explicit allow > versions.preview capability)
 func (p *PermissionData) HasCabinetVersionAccess(
 	ctx context.Context,
 	machine db.Row,
