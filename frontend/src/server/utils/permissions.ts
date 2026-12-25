@@ -8,10 +8,13 @@ import { hasUserCapability } from "@/server/utils/rbac"
 const PERM_TTL_MS = 60 * 1000
 const POLICY_TTL_MS = 10 * 1000
 
+const POPN_VERSIONS_DESC = [29, 28, 27, 26, 25, 24] as const
+
 export interface ActiveVersionGrant {
 	id: number
 	game: string
 	version: number
+	effect: "allow" | "deny"
 	maxRomVersion: number | null
 	webAccess: boolean
 	gameAccess: boolean
@@ -85,10 +88,13 @@ export const invalidateGameVersionPolicyCache = (game?: PermissionGameKey) => {
 		invalidateCachePrefix("ver_policy:")
 	}
 	invalidateCachePrefix("enforced_ver:")
+	invalidateCachePrefix("resp:mai2_static_music:")
+	invalidateCachePrefix("resp:popn_static_music:")
+	invalidateCachePrefix("resp:static_ongeki_cards:")
 	invalidateUserResponsePrefix("userbox:")
 }
 
-/** Loads all active (non-expired) diana_version_permissions grants for a user. */
+/** Loads all active (non-expired) diana_version_permissions rules for a user. */
 export const getUserVersionPermissions = (userId: number): Promise<ActiveVersionGrant[]> => {
 	return cached(`ver_perm:${userId}`, PERM_TTL_MS, async () => {
 		const [rows] = await db.execute<
@@ -96,13 +102,14 @@ export const getUserVersionPermissions = (userId: number): Promise<ActiveVersion
 				id: number
 				game: string
 				version: number
+				effect: string | null
 				max_rom_version: number | null
 				web_access: boolean
 				game_access: boolean
 				expires_at: string | null
 			} & Row)[]
 		>(
-			`SELECT id, game, version, max_rom_version, web_access, game_access, expires_at
+			`SELECT id, game, version, effect, max_rom_version, web_access, game_access, expires_at
 			FROM diana_version_permissions
 			WHERE "user" = ? AND (expires_at IS NULL OR expires_at > NOW())`,
 			[userId]
@@ -111,6 +118,7 @@ export const getUserVersionPermissions = (userId: number): Promise<ActiveVersion
 			id: Number(r.id),
 			game: String(r.game),
 			version: Number(r.version),
+			effect: r.effect === "deny" ? "deny" : "allow",
 			maxRomVersion:
 				r.max_rom_version !== null && r.max_rom_version !== undefined ? Number(r.max_rom_version) : null,
 			webAccess: Boolean(r.web_access),
@@ -124,37 +132,67 @@ export const invalidateVersionPermissions = (userId: number) => {
 	invalidateCacheKey(`ver_perm:${userId}`)
 	invalidateCacheKey(`enforced_ver:${userId}`)
 	invalidateUserResponsePrefix(`ongeki_cards:${userId}:`)
-	invalidateUserResponsePrefix("userbox:")
+	invalidateUserResponsePrefix(`userbox:${userId}:`)
+	invalidateUserResponsePrefix(`popn_playlog:${userId}:`)
+}
+
+export interface PermittedWebVersions {
+	allVersions: boolean
+	versions: number[]
+	denyAll: boolean
+	deniedVersions: number[]
+	publicMaxVersion: number
+	enforceWebGate: boolean
 }
 
 /**
- * Checks whether the user holds preview (`versions.preview`) access or an active
- * `web_access` grant in `diana_version_permissions` matching `(game, version)`.
- *
- * When `version` is omitted or null/undefined, either `versions.preview` or any
- * active `web_access` grant for that game satisfies the check.
+ * Evaluates a resolved `PermittedWebVersions` snapshot for a specific internal version.
+ * Precedence: explicit deny > explicit allow / preview capability > public n-1 baseline.
+ */
+export const isVersionPermitted = (perm: PermittedWebVersions, version: number): boolean => {
+	if (!Number.isInteger(version) || version < 0) return false
+	if (perm.denyAll || perm.deniedVersions.includes(version)) return false
+	if (!perm.enforceWebGate || version <= perm.publicMaxVersion) return true
+	return perm.allVersions || perm.versions.includes(version)
+}
+
+/**
+ * Checks whether the user has elevated web access for `(game, version)` while
+ * honoring explicit `deny` overrides (which beat `versions.preview` and `allow`).
  */
 export const hasGameVersionWebAccess = async (
 	userId: number,
 	game: PermissionGameKey,
 	version?: number | null
 ): Promise<boolean> => {
+	const grants = await getUserVersionPermissions(userId)
+
+	// Explicit deny always takes precedence over preview role and allow grants
+	const explicitlyDenied = grants.some(
+		g =>
+			g.game === game &&
+			g.webAccess &&
+			g.effect === "deny" &&
+			(g.version === ALL_VERSIONS || (version !== undefined && version !== null && g.version === version))
+	)
+	if (explicitlyDenied) return false
+
 	if (await hasUserCapability(userId, "versions.preview")) {
 		return true
 	}
-	const grants = await getUserVersionPermissions(userId)
+
 	return grants.some(
 		g =>
 			g.game === game &&
 			g.webAccess &&
+			g.effect === "allow" &&
 			(g.version === ALL_VERSIONS || version === undefined || version === null || g.version === version)
 	)
 }
 
 /**
- * Decides whether `userId` is permitted to view/select `version` of `game` on the web,
- * enforcing the game's public n-1 baseline (`diana_game_version_policy`), the
- * `versions.preview` role capability, and explicit `diana_version_permissions` grants.
+ * Decides whether `userId` is permitted to view/select `version` of `game` on the web.
+ * Explicit `deny` rules override even the public n-1 baseline and `versions.preview`.
  */
 export const isVersionAllowedForWeb = async (
 	userId: number,
@@ -162,22 +200,12 @@ export const isVersionAllowedForWeb = async (
 	version: number
 ): Promise<boolean> => {
 	if (!Number.isInteger(version) || version < 0) return false
-	const policy = await getGameVersionPolicy(game)
-	if (!policy.enforceWebGate || version <= policy.publicMaxInternalVersion) {
-		return true
-	}
-	return hasGameVersionWebAccess(userId, game, version)
-}
-
-export interface PermittedWebVersions {
-	allVersions: boolean
-	versions: number[]
-	publicMaxVersion: number
-	enforceWebGate: boolean
+	const perm = await getPermittedWebVersions(userId, game)
+	return isVersionPermitted(perm, version)
 }
 
 /**
- * Returns the public cap and any elevated web version grants for `(userId, game)`.
+ * Returns the public cap plus explicit allow and deny web rules for `(userId, game)`.
  */
 export const getPermittedWebVersions = async (
 	userId: number,
@@ -189,29 +217,71 @@ export const getPermittedWebVersions = async (
 		getUserVersionPermissions(userId)
 	])
 
-	if (!policy.enforceWebGate || hasPreview) {
+	let denyAll = false
+	const deniedSet = new Set<number>()
+	let allowAll = false
+	const allowedSet = new Set<number>()
+
+	for (const g of grants) {
+		if (g.game !== game || !g.webAccess) continue
+		if (g.effect === "deny") {
+			if (g.version === ALL_VERSIONS) {
+				denyAll = true
+			} else {
+				deniedSet.add(g.version)
+			}
+		} else {
+			if (g.version === ALL_VERSIONS) {
+				allowAll = true
+			} else {
+				allowedSet.add(g.version)
+			}
+		}
+	}
+
+	const deniedVersions = [...deniedSet]
+	if (denyAll) {
 		return {
-			allVersions: true,
+			allVersions: false,
 			versions: [],
+			denyAll: true,
+			deniedVersions,
 			publicMaxVersion: policy.publicMaxInternalVersion,
 			enforceWebGate: policy.enforceWebGate
 		}
 	}
 
-	let allVersions = false
-	const versionSet = new Set<number>()
-	for (const g of grants) {
-		if (g.game !== game || !g.webAccess) continue
-		if (g.version === ALL_VERSIONS) {
-			allVersions = true
-		} else {
-			versionSet.add(g.version)
+	if (!policy.enforceWebGate || hasPreview) {
+		return {
+			allVersions: true,
+			versions: [],
+			denyAll: false,
+			deniedVersions,
+			publicMaxVersion: policy.publicMaxInternalVersion,
+			enforceWebGate: policy.enforceWebGate
 		}
 	}
+
 	return {
-		allVersions,
-		versions: [...versionSet],
+		allVersions: allowAll,
+		versions: [...allowedSet].filter(v => !deniedSet.has(v)),
+		denyAll: false,
+		deniedVersions,
 		publicMaxVersion: policy.publicMaxInternalVersion,
 		enforceWebGate: policy.enforceWebGate
 	}
+}
+
+/**
+ * Resolves the highest permitted pop'n music version for web viewing.
+ * Returns -1 when all versions are explicitly denied for this user.
+ */
+export const getMaxAllowedPopnVersion = async (userId: number): Promise<number> => {
+	const perm = await getPermittedWebVersions(userId, "popn")
+	for (const version of POPN_VERSIONS_DESC) {
+		if (isVersionPermitted(perm, version)) {
+			return version
+		}
+	}
+	return -1
 }

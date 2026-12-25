@@ -75,6 +75,7 @@ export namespace DB {
 		game: string
 		version: number
 		max_rom_version: number | null
+		effect: "allow" | "deny"
 		web_access: boolean
 		game_access: boolean
 		expires_at: string | null
@@ -82,6 +83,67 @@ export namespace DB {
 		note: string | null
 		created_at: string
 		updated_at: string
+	}
+	export type DianaUserRestriction = {
+		id: number
+		user: number
+		scope: "global" | "web" | "cabinet" | "game" | "leaderboard" | "score_import" | "rivals"
+		game: string | null
+		reason: string
+		note: string | null
+		expires_at: string | null
+		created_by: number | null
+		created_at: string
+		revoked_at: string | null
+		revoked_by: number | null
+		revoke_reason: string | null
+	}
+	export type DianaArcadeVersionRule = {
+		id: number
+		arcade: number
+		game: string
+		version: number
+		max_rom_version: number | null
+		effect: "allow" | "deny" | "cap"
+		expires_at: string | null
+		granted_by: number | null
+		note: string | null
+		created_at: string
+		updated_at: string
+	}
+	export type DianaMachineRestriction = {
+		machine: number
+		is_disabled: boolean
+		game: string | null
+		max_rom_version: number | null
+		reason: string | null
+		expires_at: string | null
+		updated_by: number | null
+		updated_at: string
+	}
+	export type DianaAccessPreset = {
+		id: number
+		slug: string
+		name: string
+		description: string | null
+		default_duration_days: number | null
+		created_by: number | null
+		created_at: string
+		updated_at: string
+	}
+	export type DianaAccessPresetRole = {
+		preset_id: number
+		role_id: number
+	}
+	export type DianaAccessPresetVersion = {
+		id: number
+		preset_id: number
+		game: string
+		version: number
+		max_rom_version: number | null
+		effect: "allow" | "deny"
+		web_access: boolean
+		game_access: boolean
 	}
 	export type DianaRole = {
 		id: number

@@ -19,6 +19,7 @@ import {
 	loadAccountBemani,
 	loadAccountCabinets,
 	loadAccountGeneral,
+	loadAdminArcades,
 	loadAdminAudit,
 	loadAdminPolicy,
 	loadAdminUsers,
@@ -88,6 +89,7 @@ const AccountCabinets = lazyPage(loadAccountCabinets)
 const AccountGeneral = lazyPage(loadAccountGeneral)
 const ProfilePage = lazyPage(loadProfilePage)
 const AdminUsers = lazyPage(loadAdminUsers)
+const AdminArcades = lazyPage(loadAdminArcades)
 const AdminPolicy = lazyPage(loadAdminPolicy)
 const AdminAudit = lazyPage(loadAdminAudit)
 const IcfEditorPage = lazyPage(loadIcfEditorPage)
@@ -250,6 +252,9 @@ const app = (
 										<Route path="/admin" element={<Navigate to="/admin/users" replace />} />
 										<Route element={<CapabilityRoute capability="users.read" />}>
 											<Route path="/admin/users" element={<AdminUsers />} />
+										</Route>
+										<Route element={<CapabilityRoute capability="arcades.read" />}>
+											<Route path="/admin/arcades" element={<AdminArcades />} />
 										</Route>
 										<Route element={<CapabilityRoute capability="policy.manage" />}>
 											<Route path="/admin/policy" element={<AdminPolicy />} />

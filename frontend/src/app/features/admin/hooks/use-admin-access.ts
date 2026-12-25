@@ -107,6 +107,7 @@ export function useAssignUserRole() {
 		onSuccess: (_, variables) => {
 			toast.success("Role assigned")
 			queryClient.invalidateQueries({ queryKey: ["admin-user-access", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {
@@ -129,6 +130,7 @@ export function useRevokeUserRole() {
 		onSuccess: (_, variables) => {
 			toast.success("Role revoked")
 			queryClient.invalidateQueries({ queryKey: ["admin-user-access", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {
@@ -169,6 +171,7 @@ export function useUpsertCapabilityOverride() {
 		onSuccess: (_, variables) => {
 			toast.success("Capability override saved")
 			queryClient.invalidateQueries({ queryKey: ["admin-user-access", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {
@@ -191,6 +194,7 @@ export function useDeleteCapabilityOverride() {
 		onSuccess: (_, variables) => {
 			toast.success("Capability override removed")
 			queryClient.invalidateQueries({ queryKey: ["admin-user-access", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {

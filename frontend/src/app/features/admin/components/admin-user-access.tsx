@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { CAPABILITY_LABELS, DIANA_CAPABILITIES, type DianaCapability, ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 
+import { getExpiryInputFromHours } from "../types"
+
 interface Props {
 	userId: number
 }
@@ -263,7 +265,27 @@ export function AdminUserAccess({ userId }: Props) {
 								/>
 							</div>
 						</div>
-						<div className="flex justify-end">
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="flex flex-wrap items-center gap-1.5">
+								<span className="text-on-surface-variant text-[11px]">Quick expiry:</span>
+								{[
+									{ label: "24h", hours: 24 },
+									{ label: "7d", hours: 24 * 7 },
+									{ label: "30d", hours: 24 * 30 },
+									{ label: "Permanent", hours: null }
+								].map(opt => (
+									<Button
+										key={opt.label}
+										type="button"
+										variant="tonal"
+										size="sm"
+										className="h-6 px-2 text-[11px]"
+										onClick={() => setRoleExpiresAt(getExpiryInputFromHours(opt.hours))}
+									>
+										{opt.label}
+									</Button>
+								))}
+							</div>
 							<Button type="submit" size="sm" disabled={assignRoleMutation.isPending}>
 								<PlusIcon className="size-4" />
 								{assignRoleMutation.isPending ? "Saving..." : "Assign Role"}

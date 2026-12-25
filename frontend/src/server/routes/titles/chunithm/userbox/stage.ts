@@ -39,16 +39,25 @@ const USERBOX_TTL_MS = 60 * 1000
 const getStaticStageCatalog = (version: number, allowed: boolean): Promise<StaticStageCatalog> =>
 	cached(`static_chuni_stage:${version}:${allowed}`, STATIC_TTL_MS, async () => {
 		const [rows] = await db.execute<(StaticStage & Row)[]>(
-			`SELECT
-				dsn."stageId",
-				dsn."imagePath",
-				dsn.name AS label
-			FROM cozynet_static_chuni_stages dsn
-			LEFT JOIN chuni_static_opts cso ON dsn.opt = cso.id
-			WHERE dsn.version <= ?
-				AND (cso.name IS NULL OR ((?::boolean OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
-				AND dsn.name != 'Linked VERSE'
-			ORDER BY dsn."stageId" DESC`,
+			`WITH latest AS (
+				SELECT DISTINCT ON ("stageId")
+					"stageId",
+					"imagePath",
+					name AS label,
+					opt
+				FROM cozynet_static_chuni_stages
+				WHERE version <= ?
+					AND name != 'Linked VERSE'
+				ORDER BY "stageId" DESC, version DESC
+			)
+			SELECT
+				l."stageId",
+				l."imagePath",
+				l.label
+			FROM latest l
+			LEFT JOIN chuni_static_opts cso ON l.opt = cso.id
+			WHERE (cso.name IS NULL OR ((?::boolean OR cso."isEnable" = true) AND cso.name NOT IN ('A000', 'A283')))
+			ORDER BY l."stageId" DESC`,
 			[version, allowed]
 		)
 		const byId = new Map<number, StaticStage>()
@@ -93,7 +102,7 @@ const routes = new Hono()
 
 			return await cachedUserJsonResponse(
 				c,
-				`userbox:chuni_stage:${userId}:${version}:${allowed}:current`,
+				`userbox:${userId}:chuni_stage:${version}:${allowed}:current`,
 				USERBOX_TTL_MS,
 				() => getCurrentStage(userId, version, allowed)
 			)
@@ -113,6 +122,14 @@ const routes = new Hono()
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
 				const { stageId } = c.req.valid("json")
+
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
+				const catalog = await getStaticStageCatalog(version, allowed)
+				if (!catalog.byId.has(stageId)) {
+					throw new HTTPException(400, {
+						message: "Invalid stage ID"
+					})
+				}
 
 				const [ownership] = await db.execute<Row[]>(
 					`SELECT 1
@@ -137,8 +154,7 @@ const routes = new Hono()
 					[stageId, userId, version]
 				)
 
-				invalidateUserResponsePrefix(`userbox:chuni_stage:${userId}:`)
-				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_stage:`)
 				const result = await getCurrentStage(userId, version, allowed)
 				return c.json(result)
 			} catch (error) {
@@ -165,7 +181,7 @@ const routes = new Hono()
 
 				return await cachedUserJsonResponse(
 					c,
-					`userbox:chuni_stage:${userId}:${version}:${allowed}:search:${locked}`,
+					`userbox:${userId}:chuni_stage:${version}:${allowed}:search:${locked}`,
 					USERBOX_TTL_MS,
 					async () => {
 						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
@@ -237,7 +253,7 @@ const routes = new Hono()
 					[userId, stageId]
 				)
 
-				invalidateUserResponsePrefix(`userbox:chuni_stage:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_stage:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock stage", error)

@@ -8,8 +8,9 @@ import { calculateChunithmRating } from "@/app/shared/utils/chunithm"
 import { db } from "@/server/db"
 import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
-import { invalidatePlaylogCache } from "@/server/utils/cache"
+import { invalidatePlaylogCache, invalidateUserResponsePrefix } from "@/server/utils/cache"
 import { hasGameVersionWebAccess } from "@/server/utils/permissions"
+import { requireNoRestriction } from "@/server/utils/restrictions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { jstSqlToMillis } from "@/server/utils/time"
 
@@ -456,7 +457,7 @@ const ChunithmKamaitachiRoutes = new Hono()
 			throw rethrowWithMessage("Failed to export data", error)
 		}
 	})
-	.post("import", validateJson(ImportRequestSchema), async c => {
+	.post("import", requireNoRestriction("score_import", "chunithm"), validateJson(ImportRequestSchema), async c => {
 		const conn = (await db.getConnection()) as ExecutableConnection
 		try {
 			const { userId, versions } = c.payload
@@ -488,7 +489,7 @@ const ChunithmKamaitachiRoutes = new Hono()
 					"musicId",
 					level,
 					score,
-					CASE WHEN "userPlayDate" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (EXTRACT(EPOCH FROM "userPlayDate"::timestamp) * 1000)::bigint END AS "timeAchieved"
+					CASE WHEN "userPlayDate" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (EXTRACT(EPOCH FROM ("userPlayDate"::timestamp AT TIME ZONE 'Asia/Tokyo')) * 1000)::bigint END AS "timeAchieved"
 				FROM chuni_score_playlog
 				WHERE "user" = ?
 					AND "musicId" = ANY(?::int[])`,
@@ -667,6 +668,7 @@ const ChunithmKamaitachiRoutes = new Hono()
 
 			await conn.commit()
 			invalidatePlaylogCache("chuni_score_playlog", userId)
+			invalidateUserResponsePrefix(`chuni_rating:${userId}:`)
 
 			return c.json({
 				importedCount,

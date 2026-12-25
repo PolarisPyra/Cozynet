@@ -17,6 +17,7 @@ import { ZodError } from "zod"
 import { nativeCompress } from "./server/middleware/compress"
 import { jwtPayloadMiddleware } from "./server/middleware/jwtPayload"
 import { Routes, UnprotectedRoutes } from "./server/routes"
+import { getClientIp } from "./server/utils/client-ip"
 
 const { NODE_ENV, CLIENT_PORT, DOMAIN, JWT_SECRET, SERVER_PORT, CDN_URL, ENABLE_RATE_LIMIT } = process.env
 const isProduction = NODE_ENV === "production"
@@ -117,10 +118,7 @@ const server = new Hono()
 		SCORE_IMPORT_PATHS.has(c.req.path) ? scoreImportBodyLimit(c, next) : defaultApiBodyLimit(c, next)
 	)
 
-// Nginx overwrites X-Real-IP with the peer address; the leftmost X-Forwarded-For entry is client-controlled,
-// so fall back to the rightmost entry (the one appended by the proxy)
-const clientIpKey = (c: Context) =>
-	c.req.header("x-real-ip")?.trim() || c.req.header("x-forwarded-for")?.split(",").pop()?.trim() || "unknown"
+const clientIpKey = (c: Context) => getClientIp(c) ?? "unknown"
 
 const clientIpAndUserKey = (c: Context) => `${clientIpKey(c)}:${c.payload?.userId ?? "anon"}`
 

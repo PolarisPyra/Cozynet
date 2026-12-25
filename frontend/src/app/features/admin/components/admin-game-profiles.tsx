@@ -1,8 +1,13 @@
 import { useMemo, useState } from "react"
 
-import { FloppyDiskIcon, GameControllerIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react"
+import { FloppyDiskIcon, GameControllerIcon, MagnifyingGlassIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react"
 
-import { useHasCapability } from "@/app/features/admin/hooks"
+import {
+	type AdminUserOptions,
+	useAdminUserOptions,
+	useHasCapability,
+	useUpdateAdminUserOptions
+} from "@/app/features/admin/hooks"
 import {
 	type AdminGameProfile,
 	useAdminUserProfiles,
@@ -13,7 +18,7 @@ import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
 import { Input } from "@/app/shared/components/ui/input"
 import { Label } from "@/app/shared/components/ui/label"
-import { ScrollArea } from "@/app/shared/components/ui/scroll-area"
+import { Switch } from "@/app/shared/components/ui/switch"
 import { EmptyState } from "@/app/shared/pages/layout/layout"
 import { ChunithmVersions } from "@/app/shared/utils/chunithm"
 import { MaimaiDxVersions } from "@/app/shared/utils/maimai"
@@ -61,7 +66,7 @@ function ProfileEditor({
 	const versionName = versions[Number(profile.version)] || `Version ${profile.version}`
 
 	return (
-		<div className="bg-surface-container space-y-4 rounded-[24px] p-4 sm:p-5">
+		<div className="bg-surface-container space-y-4 rounded-[20px] p-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<span className="font-display text-on-surface text-sm font-semibold">{versionName}</span>
 				<div className="flex min-w-[200px] flex-1 items-center gap-2 sm:justify-end">
@@ -105,9 +110,184 @@ function ProfileEditor({
 			</div>
 
 			{filteredFields.length === 0 && (
-				<p className="text-on-surface-variant py-4 text-center text-xs">No fields matching &ldquo;{searchQuery}&rdquo;</p>
+				<p className="text-on-surface-variant py-4 text-center text-xs">
+					No fields matching &ldquo;{searchQuery}&rdquo;
+				</p>
 			)}
 		</div>
+	)
+}
+
+function UserOptionsEditor({ userId, canEdit }: { userId: number; canEdit: boolean }) {
+	const { data: options, isLoading } = useAdminUserOptions(userId)
+
+	if (isLoading || !options) {
+		return (
+			<div className="bg-surface-container flex h-24 items-center justify-center rounded-[20px]">
+				<Spinner size={20} />
+			</div>
+		)
+	}
+
+	const formKey = [
+		userId,
+		options.hideAimeCard,
+		options.chunithm.unlockAllSongs,
+		options.chunithm.maxTickets,
+		options.popn.musicPhase,
+		options.popn.extraStagePhase,
+		options.popn.tataitePonponPhase,
+		options.popn.forceUnlockSongs,
+		options.popn.forceUnlockDeco,
+		options.popn.enableTimePlayMode,
+		options.popn.enableLicenses
+	].join(":")
+
+	return <UserOptionsForm key={formKey} userId={userId} options={options} canEdit={canEdit} />
+}
+
+function UserOptionsForm({
+	userId,
+	options,
+	canEdit
+}: {
+	userId: number
+	options: AdminUserOptions
+	canEdit: boolean
+}) {
+	const updateOptions = useUpdateAdminUserOptions()
+
+	const [hideAimeCard, setHideAimeCard] = useState(options.hideAimeCard)
+	const [chuniUnlockAll, setChuniUnlockAll] = useState(options.chunithm.unlockAllSongs)
+	const [chuniMaxTickets, setChuniMaxTickets] = useState(options.chunithm.maxTickets)
+	const [popnMusicPhase, setPopnMusicPhase] = useState(String(options.popn.musicPhase))
+	const [popnExtraPhase, setPopnExtraPhase] = useState(String(options.popn.extraStagePhase))
+	const [popnTataitePhase, setPopnTataitePhase] = useState(String(options.popn.tataitePonponPhase))
+	const [popnUnlockSongs, setPopnUnlockSongs] = useState(options.popn.forceUnlockSongs)
+	const [popnUnlockDeco, setPopnUnlockDeco] = useState(options.popn.forceUnlockDeco)
+	const [popnTimePlay, setPopnTimePlay] = useState(options.popn.enableTimePlayMode)
+	const [popnLicenses, setPopnLicenses] = useState(options.popn.enableLicenses)
+
+	const handleSave = (e: React.FormEvent) => {
+		e.preventDefault()
+		const mPhase = Number(popnMusicPhase)
+		const ePhase = Number(popnExtraPhase)
+		const tPhase = Number(popnTataitePhase)
+		if (!Number.isInteger(mPhase) || !Number.isInteger(ePhase) || !Number.isInteger(tPhase)) return
+		updateOptions.mutate({
+			userId,
+			data: {
+				hideAimeCard,
+				chunithm: {
+					unlockAllSongs: chuniUnlockAll,
+					maxTickets: chuniMaxTickets
+				},
+				popn: {
+					musicPhase: Math.min(30, Math.max(0, mPhase)),
+					extraStagePhase: Math.min(30, Math.max(0, ePhase)),
+					tataitePonponPhase: Math.min(30, Math.max(0, tPhase)),
+					forceUnlockSongs: popnUnlockSongs,
+					forceUnlockDeco: popnUnlockDeco,
+					enableTimePlayMode: popnTimePlay,
+					enableLicenses: popnLicenses
+				}
+			}
+		})
+	}
+
+	return (
+		<form onSubmit={handleSave} className="bg-surface-container space-y-4 rounded-[20px] p-4">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-2">
+					<SlidersHorizontalIcon className="text-primary size-4" />
+					<h3 className="font-display text-on-surface text-sm font-semibold">User &amp; Gameplay Options</h3>
+				</div>
+				{canEdit && (
+					<Button type="submit" size="sm" disabled={updateOptions.isPending}>
+						<FloppyDiskIcon className="size-4" />
+						{updateOptions.isPending ? "Saving..." : "Save Options"}
+					</Button>
+				)}
+			</div>
+
+			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<div className="bg-surface-container-low space-y-2.5 rounded-[14px] p-3">
+					<div className="text-on-surface text-xs font-semibold">General &amp; Chunithm</div>
+					<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+						<span className="text-on-surface-variant">Hide Aime card in web UI</span>
+						<Switch checked={hideAimeCard} disabled={!canEdit} onCheckedChange={setHideAimeCard} />
+					</label>
+					<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+						<span className="text-on-surface-variant">Chunithm: Unlock all songs</span>
+						<Switch checked={chuniUnlockAll} disabled={!canEdit} onCheckedChange={setChuniUnlockAll} />
+					</label>
+					<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+						<span className="text-on-surface-variant">Chunithm: Max tickets</span>
+						<Switch checked={chuniMaxTickets} disabled={!canEdit} onCheckedChange={setChuniMaxTickets} />
+					</label>
+				</div>
+
+				<div className="bg-surface-container-low space-y-2.5 rounded-[14px] p-3">
+					<div className="text-on-surface text-xs font-semibold">Pop&apos;n Music</div>
+					<div className="grid grid-cols-3 gap-2">
+						<div className="space-y-1">
+							<Label className="text-on-surface-variant text-[10px]">Music Phase</Label>
+							<Input
+								type="number"
+								min={0}
+								max={30}
+								disabled={!canEdit}
+								value={popnMusicPhase}
+								onChange={e => setPopnMusicPhase(e.target.value)}
+								className="h-8 font-mono text-xs"
+							/>
+						</div>
+						<div className="space-y-1">
+							<Label className="text-on-surface-variant text-[10px]">Extra Phase</Label>
+							<Input
+								type="number"
+								min={0}
+								max={30}
+								disabled={!canEdit}
+								value={popnExtraPhase}
+								onChange={e => setPopnExtraPhase(e.target.value)}
+								className="h-8 font-mono text-xs"
+							/>
+						</div>
+						<div className="space-y-1">
+							<Label className="text-on-surface-variant text-[10px]">Ponpon Phase</Label>
+							<Input
+								type="number"
+								min={0}
+								max={30}
+								disabled={!canEdit}
+								value={popnTataitePhase}
+								onChange={e => setPopnTataitePhase(e.target.value)}
+								className="h-8 font-mono text-xs"
+							/>
+						</div>
+					</div>
+					<div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-1">
+						<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+							<span className="text-on-surface-variant">Unlock songs</span>
+							<Switch checked={popnUnlockSongs} disabled={!canEdit} onCheckedChange={setPopnUnlockSongs} />
+						</label>
+						<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+							<span className="text-on-surface-variant">Unlock deco</span>
+							<Switch checked={popnUnlockDeco} disabled={!canEdit} onCheckedChange={setPopnUnlockDeco} />
+						</label>
+						<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+							<span className="text-on-surface-variant">Time play</span>
+							<Switch checked={popnTimePlay} disabled={!canEdit} onCheckedChange={setPopnTimePlay} />
+						</label>
+						<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+							<span className="text-on-surface-variant">Licenses</span>
+							<Switch checked={popnLicenses} disabled={!canEdit} onCheckedChange={setPopnLicenses} />
+						</label>
+					</div>
+				</div>
+			</div>
+		</form>
 	)
 }
 
@@ -117,116 +297,113 @@ export function AdminGameProfiles({ userId }: Props) {
 	const { mutate: updateProfile } = useUpdateAdminUserProfile()
 	const [editingItem, setEditingItem] = useState<{ game: string; version: number } | null>(null)
 
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center py-12">
-				<Spinner size={28} />
-			</div>
-		)
-	}
-
-	if (!data) return null
-
 	const hasAnyProfile =
-		(data.chunithm?.length || 0) > 0 || (data.ongeki?.length || 0) > 0 || (data.maimaidx?.length || 0) > 0
-
-	if (!hasAnyProfile) {
-		return (
-			<EmptyState
-				icon={<GameControllerIcon className="h-5 w-5" />}
-				title="No game profiles found"
-				description="This user has not created any arcade game profiles yet."
-				className="py-10"
-			/>
-		)
-	}
+		(data?.chunithm?.length || 0) > 0 || (data?.ongeki?.length || 0) > 0 || (data?.maimaidx?.length || 0) > 0
 
 	return (
-		<ScrollArea className="h-[58vh] pr-3">
-			<div className="space-y-5">
-				{GAMES.map(game => {
-					const profiles = data[game.key as keyof typeof data] || []
-					if (profiles.length === 0) return null
+		<div className="space-y-5">
+			<UserOptionsEditor userId={userId} canEdit={canEditProfiles} />
 
-					return (
-						<div key={game.key} className="space-y-2.5">
-							<div className="flex items-center gap-2 px-1">
-								<span className={`h-2.5 w-2.5 rounded-full ${game.color}`} aria-hidden="true" />
-								<h3 className="font-display text-on-surface text-sm font-semibold">{game.name}</h3>
-								<Badge variant="secondary" className="text-[11px] tabular-nums">
-									{profiles.length}
-								</Badge>
-							</div>
+			{isLoading ? (
+				<div className="flex items-center justify-center py-10">
+					<Spinner size={24} />
+				</div>
+			) : !data || !hasAnyProfile ? (
+				<EmptyState
+					icon={<GameControllerIcon className="h-5 w-5" />}
+					title="No game profiles found"
+					description="This user has not created any Chunithm, Ongeki, or maimai DX profiles yet."
+					className="py-8"
+				/>
+			) : (
+				<div className="space-y-5">
+					{GAMES.map(game => {
+						const profiles = data[game.key as keyof typeof data] || []
+						if (profiles.length === 0) return null
 
-							<div className="space-y-2">
-								{profiles.map((profile: AdminGameProfile) => {
-									const isEditing = editingItem?.game === game.key && editingItem?.version === profile.version
+						return (
+							<div key={game.key} className="space-y-2.5">
+								<div className="flex items-center gap-2 px-1">
+									<span className={`h-2.5 w-2.5 rounded-full ${game.color}`} aria-hidden="true" />
+									<h3 className="font-display text-on-surface text-sm font-semibold">{game.name}</h3>
+									<Badge variant="secondary" className="text-[11px] tabular-nums">
+										{profiles.length}
+									</Badge>
+								</div>
 
-									if (isEditing) {
+								<div className="space-y-2">
+									{profiles.map((profile: AdminGameProfile) => {
+										const isEditing = editingItem?.game === game.key && editingItem?.version === profile.version
+
+										if (isEditing) {
+											return (
+												<ProfileEditor
+													key={profile.version}
+													profile={profile}
+													versions={game.versions}
+													onCancel={() => setEditingItem(null)}
+													onSave={newData => {
+														updateProfile({
+															userId,
+															game: game.key,
+															version: profile.version,
+															data: newData
+														})
+														setEditingItem(null)
+													}}
+												/>
+											)
+										}
+
+										const versionName = game.versions[Number(profile.version)] || `Version ${profile.version}`
+
 										return (
-											<ProfileEditor
+											<div
 												key={profile.version}
-												profile={profile}
-												versions={game.versions}
-												onCancel={() => setEditingItem(null)}
-												onSave={newData => {
-													updateProfile({
-														userId,
-														game: game.key,
-														version: profile.version,
-														data: newData
-													})
-													setEditingItem(null)
-												}}
-											/>
-										)
-									}
-
-									const versionName = game.versions[Number(profile.version)] || `Version ${profile.version}`
-
-									return (
-										<div
-											key={profile.version}
-											className="bg-surface-container hover:bg-surface-container-highest m3-effects-fast flex items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-colors"
-										>
-											<div className="min-w-0 space-y-1">
-												<div className="font-display text-on-surface truncate text-sm font-semibold">{versionName}</div>
-												<div className="text-on-surface-variant flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums">
-													{profile.userName && (
-														<span>
-															Name: <span className="text-on-surface font-mono font-medium">{profile.userName}</span>
-														</span>
-													)}
-													{profile.level !== undefined && (
-														<span>
-															Level: <span className="text-on-surface font-medium">{profile.level}</span>
-														</span>
-													)}
-													{profile.playerRating !== undefined && (
-														<span>
-															Rating: <span className="text-on-surface font-medium">{profile.playerRating}</span>
-														</span>
-													)}
+												className="bg-surface-container hover:bg-surface-container-highest m3-effects-fast flex items-center justify-between gap-3 rounded-[16px] px-4 py-3 transition-colors"
+											>
+												<div className="min-w-0 space-y-1">
+													<div className="font-display text-on-surface truncate text-sm font-semibold">
+														{versionName}
+													</div>
+													<div className="text-on-surface-variant flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums">
+														{profile.userName && (
+															<span>
+																Name:{" "}
+																<span className="text-on-surface font-mono font-medium">{profile.userName}</span>
+															</span>
+														)}
+														{profile.level !== undefined && (
+															<span>
+																Level: <span className="text-on-surface font-medium">{profile.level}</span>
+															</span>
+														)}
+														{profile.playerRating !== undefined && (
+															<span>
+																Rating: <span className="text-on-surface font-medium">{profile.playerRating}</span>
+															</span>
+														)}
+													</div>
 												</div>
+												{canEditProfiles && (
+													<Button
+														variant="tonal"
+														size="sm"
+														className="shrink-0"
+														onClick={() => setEditingItem({ game: game.key, version: profile.version })}
+													>
+														Edit
+													</Button>
+												)}
 											</div>
-											{canEditProfiles && (
-												<Button
-													variant="tonal"
-													size="sm"
-													className="shrink-0"
-													onClick={() => setEditingItem({ game: game.key, version: profile.version })}
-												>
-													Edit
-												</Button>
-											)}
-										</div>
-									)
-								})}
+										)
+									})}
+								</div>
 							</div>
-						</div>
-					)
-				})}
-			</div>
-		</ScrollArea>
+						)
+					})}
+				</div>
+			)}
+		</div>
 	)
 }

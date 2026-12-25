@@ -1,6 +1,7 @@
 import type { Context } from "hono"
 
 import { type Connection, type ResultHeader, db } from "@/server/db"
+import { getClientIp } from "@/server/utils/client-ip"
 
 type QueryExecutor = Pick<Connection, "execute">
 
@@ -14,16 +15,7 @@ export interface AuditEntry {
 	ipAddress?: string | null
 }
 
-export const getRequestIp = (c: Context): string | null => {
-	const forwarded = c.req.header("x-forwarded-for")
-	if (forwarded) {
-		const first = forwarded.split(",")[0]?.trim()
-		if (first) return first.slice(0, 64)
-	}
-	const realIp = c.req.header("x-real-ip")?.trim()
-	if (realIp) return realIp.slice(0, 64)
-	return null
-}
+export const getRequestIp = (c: Context): string | null => getClientIp(c)
 
 export const recordAudit = async (conn: QueryExecutor = db, entry: AuditEntry): Promise<void> => {
 	const resourceId =

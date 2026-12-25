@@ -97,10 +97,57 @@ export const hasAnyAdminCapability = (capabilities: readonly string[] | undefine
 	return DIANA_ADMIN_PANEL_CAPABILITIES.some(cap => capabilities.includes(cap))
 }
 
+export const DIANA_RESTRICTION_SCOPES = [
+	"global",
+	"web",
+	"cabinet",
+	"game",
+	"leaderboard",
+	"score_import",
+	"rivals"
+] as const
+
+export type DianaRestrictionScope = (typeof DIANA_RESTRICTION_SCOPES)[number]
+
+export const RESTRICTION_SCOPE_LABELS: Record<
+	DianaRestrictionScope,
+	{ label: string; description: string; requiresGame?: boolean }
+> = {
+	global: {
+		label: "Global Ban / Suspension",
+		description: "Blocks both web login and arcade cabinet play across all games"
+	},
+	web: {
+		label: "Web Login Block",
+		description: "Blocks access to the Diana web portal while keeping cabinet play unaffected"
+	},
+	cabinet: {
+		label: "Cabinet Play Block",
+		description: "Blocks arcade cabinet login across all games while keeping web access"
+	},
+	game: {
+		label: "Game-Specific Block",
+		description: "Blocks both web and cabinet access for one specific game",
+		requiresGame: true
+	},
+	leaderboard: {
+		label: "Leaderboard Ban",
+		description: "Hides this player's scores from public leaderboards"
+	},
+	score_import: {
+		label: "Score Import Block",
+		description: "Blocks score import/export tools on the web portal"
+	},
+	rivals: {
+		label: "Rivals Block",
+		description: "Blocks adding or modifying rivals"
+	}
+}
+
 export const DEFAULT_GAME_VERSION_POLICIES = {
-	chunithm: { publicMaxInternalVersion: 21, publicMaxRomVersion: 259, enforceWebGate: true, enforceCabinetGate: true },
+	chunithm: { publicMaxInternalVersion: 20, publicMaxRomVersion: 254, enforceWebGate: true, enforceCabinetGate: true },
 	ongeki: { publicMaxInternalVersion: 8, publicMaxRomVersion: 159, enforceWebGate: true, enforceCabinetGate: true },
 	maimaidx: { publicMaxInternalVersion: 24, publicMaxRomVersion: 159, enforceWebGate: true, enforceCabinetGate: true },
 	idac: { publicMaxInternalVersion: 1, publicMaxRomVersion: 340, enforceWebGate: true, enforceCabinetGate: true },
-	popn: { publicMaxInternalVersion: 0, publicMaxRomVersion: 99999, enforceWebGate: false, enforceCabinetGate: false }
+	popn: { publicMaxInternalVersion: 28, publicMaxRomVersion: 28, enforceWebGate: true, enforceCabinetGate: true }
 } as const

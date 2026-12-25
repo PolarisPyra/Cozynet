@@ -6,32 +6,47 @@ import { db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { STATIC_TTL_MS, cached, cachedJsonResponse, cachedPlaylogResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
+import { getMaxAllowedPopnVersion } from "@/server/utils/permissions"
+import { requireNoRestriction } from "@/server/utils/restrictions"
 import { getPopnUserOptions, updatePopnUserOptions } from "@/server/utils/user-options"
 import type { Row } from "@/server/db"
 
-const getPopnLatestMusicList = (): Promise<(DB.PopnStaticMusic & Row)[]> =>
-	cached("popn_static_music_rows", STATIC_TTL_MS, async () => {
-		const [results] = await db.execute<(DB.PopnStaticMusic & Row)[]>(`
-			SELECT DISTINCT ON ("songId", "chartId") *
+const getPopnLatestMusicList = (maxVersion: number): Promise<(DB.PopnStaticMusic & Row)[]> => {
+	if (maxVersion < 0) return Promise.resolve([])
+	return cached(`popn_static_music_rows:${maxVersion}`, STATIC_TTL_MS, async () => {
+		const [results] = await db.execute<(DB.PopnStaticMusic & Row)[]>(
+			`SELECT DISTINCT ON ("songId", "chartId") *
 			FROM popn_static_music
-			ORDER BY "songId", "chartId", version DESC
-		`)
+			WHERE version <= ?
+			ORDER BY "songId", "chartId", version DESC`,
+			[maxVersion]
+		)
 		return results
 	})
+}
 
-const getPopnLatestMusicMap = (): Promise<Map<string, DB.PopnStaticMusic & Row>> =>
-	cached("popn_static_music_map", STATIC_TTL_MS, async () => {
-		const rows = await getPopnLatestMusicList()
+const getPopnLatestMusicMap = (maxVersion: number): Promise<Map<string, DB.PopnStaticMusic & Row>> => {
+	if (maxVersion < 0) return Promise.resolve(new Map())
+	return cached(`popn_static_music_map:${maxVersion}`, STATIC_TTL_MS, async () => {
+		const rows = await getPopnLatestMusicList(maxVersion)
 		const map = new Map<string, DB.PopnStaticMusic & Row>()
 		for (const row of rows) {
 			map.set(`${row.songId}:${row.chartId}`, row)
 		}
 		return map
 	})
+}
 
 const PopnStaticMusic = new Hono().get("music", async c => {
 	try {
-		return await cachedJsonResponse(c, "popn_static_music", STATIC_TTL_MS, getPopnLatestMusicList)
+		const { userId } = c.payload
+		const maxVersion = await getMaxAllowedPopnVersion(userId)
+		if (maxVersion < 0) {
+			return c.json([] as (DB.PopnStaticMusic & Row)[])
+		}
+		return await cachedJsonResponse(c, `popn_static_music:${maxVersion}`, STATIC_TTL_MS, () =>
+			getPopnLatestMusicList(maxVersion)
+		)
 	} catch (error) {
 		throw rethrowWithMessage("Failed to get Pop'n static music", error)
 	}
@@ -40,7 +55,11 @@ const PopnStaticMusic = new Hono().get("music", async c => {
 const PopnProfileRoutes = new Hono().get("playlog", async c => {
 	try {
 		const { userId } = c.payload
-		return await cachedPlaylogResponse(c, "popn_playlog", userId, "", async () => {
+		const maxVersion = await getMaxAllowedPopnVersion(userId)
+		if (maxVersion < 0) {
+			return c.json([])
+		}
+		return await cachedPlaylogResponse(c, "popn_playlog", userId, `v${maxVersion}`, async () => {
 			const [[rows], musicMap] = await Promise.all([
 				db.execute<(DB.PopnPlaylog & Row)[]>(
 					`SELECT p.*, 1 AS cnt
@@ -49,7 +68,7 @@ const PopnProfileRoutes = new Hono().get("playlog", async c => {
 					ORDER BY p.playdate DESC, p.id DESC`,
 					[userId]
 				),
-				getPopnLatestMusicMap()
+				getPopnLatestMusicMap(maxVersion)
 			])
 
 			return rows.map(row => {
@@ -123,6 +142,7 @@ const PopnSettingsRoutes = new Hono()
 	})
 
 export const PopnRoutes = new Hono()
+	.use("*", requireNoRestriction("game", "popn"))
 	.route("static", PopnStaticMusic)
 	.route("profile", PopnProfileRoutes)
 	.route("settings", PopnSettingsRoutes)

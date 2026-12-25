@@ -685,12 +685,15 @@ func (s *Server) handleLookup(ctx context.Context, data []byte, h *Header, respC
 	userID, found := s.Data.Card.GetUserIdFromCard(ctx, req.accessCode)
 	banned := deref(s.Data.Card.GetCardBanned(ctx, req.accessCode))
 	locked := deref(s.Data.Card.GetCardLocked(ctx, req.accessCode))
+	if found && userID > 0 && !banned && s.Data.Perm != nil && s.Data.Perm.IsUserCabinetRestricted(ctx, userID, store.GameKeyFromCode(h.GameID)) {
+		banned = true
+	}
 	retID := int64(-1)
 	if found {
 		retID = userID
 	}
 	s.Log.Infof("access_code %s -> user_id %d", req.accessCode, retID)
-	if found && userID > 0 {
+	if found && userID > 0 && !banned && !locked {
 		s.Data.Card.UpdateCardLastLogin(ctx, req.accessCode)
 		if (strings.HasPrefix(req.accessCode, "010") || strings.HasPrefix(req.accessCode, "3")) && req.serialNumber != defaultSegaSN {
 			if card := s.Data.Card.GetCardByAccessCode(ctx, req.accessCode); card != nil && card.IsNil("chip_id") {
@@ -731,16 +734,19 @@ func (s *Server) handleLookupEx(ctx context.Context, data []byte, h *Header, res
 	userID, found := s.Data.Card.GetUserIdFromCard(ctx, req.accessCode)
 	banned := deref(s.Data.Card.GetCardBanned(ctx, req.accessCode))
 	locked := deref(s.Data.Card.GetCardLocked(ctx, req.accessCode))
+	if found && userID > 0 && !banned && s.Data.Perm != nil && s.Data.Perm.IsUserCabinetRestricted(ctx, userID, store.GameKeyFromCode(h.GameID)) {
+		banned = true
+	}
 	retID := int64(-1)
 	if found {
 		retID = userID
 	}
 	s.Log.Infof("access_code %s -> user_id %d", req.accessCode, retID)
 	key := make([]byte, 256)
-	if found && userID > 0 && s.Cfg.Aimedb.IDSecret() != "" {
+	if found && userID > 0 && !banned && !locked && s.Cfg.Aimedb.IDSecret() != "" {
 		key = s.authKey(userID, h)
 	}
-	if found && userID > 0 {
+	if found && userID > 0 && !banned && !locked {
 		s.Data.Card.UpdateCardLastLogin(ctx, req.accessCode)
 	}
 	return lookupExResponse(h, retID, cardStatus(banned, locked), key)
@@ -850,6 +856,9 @@ func (s *Server) register(ctx context.Context, ac string) int64 {
 		if _, err := tx.Exec(ctx, `INSERT INTO aime_card ("user", access_code) VALUES ($1, $2)`, uid, ac); err != nil {
 			return fmt.Errorf("create card: %w", err)
 		}
+		if _, err := tx.Exec(ctx, `INSERT INTO diana_user_roles ("user", role_id) SELECT $1, id FROM diana_roles WHERE name = 'member' ON CONFLICT ("user", role_id) DO NOTHING`, uid); err != nil {
+			return fmt.Errorf("assign member role: %w", err)
+		}
 		userID = uid
 		return nil
 	})
@@ -924,14 +933,18 @@ func (s *Server) handleFelicaLookupEx(ctx context.Context, data []byte, h *Heade
 	}
 	s.Log.Infof("idm %s dfc %s -> access_code %s user_id %d", idm, dfc, accessCode, userID)
 	status := uint16(StatusGood)
+	banned := false
+	locked := false
 	if userID > 0 {
-		status = cardStatus(card.Bool("is_banned"), card.Bool("is_locked"))
+		banned = card.Bool("is_banned") || (s.Data.Perm != nil && s.Data.Perm.IsUserCabinetRestricted(ctx, userID, store.GameKeyFromCode(h.GameID)))
+		locked = card.Bool("is_locked")
+		status = cardStatus(banned, locked)
 	}
 	key := make([]byte, 256)
-	if userID > 0 && s.Cfg.Aimedb.IDSecret() != "" {
+	if userID > 0 && !banned && !locked && s.Cfg.Aimedb.IDSecret() != "" {
 		key = s.authKey(userID, h)
 	}
-	if userID > 0 {
+	if userID > 0 && !banned && !locked {
 		s.Data.Card.UpdateCardLastLogin(ctx, accessCode)
 	}
 	return felicaLookupExResponse(h, userID, accessCode, status, key)

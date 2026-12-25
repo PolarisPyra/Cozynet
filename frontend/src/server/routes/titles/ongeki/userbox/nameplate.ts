@@ -90,7 +90,7 @@ const routes = new Hono()
 
 			return await cachedUserJsonResponse(
 				c,
-				`userbox:ongeki_nameplate:${userId}:${version}:${allowed}:current`,
+				`userbox:${userId}:ongeki_nameplate:${version}:${allowed}:current`,
 				USERBOX_TTL_MS,
 				() => getCurrentNameplate(userId, version, allowed)
 			)
@@ -111,6 +111,14 @@ const routes = new Hono()
 				const version = versions.ongeki_version
 				const { nameplateId } = c.req.valid("json")
 
+				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
+				const catalog = await getStaticOngekiNameplateCatalog(version, allowed)
+				if (!catalog.byId.has(nameplateId)) {
+					throw new HTTPException(400, {
+						message: "Invalid nameplate ID"
+					})
+				}
+
 				const [ownership] = await db.execute<Row[]>(
 					`SELECT 1 FROM ongeki_user_item
 					WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 19`,
@@ -130,8 +138,7 @@ const routes = new Hono()
 					[nameplateId, userId, version]
 				)
 
-				invalidateUserResponsePrefix(`userbox:ongeki_nameplate:${userId}:`)
-				const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
+				invalidateUserResponsePrefix(`userbox:${userId}:ongeki_nameplate:`)
 				const result = await getCurrentNameplate(userId, version, allowed)
 				return c.json(result)
 			} catch (error) {
@@ -158,7 +165,7 @@ const routes = new Hono()
 
 				return await cachedUserJsonResponse(
 					c,
-					`userbox:ongeki_nameplate:${userId}:${version}:${allowed}:search:${locked}`,
+					`userbox:${userId}:ongeki_nameplate:${version}:${allowed}:search:${locked}`,
 					USERBOX_TTL_MS,
 					async () => {
 						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
@@ -229,7 +236,7 @@ const routes = new Hono()
 					[userId, nameplateId]
 				)
 
-				invalidateUserResponsePrefix(`userbox:ongeki_nameplate:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:ongeki_nameplate:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock nameplate", error)

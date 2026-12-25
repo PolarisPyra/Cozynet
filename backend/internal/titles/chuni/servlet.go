@@ -33,8 +33,9 @@ import (
 // HoneypotHeaderName is HONEYPOT_HEADER_NAME.
 const HoneypotHeaderName = "X-Cozynet-Version"
 
-// PublicDataVersion is PUBLIC_DATA_VERSION: CHUNITHM MATE PLUS is publicly supported.
-const PublicDataVersion = 259
+// PublicDataVersion is PUBLIC_DATA_VERSION: CHUNITHM MATE (v20, ROM <= 254)
+// is publicly supported (n-1); MATE PLUS (v21, ROM 255+) requires preview or grant.
+const PublicDataVersion = 254
 
 func init() {
 	title.Register(title.Module{

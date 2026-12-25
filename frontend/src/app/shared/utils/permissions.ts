@@ -17,40 +17,50 @@ export interface PermissionGameConfig {
 	romHint?: string
 }
 
+export const PopnVersions: Record<number, string> = {
+	24: "Usaneko",
+	25: "peace",
+	26: "Kaimei Riddles",
+	27: "UniLab",
+	28: "Jam&Fizz",
+	29: "High☆Cheers!!"
+}
+
 export const PERMISSION_GAMES: Record<PermissionGameKey, PermissionGameConfig> = {
 	chunithm: {
 		key: "chunithm",
 		label: "CHUNITHM",
 		shortLabel: "CHUNI",
 		versions: ChunithmVersions,
-		romHint: "e.g. 259 for 2.59, 260 for 2.60"
+		romHint: "e.g. 254 for MATE (n-1), 259 for MATE PLUS (n-0)"
 	},
 	ongeki: {
 		key: "ongeki",
 		label: "O.N.G.E.K.I.",
 		shortLabel: "ONGEKI",
 		versions: OngekiVersions,
-		romHint: "e.g. 145 for 1.45"
+		romHint: "e.g. 159 for Re:Fresh (n-1), 160 for Re:Fresh Act.2 (n-0)"
 	},
 	maimaidx: {
 		key: "maimaidx",
 		label: "maimai DX",
 		shortLabel: "maimai",
 		versions: MaimaiDxVersions,
-		romHint: "e.g. 150 for 1.50"
+		romHint: "e.g. 159 for PRiSM PLUS (n-1), 160 for CiRCLE (n-0)"
 	},
 	idac: {
 		key: "idac",
 		label: "Initial D THE ARCADE",
 		shortLabel: "IDAC",
 		versions: IdacVersions,
-		romHint: "e.g. 341 for 3.41"
+		romHint: "e.g. 340 for n-1, 341 for Season 6 (n-0)"
 	},
 	popn: {
 		key: "popn",
 		label: "pop'n music",
 		shortLabel: "pop'n",
-		versions: {}
+		versions: PopnVersions,
+		romHint: "Internal version: 28 for Jam&Fizz (n-1), 29 for High☆Cheers!! (n-0)"
 	}
 }
 

@@ -9,11 +9,13 @@ import type { ResultHeader, Row } from "@/server/db"
 import { requireCapability } from "@/server/middleware/requireCapability"
 import { validateJson } from "@/server/middleware/validator"
 import { getRequestIp, recordAudit } from "@/server/utils/audit"
+import { invalidateCacheKey } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 import { AdminArcadeRoutes } from "./admin-arcades"
 import { AdminAuditRoutes } from "./admin-audit"
 import { AdminPolicyRoutes } from "./admin-policy"
+import { AdminPresetRoutes } from "./admin-presets"
 import { AdminUserRoutes } from "./admin-users"
 
 const AdminRoutes = new Hono()
@@ -122,6 +124,7 @@ const AdminRoutes = new Hono()
 					})
 
 					await connection.commit()
+					invalidateCacheKey("resp:admin:users")
 				} catch (error) {
 					await connection.rollback()
 					throw error
@@ -138,6 +141,7 @@ const AdminRoutes = new Hono()
 	.route("/arcades", AdminArcadeRoutes)
 	.route("/users", AdminUserRoutes)
 	.route("/policy", AdminPolicyRoutes)
+	.route("/presets", AdminPresetRoutes)
 	.route("/audit", AdminAuditRoutes)
 
 export { AdminRoutes }

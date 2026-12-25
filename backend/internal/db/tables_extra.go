@@ -38,6 +38,7 @@ func init() {
 			{Name: "game", Kind: KString, Nullable: false, HasDefault: false, OnUpdateNow: false},
 			{Name: "version", Kind: KInt, Nullable: false, HasDefault: false, OnUpdateNow: false},
 			{Name: "max_rom_version", Kind: KInt, Nullable: true, HasDefault: false, OnUpdateNow: false},
+			{Name: "effect", Kind: KString, Nullable: false, HasDefault: true, OnUpdateNow: false},
 			{Name: "web_access", Kind: KBool, Nullable: false, HasDefault: true, OnUpdateNow: false},
 			{Name: "game_access", Kind: KBool, Nullable: false, HasDefault: true, OnUpdateNow: false},
 			{Name: "expires_at", Kind: KTime, Nullable: true, HasDefault: false, OnUpdateNow: false},
@@ -116,7 +117,7 @@ func init() {
 		Columns: []Column{
 			{Name: "user", Kind: KInt, Nullable: false},
 			{Name: "hide_aime_card", Kind: KBool, Nullable: false, HasDefault: true},
-			{Name: "session_revoked_before", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "session_revoked_before", Kind: KBigInt, Nullable: false, HasDefault: true},
 			{Name: "created_at", Kind: KTime, Nullable: false, HasDefault: true},
 			{Name: "updated_at", Kind: KTime, Nullable: false, HasDefault: true, OnUpdateNow: true},
 		},
@@ -160,7 +161,7 @@ func init() {
 	register(&Table{
 		Name: "diana_audit_log",
 		Columns: []Column{
-			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "id", Kind: KBigInt, Nullable: false, HasDefault: true},
 			{Name: "actor_user_id", Kind: KInt, Nullable: true},
 			{Name: "target_user_id", Kind: KInt, Nullable: true},
 			{Name: "action", Kind: KString, Nullable: false},
@@ -171,5 +172,93 @@ func init() {
 			{Name: "created_at", Kind: KTime, Nullable: false, HasDefault: true},
 		},
 		PK: []string{"id"},
+	})
+	register(&Table{
+		Name: "diana_user_restrictions",
+		Columns: []Column{
+			{Name: "id", Kind: KBigInt, Nullable: false, HasDefault: true},
+			{Name: "user", Kind: KInt, Nullable: false},
+			{Name: "scope", Kind: KString, Nullable: false},
+			{Name: "game", Kind: KString, Nullable: true},
+			{Name: "reason", Kind: KString, Nullable: false},
+			{Name: "note", Kind: KString, Nullable: true},
+			{Name: "expires_at", Kind: KTime, Nullable: true},
+			{Name: "created_by", Kind: KInt, Nullable: true},
+			{Name: "created_at", Kind: KTime, Nullable: false, HasDefault: true},
+			{Name: "revoked_at", Kind: KTime, Nullable: true},
+			{Name: "revoked_by", Kind: KInt, Nullable: true},
+			{Name: "revoke_reason", Kind: KString, Nullable: true},
+		},
+		PK: []string{"id"},
+	})
+	register(&Table{
+		Name: "diana_arcade_version_rules",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "arcade", Kind: KInt, Nullable: false},
+			{Name: "game", Kind: KString, Nullable: false},
+			{Name: "version", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "max_rom_version", Kind: KInt, Nullable: true},
+			{Name: "effect", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "expires_at", Kind: KTime, Nullable: true},
+			{Name: "granted_by", Kind: KInt, Nullable: true},
+			{Name: "note", Kind: KString, Nullable: true},
+			{Name: "created_at", Kind: KTime, Nullable: false, HasDefault: true},
+			{Name: "updated_at", Kind: KTime, Nullable: false, HasDefault: true, OnUpdateNow: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"arcade", "game", "version"}},
+	})
+	register(&Table{
+		Name: "diana_machine_restrictions",
+		Columns: []Column{
+			{Name: "machine", Kind: KInt, Nullable: false},
+			{Name: "is_disabled", Kind: KBool, Nullable: false, HasDefault: true},
+			{Name: "game", Kind: KString, Nullable: true},
+			{Name: "max_rom_version", Kind: KInt, Nullable: true},
+			{Name: "reason", Kind: KString, Nullable: true},
+			{Name: "expires_at", Kind: KTime, Nullable: true},
+			{Name: "updated_by", Kind: KInt, Nullable: true},
+			{Name: "updated_at", Kind: KTime, Nullable: false, HasDefault: true, OnUpdateNow: true},
+		},
+		PK: []string{"machine"},
+	})
+	register(&Table{
+		Name: "diana_access_presets",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "slug", Kind: KString, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "description", Kind: KString, Nullable: true},
+			{Name: "default_duration_days", Kind: KInt, Nullable: true},
+			{Name: "created_by", Kind: KInt, Nullable: true},
+			{Name: "created_at", Kind: KTime, Nullable: false, HasDefault: true},
+			{Name: "updated_at", Kind: KTime, Nullable: false, HasDefault: true, OnUpdateNow: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"slug"}},
+	})
+	register(&Table{
+		Name: "diana_access_preset_roles",
+		Columns: []Column{
+			{Name: "preset_id", Kind: KInt, Nullable: false},
+			{Name: "role_id", Kind: KInt, Nullable: false},
+		},
+		PK: []string{"preset_id", "role_id"},
+	})
+	register(&Table{
+		Name: "diana_access_preset_versions",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "preset_id", Kind: KInt, Nullable: false},
+			{Name: "game", Kind: KString, Nullable: false},
+			{Name: "version", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "max_rom_version", Kind: KInt, Nullable: true},
+			{Name: "effect", Kind: KString, Nullable: false, HasDefault: true},
+			{Name: "web_access", Kind: KBool, Nullable: false, HasDefault: true},
+			{Name: "game_access", Kind: KBool, Nullable: false, HasDefault: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"preset_id", "game", "version"}},
 	})
 }

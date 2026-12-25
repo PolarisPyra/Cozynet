@@ -1,23 +1,47 @@
 import { useState } from "react"
 
-import { DesktopIcon, FloppyDiskIcon, GlobeIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import {
+	CheckCircleIcon,
+	DesktopIcon,
+	FloppyDiskIcon,
+	GlobeIcon,
+	PencilSimpleIcon,
+	PlusIcon,
+	ProhibitIcon,
+	SlidersHorizontalIcon,
+	SparkleIcon,
+	TrashIcon
+} from "@phosphor-icons/react"
 
 import {
+	type AdminAccessPreset,
 	type AdminVersionPolicy,
+	useAdminPresets,
 	useAdminVersionPolicies,
+	useDeleteAdminPreset,
 	useHasCapability,
-	useUpdateAdminVersionPolicy
+	useUpdateAdminVersionPolicy,
+	useUpsertAdminPreset
 } from "@/app/features/admin/hooks"
 import Header from "@/app/shared/components/common/header"
 import Spinner from "@/app/shared/components/common/spinner"
 import { Badge } from "@/app/shared/components/ui/badge"
 import { Button } from "@/app/shared/components/ui/button"
+import { Checkbox } from "@/app/shared/components/ui/checkbox"
 import { Input } from "@/app/shared/components/ui/input"
 import { Label } from "@/app/shared/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
 import { Switch } from "@/app/shared/components/ui/switch"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
-import { PERMISSION_GAMES } from "@/app/shared/utils/permissions"
+import { cn } from "@/app/shared/utils"
+import {
+	getPermissionVersionLabel,
+	PERMISSION_GAME_KEYS,
+	PERMISSION_GAMES,
+	type PermissionGameKey
+} from "@/app/shared/utils/permissions"
+import { DIANA_ROLE_SLUGS, ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 
 function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: boolean }) {
 	const updateMutation = useUpdateAdminVersionPolicy()
@@ -172,44 +196,501 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 	)
 }
 
+interface DraftVersionRule {
+	game: PermissionGameKey
+	version: number
+	maxRomVersion: number | null
+	effect: "allow" | "deny"
+	webAccess: boolean
+	gameAccess: boolean
+}
+
+function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
+	const { data: presets = [], isLoading, error } = useAdminPresets()
+	const upsertMutation = useUpsertAdminPreset()
+	const deleteMutation = useDeleteAdminPreset()
+
+	const [slug, setSlug] = useState("")
+	const [name, setName] = useState("")
+	const [description, setDescription] = useState("")
+	const [durationDays, setDurationDays] = useState("")
+	const [selectedRoles, setSelectedRoles] = useState<string[]>([])
+	const [versionRules, setVersionRules] = useState<DraftVersionRule[]>([])
+
+	// Draft rule builder controls
+	const [ruleGame, setRuleGame] = useState<PermissionGameKey>("chunithm")
+	const [ruleVersion, setRuleVersion] = useState("-1")
+	const [ruleMaxRom, setRuleMaxRom] = useState("")
+	const [ruleEffect, setRuleEffect] = useState<"allow" | "deny">("allow")
+	const [ruleWeb, setRuleWeb] = useState(true)
+	const [ruleCab, setRuleCab] = useState(true)
+
+	const ruleGameMeta = PERMISSION_GAMES[ruleGame]
+	const ruleVersionOptions = Object.entries(ruleGameMeta.versions)
+		.map(([id, label]) => ({ id: Number(id), label }))
+		.sort((a, b) => b.id - a.id)
+
+	const resetForm = () => {
+		setSlug("")
+		setName("")
+		setDescription("")
+		setDurationDays("")
+		setSelectedRoles([])
+		setVersionRules([])
+	}
+
+	const loadPresetForEdit = (preset: AdminAccessPreset) => {
+		setSlug(preset.slug)
+		setName(preset.name)
+		setDescription(preset.description)
+		setDurationDays(preset.defaultDurationDays ? String(preset.defaultDurationDays) : "")
+		setSelectedRoles(preset.roles.map(r => r.slug))
+		setVersionRules(
+			preset.versions.map(v => ({
+				game: v.game,
+				version: v.version,
+				maxRomVersion: v.maxRomVersion,
+				effect: v.effect,
+				webAccess: v.webAccess,
+				gameAccess: v.gameAccess
+			}))
+		)
+	}
+
+	const toggleRole = (roleSlug: string) => {
+		setSelectedRoles(prev => (prev.includes(roleSlug) ? prev.filter(r => r !== roleSlug) : [...prev, roleSlug]))
+	}
+
+	const addVersionRule = () => {
+		if (!ruleWeb && !ruleCab) return
+		const parsedVersion = Number(ruleVersion)
+		if (!Number.isInteger(parsedVersion) || parsedVersion < -1 || parsedVersion > 999) return
+		const parsedRom = ruleMaxRom.trim() ? Number(ruleMaxRom.trim()) : null
+		if (parsedRom !== null && (!Number.isInteger(parsedRom) || parsedRom < 1 || parsedRom > 99999)) return
+
+		setVersionRules(prev => {
+			const filtered = prev.filter(r => !(r.game === ruleGame && r.version === parsedVersion))
+			return [
+				...filtered,
+				{
+					game: ruleGame,
+					version: parsedVersion,
+					maxRomVersion: parsedRom,
+					effect: ruleEffect,
+					webAccess: ruleWeb,
+					gameAccess: ruleCab
+				}
+			]
+		})
+		setRuleMaxRom("")
+	}
+
+	const removeVersionRule = (game: PermissionGameKey, version: number) => {
+		setVersionRules(prev => prev.filter(r => !(r.game === game && r.version === version)))
+	}
+
+	const slugValid = /^[a-z0-9][a-z0-9_-]*$/.test(slug.trim()) && slug.trim().length >= 2
+	const canSubmit =
+		canEdit && slugValid && name.trim().length > 0 && (selectedRoles.length > 0 || versionRules.length > 0)
+
+	const handleSubmit = (e: React.FormEvent) => {
+		e.preventDefault()
+		if (!canSubmit) return
+		const parsedDuration = durationDays.trim() ? Number(durationDays.trim()) : null
+		if (parsedDuration !== null && (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 3650)) {
+			return
+		}
+		upsertMutation.mutate(
+			{
+				slug: slug.trim(),
+				name: name.trim(),
+				description: description.trim(),
+				defaultDurationDays: parsedDuration,
+				roleSlugs: selectedRoles,
+				versions: versionRules
+			},
+			{ onSuccess: resetForm }
+		)
+	}
+
+	return (
+		<div className="space-y-4">
+			<div className="bg-surface-container-low rounded-[20px] px-4 py-3 text-xs">
+				<p className="text-on-surface-variant">
+					Access presets bundle roles and version rules into reusable one-click grants that can be applied from the
+					user inspector or bulk actions bar.
+				</p>
+			</div>
+
+			{canEdit && (
+				<form onSubmit={handleSubmit} className="bg-surface-container space-y-4 rounded-[24px] p-5">
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-2">
+							<SparkleIcon className="text-primary size-5" />
+							<h2 className="font-display text-on-surface text-base font-semibold">Create or Update Preset</h2>
+						</div>
+						{(slug || name || selectedRoles.length > 0 || versionRules.length > 0) && (
+							<Button type="button" variant="ghost" size="sm" onClick={resetForm}>
+								Clear
+							</Button>
+						)}
+					</div>
+
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+						<div className="space-y-1.5">
+							<Label htmlFor="preset-slug" className="text-on-surface-variant text-xs font-medium">
+								Slug
+							</Label>
+							<Input
+								id="preset-slug"
+								value={slug}
+								onChange={e => setSlug(e.target.value.toLowerCase())}
+								placeholder="e.g. preview-30d"
+								className="font-mono text-xs"
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="preset-name" className="text-on-surface-variant text-xs font-medium">
+								Display Name
+							</Label>
+							<Input
+								id="preset-name"
+								value={name}
+								onChange={e => setName(e.target.value)}
+								placeholder="e.g. Preview Tester (30d)"
+								className="text-xs"
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="preset-duration" className="text-on-surface-variant text-xs font-medium">
+								Default Duration (days, optional)
+							</Label>
+							<Input
+								id="preset-duration"
+								type="number"
+								min={1}
+								max={3650}
+								value={durationDays}
+								onChange={e => setDurationDays(e.target.value)}
+								placeholder="Permanent"
+								className="font-mono text-xs"
+							/>
+						</div>
+					</div>
+
+					<div className="space-y-1.5">
+						<Label htmlFor="preset-desc" className="text-on-surface-variant text-xs font-medium">
+							Description
+						</Label>
+						<Input
+							id="preset-desc"
+							value={description}
+							onChange={e => setDescription(e.target.value)}
+							placeholder="Short description of what this preset grants"
+							className="text-xs"
+						/>
+					</div>
+
+					<div className="space-y-2">
+						<Label className="text-on-surface-variant text-xs font-medium">Included Roles</Label>
+						<div className="flex flex-wrap gap-2">
+							{DIANA_ROLE_SLUGS.filter(r => r !== "member").map(roleSlug => {
+								const checked = selectedRoles.includes(roleSlug)
+								return (
+									<label
+										key={roleSlug}
+										className={cn(
+											"flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors",
+											checked
+												? ROLE_BADGE_STYLES[roleSlug]
+												: "border-outline-variant/50 bg-surface-container-low text-on-surface-variant"
+										)}
+									>
+										<Checkbox checked={checked} onCheckedChange={() => toggleRole(roleSlug)} />
+										<span className="capitalize">{roleSlug}</span>
+									</label>
+								)
+							})}
+						</div>
+					</div>
+
+					<div className="space-y-2.5">
+						<Label className="text-on-surface-variant text-xs font-medium">Included Version Rules</Label>
+						<div className="bg-surface-container-low space-y-3 rounded-[16px] p-3">
+							<div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+								<Select
+									value={ruleGame}
+									onValueChange={val => {
+										setRuleGame(val as PermissionGameKey)
+										setRuleVersion("-1")
+									}}
+								>
+									<SelectTrigger className="text-xs">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{PERMISSION_GAME_KEYS.map(g => (
+											<SelectItem key={g} value={g}>
+												{PERMISSION_GAMES[g].label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+
+								<Select value={ruleVersion} onValueChange={setRuleVersion}>
+									<SelectTrigger className="text-xs">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="-1">All Versions (*)</SelectItem>
+										{ruleVersionOptions.map(opt => (
+											<SelectItem key={opt.id} value={String(opt.id)}>
+												{opt.label} (v{opt.id})
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+
+								<Select value={ruleEffect} onValueChange={val => setRuleEffect(val as "allow" | "deny")}>
+									<SelectTrigger className="text-xs">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="allow">Allow</SelectItem>
+										<SelectItem value="deny">Deny</SelectItem>
+									</SelectContent>
+								</Select>
+
+								<Input
+									type="number"
+									min={1}
+									max={99999}
+									value={ruleMaxRom}
+									onChange={e => setRuleMaxRom(e.target.value)}
+									placeholder="Max ROM (opt)"
+									className="font-mono text-xs"
+								/>
+							</div>
+
+							<div className="flex flex-wrap items-center justify-between gap-3">
+								<div className="flex items-center gap-4 text-xs">
+									<label className="flex cursor-pointer items-center gap-1.5">
+										<Checkbox checked={ruleWeb} onCheckedChange={v => setRuleWeb(Boolean(v))} />
+										<span>Web Access</span>
+									</label>
+									<label className="flex cursor-pointer items-center gap-1.5">
+										<Checkbox checked={ruleCab} onCheckedChange={v => setRuleCab(Boolean(v))} />
+										<span>Cabinet Access</span>
+									</label>
+								</div>
+								<Button
+									type="button"
+									variant="secondary"
+									size="sm"
+									disabled={!ruleWeb && !ruleCab}
+									onClick={addVersionRule}
+								>
+									<PlusIcon className="size-3.5" />
+									Add Rule
+								</Button>
+							</div>
+						</div>
+
+						{versionRules.length > 0 && (
+							<div className="flex flex-wrap gap-1.5">
+								{versionRules.map(rule => (
+									<Badge
+										key={`${rule.game}:${rule.version}`}
+										variant="secondary"
+										className={cn(
+											"h-7 gap-1.5 rounded-lg pr-1.5 pl-2.5 text-xs",
+											rule.effect === "deny"
+												? "bg-error-container text-on-error-container"
+												: "bg-secondary-container text-on-secondary-container"
+										)}
+									>
+										{rule.effect === "deny" ? (
+											<ProhibitIcon className="size-3.5" />
+										) : (
+											<CheckCircleIcon className="size-3.5" />
+										)}
+										<span>
+											{PERMISSION_GAMES[rule.game].label}: {getPermissionVersionLabel(rule.game, rule.version)}
+											{rule.maxRomVersion ? ` (ROM <= ${rule.maxRomVersion})` : ""}
+										</span>
+										<span className="opacity-70">
+											[{rule.webAccess && rule.gameAccess ? "Web+Cab" : rule.webAccess ? "Web" : "Cab"}]
+										</span>
+										<button
+											type="button"
+											onClick={() => removeVersionRule(rule.game, rule.version)}
+											className="hover:bg-on-surface/10 ml-0.5 rounded p-0.5"
+											aria-label="Remove rule"
+										>
+											<TrashIcon className="size-3" />
+										</button>
+									</Badge>
+								))}
+							</div>
+						)}
+					</div>
+
+					<div className="flex justify-end">
+						<Button type="submit" size="sm" disabled={!canSubmit || upsertMutation.isPending}>
+							<FloppyDiskIcon className="size-4" />
+							{upsertMutation.isPending ? "Saving..." : "Save Preset"}
+						</Button>
+					</div>
+				</form>
+			)}
+
+			{isLoading ? (
+				<div className="flex h-36 items-center justify-center">
+					<Spinner size={24} />
+				</div>
+			) : error ? (
+				<div className="bg-error-container text-on-error-container rounded-[16px] p-4 text-sm">
+					Failed to load access presets.
+				</div>
+			) : presets.length === 0 ? (
+				<div className="bg-surface-container-low text-on-surface-variant rounded-[20px] p-6 text-center text-sm">
+					No access presets configured yet.
+				</div>
+			) : (
+				<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+					{presets.map(preset => (
+						<div key={preset.id} className="bg-surface-container space-y-3 rounded-[22px] p-4">
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<div className="flex flex-wrap items-center gap-2">
+										<h3 className="font-display text-on-surface text-sm font-semibold">{preset.name}</h3>
+										<code className="bg-surface-container-highest text-on-surface-variant rounded px-1.5 py-0.5 font-mono text-[11px]">
+											{preset.slug}
+										</code>
+										{preset.defaultDurationDays && (
+											<Badge variant="outline" className="h-5 rounded-md text-[10px]">
+												{preset.defaultDurationDays}d default
+											</Badge>
+										)}
+									</div>
+									{preset.description && (
+										<p className="text-on-surface-variant mt-1 text-xs">{preset.description}</p>
+									)}
+								</div>
+								{canEdit && (
+									<div className="flex shrink-0 items-center gap-1">
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="size-8"
+											onClick={() => loadPresetForEdit(preset)}
+											aria-label={`Edit ${preset.name}`}
+										>
+											<PencilSimpleIcon className="size-4" />
+										</Button>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="text-error hover:bg-error-container/50 size-8"
+											disabled={deleteMutation.isPending}
+											onClick={() => deleteMutation.mutate(preset.id)}
+											aria-label={`Delete ${preset.name}`}
+										>
+											<TrashIcon className="size-4" />
+										</Button>
+									</div>
+								)}
+							</div>
+
+							<div className="flex flex-wrap gap-1.5">
+								{preset.roles.map(role => (
+									<Badge
+										key={role.roleId}
+										variant="outline"
+										className={cn("h-6 rounded-md text-[11px] capitalize", ROLE_BADGE_STYLES[role.slug])}
+									>
+										{role.name}
+									</Badge>
+								))}
+								{preset.versions.map(v => (
+									<Badge
+										key={v.id}
+										variant="secondary"
+										className={cn(
+											"h-6 gap-1 rounded-md text-[11px]",
+											v.effect === "deny"
+												? "bg-error-container text-on-error-container"
+												: "bg-secondary-container text-on-secondary-container"
+										)}
+									>
+										{v.effect === "deny" ? "Deny" : "Allow"} {PERMISSION_GAMES[v.game].label}{" "}
+										{getPermissionVersionLabel(v.game, v.version)}
+										{v.maxRomVersion ? ` <= ${v.maxRomVersion}` : ""} (
+										{v.webAccess && v.gameAccess ? "Web+Cab" : v.webAccess ? "Web" : "Cab"})
+									</Badge>
+								))}
+							</div>
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	)
+}
+
 const AdminPolicy = () => {
 	const canEdit = useHasCapability("policy.manage")
 	const { data: policies = [], isLoading, error } = useAdminVersionPolicies()
 
 	return (
 		<Container>
-			<Header title="Version Policy" />
+			<Header title="Policy & Presets" />
 			<Body size="wide" className="gap-4">
-				<div className="bg-surface-container-low rounded-[20px] px-4 py-3 text-xs">
-					<p className="text-on-surface-variant">
-						Controls the public n-1 baseline per title. Users with the{" "}
-						<span className="text-on-surface font-semibold">Preview</span>,{" "}
-						<span className="text-on-surface font-semibold">Admin</span>, or{" "}
-						<span className="text-on-surface font-semibold">Owner</span> role (or an explicit per-user grant in{" "}
-						<span className="text-on-surface font-semibold">Version Permissions</span>) can access newer n-0 versions
-						above these caps.
-					</p>
-				</div>
+				<Tabs defaultValue="policy" className="w-full space-y-4">
+					<TabsList>
+						<TabsTrigger value="policy">Version Policy (n-1 Caps)</TabsTrigger>
+						<TabsTrigger value="presets">Access Presets</TabsTrigger>
+					</TabsList>
 
-				{isLoading ? (
-					<div className="flex h-48 items-center justify-center">
-						<Spinner size={28} />
-					</div>
-				) : error ? (
-					<div className="bg-error-container text-on-error-container rounded-[16px] p-4 text-sm">
-						Failed to load game version policies.
-					</div>
-				) : (
-					<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-						{policies.map(policy => (
-							<PolicyCard
-								key={`${policy.game}:${policy.publicMaxInternalVersion}:${policy.publicMaxRomVersion}:${policy.enforceWebGate}:${policy.enforceCabinetGate}`}
-								policy={policy}
-								canEdit={canEdit}
-							/>
-						))}
-					</div>
-				)}
+					<TabsContent value="policy" className="space-y-4">
+						<div className="bg-surface-container-low rounded-[20px] px-4 py-3 text-xs">
+							<p className="text-on-surface-variant">
+								Controls the public n-1 baseline per title. Users with the{" "}
+								<span className="text-on-surface font-semibold">Preview</span>,{" "}
+								<span className="text-on-surface font-semibold">Admin</span>, or{" "}
+								<span className="text-on-surface font-semibold">Owner</span> role (or an explicit per-user grant in{" "}
+								<span className="text-on-surface font-semibold">Version Rules</span>) can access newer n-0 versions
+								above these caps.
+							</p>
+						</div>
+
+						{isLoading ? (
+							<div className="flex h-48 items-center justify-center">
+								<Spinner size={28} />
+							</div>
+						) : error ? (
+							<div className="bg-error-container text-on-error-container rounded-[16px] p-4 text-sm">
+								Failed to load game version policies.
+							</div>
+						) : (
+							<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+								{policies.map(policy => (
+									<PolicyCard
+										key={`${policy.game}:${policy.publicMaxInternalVersion}:${policy.publicMaxRomVersion}:${policy.enforceWebGate}:${policy.enforceCabinetGate}`}
+										policy={policy}
+										canEdit={canEdit}
+									/>
+								))}
+							</div>
+						)}
+					</TabsContent>
+
+					<TabsContent value="presets">
+						<AccessPresetsPanel canEdit={canEdit} />
+					</TabsContent>
+				</Tabs>
 			</Body>
 		</Container>
 	)

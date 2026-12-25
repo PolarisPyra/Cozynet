@@ -90,7 +90,7 @@ const routes = new Hono()
 
 			return await cachedUserJsonResponse(
 				c,
-				`userbox:chuni_trophy:${userId}:${version}:${allowed}:current`,
+				`userbox:${userId}:chuni_trophy:${version}:${allowed}:current`,
 				USERBOX_TTL_MS,
 				async () => {
 					const [[profileRows], catalog] = await Promise.all([
@@ -147,6 +147,14 @@ const routes = new Hono()
 
 				// Check if user owns this trophy (trophy ID 0 is always owned - means no trophy)
 				if (trophyId !== 0) {
+					const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
+					const catalog = await getStaticTrophyCatalog(version, allowed)
+					if (!catalog.byId.has(trophyId)) {
+						throw new HTTPException(400, {
+							message: "Invalid trophy ID"
+						})
+					}
+
 					const [ownership] = await db.execute<Row[]>(
 						`SELECT 1 FROM chuni_item_item
 						WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 3`,
@@ -183,7 +191,7 @@ const routes = new Hono()
 					)
 				}
 
-				invalidateUserResponsePrefix(`userbox:chuni_trophy:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_trophy:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to update trophy", error)
@@ -211,7 +219,7 @@ const routes = new Hono()
 
 				return await cachedUserJsonResponse(
 					c,
-					`userbox:chuni_trophy:${userId}:${version}:${allowed}:search:${locked}:${rareType}`,
+					`userbox:${userId}:chuni_trophy:${version}:${allowed}:search:${locked}:${rareType}`,
 					USERBOX_TTL_MS,
 					async () => {
 						const [catalog, [ownedRows], [profileRows]] = await Promise.all([

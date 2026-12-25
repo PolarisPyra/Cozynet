@@ -9,6 +9,7 @@ export interface AdminVersionPermission {
 	user: number
 	game: string
 	version: number
+	effect: "allow" | "deny"
 	maxRomVersion: number | null
 	webAccess: boolean
 	gameAccess: boolean
@@ -49,6 +50,7 @@ export function useUpsertAdminVersionPermission() {
 			userId,
 			game,
 			version,
+			effect,
 			maxRomVersion,
 			webAccess,
 			gameAccess,
@@ -58,6 +60,7 @@ export function useUpsertAdminVersionPermission() {
 			userId: number
 			game: PermissionGameKey
 			version: number
+			effect?: "allow" | "deny"
 			maxRomVersion: number | null
 			webAccess: boolean
 			gameAccess: boolean
@@ -69,6 +72,7 @@ export function useUpsertAdminVersionPermission() {
 				json: {
 					game,
 					version,
+					effect: effect ?? "allow",
 					maxRomVersion,
 					webAccess,
 					gameAccess,
@@ -76,16 +80,17 @@ export function useUpsertAdminVersionPermission() {
 					note
 				}
 			})
-			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to save version permission"))
+			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to save version rule"))
 			return await res.json()
 		},
 		onSuccess: (_, variables) => {
-			toast.success("Version permission saved")
+			toast.success(variables.effect === "deny" ? "Version deny rule saved" : "Version permission saved")
 			queryClient.invalidateQueries({ queryKey: ["admin-user-version-permissions", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {
-			toast.error(error instanceof Error ? error.message : "Failed to save version permission")
+			toast.error(error instanceof Error ? error.message : "Failed to save version rule")
 		}
 	})
 }
@@ -102,6 +107,7 @@ export function useUpdateAdminVersionPermission() {
 			userId: number
 			permId: number
 			data: {
+				effect?: "allow" | "deny"
 				maxRomVersion?: number | null
 				webAccess?: boolean
 				gameAccess?: boolean
@@ -113,15 +119,16 @@ export function useUpdateAdminVersionPermission() {
 				param: { id: userId.toString(), permId: permId.toString() },
 				json: data
 			})
-			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to update version permission"))
+			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to update version rule"))
 			return await res.json()
 		},
 		onSuccess: (_, variables) => {
 			queryClient.invalidateQueries({ queryKey: ["admin-user-version-permissions", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {
-			toast.error(error instanceof Error ? error.message : "Failed to update version permission")
+			toast.error(error instanceof Error ? error.message : "Failed to update version rule")
 		}
 	})
 }
@@ -134,16 +141,17 @@ export function useDeleteAdminVersionPermission() {
 			const res = await api.admin.users[":id"]["version-permissions"][":permId"].$delete({
 				param: { id: userId.toString(), permId: permId.toString() }
 			})
-			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to revoke version permission"))
+			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to remove version rule"))
 			return await res.json()
 		},
 		onSuccess: (_, variables) => {
-			toast.success("Version permission revoked")
+			toast.success("Version rule removed")
 			queryClient.invalidateQueries({ queryKey: ["admin-user-version-permissions", variables.userId] })
+			queryClient.invalidateQueries({ queryKey: ["admin-user-summary", variables.userId] })
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
 		},
 		onError: error => {
-			toast.error(error instanceof Error ? error.message : "Failed to revoke version permission")
+			toast.error(error instanceof Error ? error.message : "Failed to remove version rule")
 		}
 	})
 }

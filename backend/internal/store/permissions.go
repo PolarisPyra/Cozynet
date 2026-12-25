@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,12 +13,13 @@ import (
 	"github.com/PolarisPyra/Cozynet/backend/internal/jsonx"
 )
 
-// AllVersions is the wildcard version value in diana_version_permissions,
-// matching every internal version of a game.
+// AllVersions is the wildcard version value in diana_version_permissions and
+// diana_arcade_version_rules, matching every internal version of a game.
 const AllVersions = -1
 
 // CapabilityVersionsPreview grants n-0 (latest/preview) web and cabinet access
-// unless explicitly denied for a user via diana_user_capability_overrides.
+// unless explicitly denied via diana_user_capability_overrides or an explicit
+// deny rule in diana_version_permissions / diana_arcade_version_rules.
 const CapabilityVersionsPreview = "versions.preview"
 
 // GameVersionPolicy mirrors a row of diana_game_version_policy.
@@ -28,28 +31,64 @@ type GameVersionPolicy struct {
 	EnforceCabinetGate       bool
 }
 
+// Strict n-1 defaults across all 5 supported games:
+//   - chunithm: MATE (v20, ROM <= 254) public; MATE PLUS (v21, ROM 255+) gated
+//   - ongeki:   Re:Fresh (v8, ROM <= 159) public; Re:Fresh Act.2 (v9, ROM 160+) gated
+//   - maimaidx: PRiSM PLUS (v24, ROM <= 159) public; CiRCLE (v25, ROM 160+) gated
+//   - idac:     Season 2 (v1, ROM <= 340) public; Season 6 (v5, ROM 341+) gated
+//   - popn:     Jam&Fizz (v28) public; High☆Cheers!! (v29) gated
 var defaultGameVersionPolicies = map[string]GameVersionPolicy{
-	"chunithm": {Game: "chunithm", PublicMaxInternalVersion: 21, PublicMaxROMVersion: 259, EnforceWebGate: true, EnforceCabinetGate: true},
+	"chunithm": {Game: "chunithm", PublicMaxInternalVersion: 20, PublicMaxROMVersion: 254, EnforceWebGate: true, EnforceCabinetGate: true},
 	"ongeki":   {Game: "ongeki", PublicMaxInternalVersion: 8, PublicMaxROMVersion: 159, EnforceWebGate: true, EnforceCabinetGate: true},
 	"maimaidx": {Game: "maimaidx", PublicMaxInternalVersion: 24, PublicMaxROMVersion: 159, EnforceWebGate: true, EnforceCabinetGate: true},
 	"idac":     {Game: "idac", PublicMaxInternalVersion: 1, PublicMaxROMVersion: 340, EnforceWebGate: true, EnforceCabinetGate: true},
-	"popn":     {Game: "popn", PublicMaxInternalVersion: 0, PublicMaxROMVersion: 99999, EnforceWebGate: false, EnforceCabinetGate: false},
+	"popn":     {Game: "popn", PublicMaxInternalVersion: 28, PublicMaxROMVersion: 28, EnforceWebGate: true, EnforceCabinetGate: true},
 }
 
-const policyCacheTTL = 10 * time.Second
+const (
+	policyCacheTTL = 10 * time.Second
+	accessCacheTTL = 10 * time.Second
+)
 
 type cachedPolicy struct {
 	policy  GameVersionPolicy
 	expires time.Time
 }
 
-// PermissionData manages structured per-game / per-version access grants
-// stored in diana_version_permissions, role-based capabilities, and
-// diana_game_version_policy.
+type cachedBool struct {
+	value   bool
+	expires time.Time
+}
+
+// GameKeyFromCode maps a Sega/Konami 3-4 character game code (e.g. SDHD, SDDT,
+// SDEZ, SDGT, M39) to Diana's canonical permission game key.
+func GameKeyFromCode(gameCode string) string {
+	switch strings.ToUpper(strings.TrimSpace(gameCode)) {
+	case "SDBT", "SDHD", "SDGS", "SDHJ":
+		return "chunithm"
+	case "SDDT":
+		return "ongeki"
+	case "SBXL", "SBZF", "SDBM", "SDCQ", "SDDK", "SDDZ", "SDEY", "SDEZ", "SDGA", "SDGB":
+		return "maimaidx"
+	case "SDGT":
+		return "idac"
+	case "M39":
+		return "popn"
+	default:
+		return ""
+	}
+}
+
+// PermissionData manages structured per-game / per-version access grants,
+// explicit allow/deny rules, machine/arcade restrictions, user restrictions,
+// role-based capabilities, and diana_game_version_policy.
 type PermissionData struct {
 	*BaseData
 	policyMu    sync.RWMutex
 	policyCache map[string]cachedPolicy
+
+	accessMu    sync.RWMutex
+	accessCache map[string]cachedBool
 }
 
 // DefaultGameVersionPolicy returns the compiled-in n-1 fallback policy for game.
@@ -115,6 +154,27 @@ func (p *PermissionData) GetGameVersionPolicy(ctx context.Context, game string, 
 	p.policyCache[game] = cachedPolicy{policy: pol, expires: now.Add(policyCacheTTL)}
 	p.policyMu.Unlock()
 	return pol
+}
+
+// IsUserCabinetRestricted reports whether userID has an active restriction in
+// diana_user_restrictions blocking cabinet login globally or for game.
+func (p *PermissionData) IsUserCabinetRestricted(ctx context.Context, userID int64, game string) bool {
+	if p == nil || p.DB == nil || p.DB.Pool == nil || userID <= 0 {
+		return false
+	}
+	row := p.DB.One(ctx, `
+		SELECT 1
+		FROM diana_user_restrictions
+		WHERE "user" = $1
+		  AND revoked_at IS NULL
+		  AND (expires_at IS NULL OR expires_at > NOW())
+		  AND (
+			scope IN ('global', 'cabinet')
+			OR ($2 <> '' AND scope = 'game' AND game = $2)
+		  )
+		LIMIT 1
+	`, userID, game)
+	return row != nil
 }
 
 // HasUserCapability reports whether userID holds capability via active
@@ -194,47 +254,190 @@ func (p *PermissionData) HasArcadePreviewAccess(ctx context.Context, arcadeID in
 	return row != nil
 }
 
-// HasArcadeGameAccess reports whether any owner of arcadeID holds either the
-// versions.preview capability (n-0 role access) or an active
-// diana_version_permissions grant with game_access enabled that covers
-// (game, internalVersion, romVersion).
-//
-// Pass internalVersion < 0 when the ROM version does not map to a known
-// internal version; in that case only wildcard (version = -1) grants match.
+// HasArcadeGameAccess reports in a single cached query whether any owner of
+// arcadeID is allowed to run (game, internalVersion, romVersion) above the
+// public n-1 cap:
+//   - An active explicit 'deny' row in diana_version_permissions for that owner
+//     (with game_access = true) blocks that owner even if they hold preview.
+//   - Otherwise, either an active explicit 'allow' row in diana_version_permissions
+//     (with game_access = true) or the versions.preview capability grants access.
 func (p *PermissionData) HasArcadeGameAccess(ctx context.Context, arcadeID int64, game string, internalVersion, romVersion int) bool {
 	if p == nil || p.DB == nil || p.DB.Pool == nil || arcadeID <= 0 || game == "" {
 		return false
 	}
-	if p.HasArcadePreviewAccess(ctx, arcadeID) {
-		return true
+
+	cacheKey := fmt.Sprintf("ag:%d:%s:%d:%d", arcadeID, game, internalVersion, romVersion)
+	now := time.Now()
+	p.accessMu.RLock()
+	if entry, ok := p.accessCache[cacheKey]; ok && now.Before(entry.expires) {
+		p.accessMu.RUnlock()
+		return entry.value
 	}
+	p.accessMu.RUnlock()
+
 	row := p.DB.One(ctx, `
 		SELECT 1
-		FROM diana_version_permissions vp
-		INNER JOIN arcade_owner ao ON ao."user" = vp."user"
+		FROM arcade_owner ao
 		WHERE ao.arcade = $1
-		  AND vp.game = $2
-		  AND vp.game_access = TRUE
-		  AND (vp.expires_at IS NULL OR vp.expires_at > NOW())
-		  AND (vp.version = -1 OR ($3 >= 0 AND vp.version = $3))
-		  AND (vp.max_rom_version IS NULL OR vp.max_rom_version >= $4)
+		  AND NOT EXISTS (
+			SELECT 1
+			FROM diana_version_permissions vp
+			WHERE vp."user" = ao."user"
+			  AND vp.game = $2
+			  AND vp.effect = 'deny'
+			  AND vp.game_access = TRUE
+			  AND (vp.expires_at IS NULL OR vp.expires_at > NOW())
+			  AND (vp.version = -1 OR ($3 >= 0 AND vp.version = $3))
+			  AND (vp.max_rom_version IS NULL OR vp.max_rom_version <= $4)
+		  )
+		  AND (
+			EXISTS (
+				SELECT 1
+				FROM diana_version_permissions vp
+				WHERE vp."user" = ao."user"
+				  AND vp.game = $2
+				  AND vp.effect = 'allow'
+				  AND vp.game_access = TRUE
+				  AND (vp.expires_at IS NULL OR vp.expires_at > NOW())
+				  AND (vp.version = -1 OR ($3 >= 0 AND vp.version = $3))
+				  AND (vp.max_rom_version IS NULL OR vp.max_rom_version >= $4)
+			)
+			OR (
+				NOT EXISTS (
+					SELECT 1 FROM diana_user_capability_overrides o
+					WHERE o."user" = ao."user"
+					  AND o.capability = $5
+					  AND o.effect = 'deny'
+					  AND (o.expires_at IS NULL OR o.expires_at > NOW())
+				)
+				AND (
+					EXISTS (
+						SELECT 1 FROM diana_user_capability_overrides o
+						WHERE o."user" = ao."user"
+						  AND o.capability = $5
+						  AND o.effect = 'allow'
+						  AND (o.expires_at IS NULL OR o.expires_at > NOW())
+					)
+					OR EXISTS (
+						SELECT 1 FROM diana_user_roles ur
+						INNER JOIN diana_role_capabilities rc ON rc.role_id = ur.role_id
+						WHERE ur."user" = ao."user"
+						  AND rc.capability = $5
+						  AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+					)
+				)
+			)
+		  )
 		LIMIT 1
-	`, arcadeID, game, internalVersion, romVersion)
-	return row != nil
+	`, arcadeID, game, internalVersion, romVersion, CapabilityVersionsPreview)
+
+	allowed := row != nil
+	p.accessMu.Lock()
+	if p.accessCache == nil {
+		p.accessCache = make(map[string]cachedBool)
+	}
+	if len(p.accessCache) > 2048 {
+		p.accessCache = make(map[string]cachedBool)
+	}
+	p.accessCache[cacheKey] = cachedBool{value: allowed, expires: now.Add(accessCacheTTL)}
+	p.accessMu.Unlock()
+	return allowed
+}
+
+type ruleDecision int
+
+const (
+	ruleNoMatch ruleDecision = iota
+	ruleAllow
+	ruleDeny
+)
+
+// checkMachineAndArcadeRules evaluates Layer 2 relational overrides:
+//   1. diana_machine_restrictions (machine disable or machine ROM cap)
+//   2. diana_arcade_version_rules (explicit deny > cap > allow)
+func (p *PermissionData) checkMachineAndArcadeRules(
+	ctx context.Context,
+	machineID int64,
+	arcadeID int64,
+	game string,
+	internalVersion int,
+	romVersion int,
+) (ruleDecision, int64) {
+	if p == nil || p.DB == nil || p.DB.Pool == nil {
+		return ruleNoMatch, 0
+	}
+
+	if machineID > 0 {
+		mr := p.DB.One(ctx, `
+			SELECT is_disabled, game, max_rom_version
+			FROM diana_machine_restrictions
+			WHERE machine = $1
+			  AND (expires_at IS NULL OR expires_at > NOW())
+			LIMIT 1
+		`, machineID)
+		if mr != nil {
+			if mr.Bool("is_disabled") {
+				return ruleDeny, 0
+			}
+			mrGame := mr.Str("game")
+			if (mrGame == "" || mrGame == game) && !mr.IsNil("max_rom_version") {
+				capRom := mr.Int("max_rom_version")
+				if int64(romVersion) > capRom {
+					return ruleDeny, capRom
+				}
+			}
+		}
+	}
+
+	if arcadeID > 0 && game != "" {
+		rows := p.DB.All(ctx, `
+			SELECT effect, version, max_rom_version
+			FROM diana_arcade_version_rules
+			WHERE arcade = $1
+			  AND game = $2
+			  AND (expires_at IS NULL OR expires_at > NOW())
+			  AND (version = -1 OR ($3 >= 0 AND version = $3))
+		`, arcadeID, game, internalVersion)
+		if len(rows) > 0 {
+			// Explicit deny always wins first.
+			for _, r := range rows {
+				if r.Str("effect") == "deny" {
+					if r.IsNil("max_rom_version") || int64(romVersion) >= r.Int("max_rom_version") {
+						return ruleDeny, 0
+					}
+				}
+			}
+			// Explicit cap checks next.
+			for _, r := range rows {
+				if r.Str("effect") == "cap" && !r.IsNil("max_rom_version") {
+					capRom := r.Int("max_rom_version")
+					if int64(romVersion) <= capRom {
+						return ruleAllow, capRom
+					}
+					return ruleDeny, capRom
+				}
+			}
+			// Explicit allow grants access up to optional max_rom_version.
+			for _, r := range rows {
+				if r.Str("effect") == "allow" {
+					if r.IsNil("max_rom_version") || int64(romVersion) <= r.Int("max_rom_version") {
+						return ruleAllow, r.Int("max_rom_version")
+					}
+				}
+			}
+		}
+	}
+
+	return ruleNoMatch, 0
 }
 
 // HasCabinetVersionAccess decides whether a cabinet machine may connect for
-// (game, internalVersion, romVersion) under diana_game_version_policy (falling
-// back to publicMaxROM when no DB is attached).
-//
-// Legacy machine.data[legacyDataKey] overrides are still respected:
-//   - key present with JSON null => unrestricted (allowed = true, valid = true)
-//   - key present with non-numeric value => invalid (allowed = false, valid = false)
-//   - key present with numeric cap => allowed if romVersion <= cap
-//
-// When the ROM version exceeds the public/legacy cap, any owner of
-// machine.arcade with versions.preview capability or an active
-// diana_version_permissions grant (game_access = true) allows the connection.
+// (game, internalVersion, romVersion) using the deterministic 4-layer engine:
+//   1. diana_machine_restrictions (disabled machine or machine ROM cap)
+//   2. diana_arcade_version_rules (explicit arcade deny / cap / allow)
+//   3. Legacy machine.data[legacyDataKey] override (if still present)
+//   4. diana_game_version_policy public n-1 cap + owner diana_version_permissions
+//      (explicit deny > explicit allow > versions.preview capability)
 func (p *PermissionData) HasCabinetVersionAccess(
 	ctx context.Context,
 	machine db.Row,
@@ -244,18 +447,29 @@ func (p *PermissionData) HasCabinetVersionAccess(
 	publicMaxROM int,
 	legacyDataKey string,
 ) (allowed bool, maxAllowed int64, valid bool) {
+	var machineID, arcadeID int64
+	var machineData *jsonx.Obj
+	if machine != nil {
+		machineID = machine.Int("id")
+		arcadeID = machine.Int("arcade")
+		machineData = jsonx.AsObj(machine.Get("data"))
+	}
+
+	// Layer 2: Machine and arcade rules (always evaluated, even below n-1 cap,
+	// so a disabled machine or explicit deny rule always takes effect).
+	if decision, capVal := p.checkMachineAndArcadeRules(ctx, machineID, arcadeID, game, internalVersion, romVersion); decision != ruleNoMatch {
+		return decision == ruleAllow, capVal, true
+	}
+
 	policy := p.GetGameVersionPolicy(ctx, game, publicMaxROM)
 	if !policy.EnforceCabinetGate {
 		return true, 0, true
 	}
 
 	effectivePublicCap := policy.PublicMaxROMVersion
-	var machineData *jsonx.Obj
-	if machine != nil {
-		machineData = jsonx.AsObj(machine.Get("data"))
-	}
-
 	maxAllowed = int64(effectivePublicCap)
+
+	// Legacy machine.data fallback if not yet removed.
 	if legacyDataKey != "" && machineData != nil {
 		if v, ok := machineData.Lookup(legacyDataKey); ok {
 			if v == nil {
@@ -269,7 +483,7 @@ func (p *PermissionData) HasCabinetVersionAccess(
 			if float64(romVersion) <= fCap {
 				return true, maxAllowed, true
 			}
-			if machine != nil && p.HasArcadeGameAccess(ctx, machine.Int("arcade"), game, internalVersion, romVersion) {
+			if arcadeID > 0 && p.HasArcadeGameAccess(ctx, arcadeID, game, internalVersion, romVersion) {
 				return true, maxAllowed, true
 			}
 			return false, maxAllowed, true
@@ -279,7 +493,7 @@ func (p *PermissionData) HasCabinetVersionAccess(
 	if romVersion <= effectivePublicCap {
 		return true, maxAllowed, true
 	}
-	if machine != nil && p.HasArcadeGameAccess(ctx, machine.Int("arcade"), game, internalVersion, romVersion) {
+	if arcadeID > 0 && p.HasArcadeGameAccess(ctx, arcadeID, game, internalVersion, romVersion) {
 		return true, maxAllowed, true
 	}
 	return false, maxAllowed, true

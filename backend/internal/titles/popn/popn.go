@@ -25,6 +25,10 @@ const (
 	VerUnilab   = 27
 	VerJamFizz  = 28
 	VerHiCheers = 29
+
+	// PublicDataVersion is the strict n-1 public version cap for pop'n music:
+	// Jam&Fizz (28) is public; High☆Cheers!! (29) requires preview or explicit grant.
+	PublicDataVersion = VerJamFizz
 )
 
 // VersionNames is PopnConstants.VERSION_NAMES.
@@ -178,8 +182,41 @@ func (d *Dispatcher) Handler(p *eamuse.Protocol, ver int) any {
 	return h
 }
 
+func (d *Dispatcher) checkMachineVersion(ctx context.Context, p *eamuse.Protocol, ver int) bool {
+	if d.env == nil || d.env.Core == nil || d.env.Core.Server.AllowUnregisteredSerials() {
+		return true
+	}
+	if d.env.Data == nil || d.env.Data.DB == nil || d.env.Data.DB.Pool == nil || d.env.Data.Perm == nil {
+		return true
+	}
+	machine := d.env.Data.Arcade.GetBemaniMachine(ctx, p.PCBID)
+	if machine == nil {
+		policy := d.env.Data.Perm.GetGameVersionPolicy(ctx, "popn", PublicDataVersion)
+		if !policy.EnforceCabinetGate || ver <= policy.PublicMaxROMVersion {
+			return true
+		}
+		d.log.Warnf("Unrecognized PCBID %s attempted connecting to Pop'n v%d", p.PCBID, ver)
+		return false
+	}
+	allowed, maxAllowed, valid := d.env.Data.Perm.HasCabinetVersionAccess(
+		ctx, machine, "popn", ver, ver, PublicDataVersion, "max_popn_version",
+	)
+	if !valid {
+		d.log.Warnf("PCBID %s has invalid max_popn_version in machine data", p.PCBID)
+		return false
+	}
+	if !allowed {
+		d.log.Warnf("PCBID %s attempted connecting to Pop'n v%d above allowed version (%d)", p.PCBID, ver, maxAllowed)
+		return false
+	}
+	return true
+}
+
 // Dispatch is dispatch.
 func (d *Dispatcher) Dispatch(ctx context.Context, p *eamuse.Protocol, ver int) (*eaapi.Node, error) {
+	if !d.checkMachineVersion(ctx, p, ver) {
+		return nil, nil
+	}
 	h := d.Handler(p, ver)
 	if h == nil {
 		d.log.Errorf("Pop'n version %d has no implemented handler", ver)

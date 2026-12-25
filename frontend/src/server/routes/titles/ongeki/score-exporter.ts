@@ -10,6 +10,7 @@ import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { invalidatePlaylogCache, invalidateUserResponsePrefix } from "@/server/utils/cache"
 import { hasGameVersionWebAccess } from "@/server/utils/permissions"
+import { requireNoRestriction } from "@/server/utils/restrictions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { jstSqlToMillis } from "@/server/utils/time"
 
@@ -520,7 +521,7 @@ const OngekiKamaitachiRoutes = new Hono()
 			throw rethrowWithMessage("Failed to export data", error)
 		}
 	})
-	.post("import", validateJson(ImportRequestSchema), async c => {
+	.post("import", requireNoRestriction("score_import", "ongeki"), validateJson(ImportRequestSchema), async c => {
 		const conn = (await db.getConnection()) as ExecutableConnection
 		try {
 			const { userId, versions } = c.payload

@@ -265,15 +265,18 @@ func (s *OngekiServlet) checkMachineVersion(ctx context.Context, keychip string,
 		return true
 	}
 	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
-	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
-		return true
-	}
 	if keychip == "" {
+		if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+			return true
+		}
 		s.Logger.Warnf("Request without keychip attempted connecting to Ongeki v%d from %s", version, clientIP)
 		return false
 	}
 	machine := s.Data.Arcade.GetMachine(ctx, keychip, 0)
 	if machine == nil {
+		if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+			return true
+		}
 		s.Logger.Warnf("Unrecognized serial %s attempted connecting to Ongeki v%d from %s", keychip, version, clientIP)
 		return false
 	}
@@ -298,10 +301,6 @@ func (s *OngekiServlet) checkRequestVersion(ctx context.Context, reqData *jsonx.
 	if s.Data == nil || s.Data.Data == nil || s.Data.DB == nil || s.Data.DB.Pool == nil || s.Data.Perm == nil {
 		return true
 	}
-	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
-	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
-		return true
-	}
 	if reqData != nil {
 		if cid, ok := reqData.Lookup("clientId"); ok && cid != nil {
 			if keychip := strings.TrimSpace(jsonx.ToStr(cid)); keychip != "" {
@@ -310,13 +309,20 @@ func (s *OngekiServlet) checkRequestVersion(ctx context.Context, reqData *jsonx.
 		}
 		if pid, ok := reqData.Lookup("placeId"); ok && pid != nil {
 			if arcadeID := jsonx.ToInt(pid); arcadeID > 0 {
-				if s.Data.Perm.HasArcadeGameAccess(ctx, arcadeID, "ongeki", internalVer, version) {
+				allowed, _, valid := s.Data.Perm.HasCabinetVersionAccess(
+					ctx, jsonx.O("arcade", arcadeID), "ongeki", internalVer, version, PublicDataVersion, "",
+				)
+				if valid && allowed {
 					return true
 				}
-				s.Logger.Warnf("Arcade %d attempted connecting to Ongeki v%d without preview or version grant from %s", arcadeID, version, clientIP)
+				s.Logger.Warnf("Arcade %d blocked from connecting to Ongeki v%d from %s", arcadeID, version, clientIP)
 				return false
 			}
 		}
+	}
+	policy := s.Data.Perm.GetGameVersionPolicy(ctx, "ongeki", PublicDataVersion)
+	if !policy.EnforceCabinetGate || version <= policy.PublicMaxROMVersion {
+		return true
 	}
 	s.Logger.Warnf("Unauthenticated Ongeki v%d request blocked from %s", version, clientIP)
 	return false

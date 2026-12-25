@@ -653,4 +653,144 @@ func init() {
 		PK:      []string{"id"},
 		Uniques: [][]string{{"kind", "version"}},
 	})
+	register(&Table{
+		Name: "cozynet_static_idac_car",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "carId", Kind: KInt, Nullable: false},
+			{Name: "makerId", Kind: KInt, Nullable: false},
+			{Name: "makerName", Kind: KString, Nullable: true},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "shortName", Kind: KString, Nullable: false},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "carId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_car_color",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "carId", Kind: KInt, Nullable: false},
+			{Name: "colorNumber", Kind: KInt, Nullable: false},
+			{Name: "category", Kind: KString, Nullable: false},
+			{Name: "colorId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "carId", "colorNumber"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_car_part",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "carId", Kind: KInt, Nullable: false},
+			{Name: "partId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "isSet", Kind: KBool, Nullable: false},
+			{Name: "categoryId", Kind: KInt, Nullable: true},
+			{Name: "makerId", Kind: KInt, Nullable: false},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "carId", "partId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_course",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "courseId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "shortName", Kind: KString, Nullable: false},
+			{Name: "direction", Kind: KString, Nullable: false},
+			{Name: "distance", Kind: KString, Nullable: false},
+			{Name: "layout", Kind: KString, Nullable: false},
+			{Name: "sortOrder", Kind: KInt, Nullable: false},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "courseId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_avatar",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "category", Kind: KString, Nullable: false},
+			{Name: "itemId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "rarity", Kind: KString, Nullable: false},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "category", "itemId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_title",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "titleId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "explainText", Kind: KString, Nullable: false},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "titleId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_music",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "musicId", Kind: KInt, Nullable: false},
+			{Name: "rewardId", Kind: KInt, Nullable: true},
+			{Name: "title", Kind: KString, Nullable: false},
+			{Name: "artist", Kind: KString, Nullable: false},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "musicId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_chapter",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "chapterId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "chapterId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_episode",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "episodeId", Kind: KInt, Nullable: false},
+			{Name: "number", Kind: KString, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: false},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "episodeId"}},
+	})
+	register(&Table{
+		Name: "cozynet_static_idac_item",
+		Columns: []Column{
+			{Name: "id", Kind: KInt, Nullable: false, HasDefault: true},
+			{Name: "version", Kind: KInt, Nullable: false},
+			{Name: "category", Kind: KString, Nullable: false},
+			{Name: "itemId", Kind: KInt, Nullable: false},
+			{Name: "name", Kind: KString, Nullable: true},
+			{Name: "minValue", Kind: KInt, Nullable: true},
+			{Name: "imagePath", Kind: KString, Nullable: true},
+		},
+		PK:      []string{"id"},
+		Uniques: [][]string{{"version", "category", "itemId"}},
+	})
 }

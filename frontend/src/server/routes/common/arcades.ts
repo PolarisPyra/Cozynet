@@ -16,18 +16,18 @@ const ArcadeRoutes = new Hono()
 		try {
 			const [results] = await db.execute<(DB.Machine & Row)[]>(
 				`SELECT
-					m.id,
-					m.arcade,
+					m.id AS machine_id,
+					a.id AS id,
+					a.id AS arcade,
 					m.serial,
 					m.board,
 					m.game,
-					m.country,
-					m.timezone,
+					m.country AS machine_country,
+					m.timezone AS machine_timezone,
 					NULL::boolean AS ota_enable,
 					m.memo,
 					m.is_cab,
 					m.data,
-					a.id,
 					a.name,
 					a.nickname,
 					a.country,
@@ -38,7 +38,6 @@ const ArcadeRoutes = new Hono()
 					a.timezone,
 					a.ip,
 					ao."user",
-					ao.arcade,
 					ao.permissions
 				FROM arcade a
 				LEFT JOIN machine m ON a.id = m.arcade

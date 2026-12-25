@@ -174,38 +174,94 @@ interface StockRow {
 	avatar_special_list: string | null
 }
 
+const INT32_MAX = 2_147_483_647
+const idInt = z.number().int().min(0).max(INT32_MAX)
+
 const equipSchema = z.object({
-	mytitle_id: z.number().int().min(0),
-	papercup_id: z.number().int().min(0),
-	tachometer_id: z.number().int().min(0),
-	aura_id: z.number().int().min(0),
-	aura_color_id: z.number().int().min(0),
+	mytitle_id: idInt,
+	papercup_id: idInt,
+	tachometer_id: idInt,
+	aura_id: idInt,
+	aura_color_id: idInt,
 	aura_line_id: z.number().int().min(0).max(10),
-	bgm_id: z.number().int().min(0),
-	keyholder_id: z.number().int().min(0),
-	start_menu_bg_id: z.number().int().min(0),
-	stamp_key_assign_0: z.number().int().min(0).nullable(),
-	stamp_key_assign_1: z.number().int().min(0).nullable(),
-	stamp_key_assign_2: z.number().int().min(0).nullable(),
-	stamp_key_assign_3: z.number().int().min(0).nullable(),
+	bgm_id: idInt,
+	keyholder_id: idInt,
+	start_menu_bg_id: idInt,
+	stamp_key_assign_0: idInt.nullable(),
+	stamp_key_assign_1: idInt.nullable(),
+	stamp_key_assign_2: idInt.nullable(),
+	stamp_key_assign_3: idInt.nullable(),
 	avatar: z
 		.object({
 			sex: z.number().int().min(0).max(2).nullable(),
-			face: z.number().int().min(0).nullable(),
-			eye: z.number().int().min(0).nullable(),
-			mouth: z.number().int().min(0).nullable(),
-			hair: z.number().int().min(0).nullable(),
-			glasses: z.number().int().min(0).nullable(),
-			face_accessory: z.number().int().min(0).nullable(),
-			body: z.number().int().min(0).nullable(),
-			body_accessory: z.number().int().min(0).nullable(),
-			behind: z.number().int().min(0).nullable(),
-			bg: z.number().int().min(0).nullable(),
-			effect: z.number().int().min(0).nullable(),
-			special: z.number().int().min(0).nullable()
+			face: idInt.nullable(),
+			eye: idInt.nullable(),
+			mouth: idInt.nullable(),
+			hair: idInt.nullable(),
+			glasses: idInt.nullable(),
+			face_accessory: idInt.nullable(),
+			body: idInt.nullable(),
+			body_accessory: idInt.nullable(),
+			behind: idInt.nullable(),
+			bg: idInt.nullable(),
+			effect: idInt.nullable(),
+			special: idInt.nullable()
 		})
 		.optional()
 })
+
+const validateIdacEquipAgainstCatalog = (body: z.infer<typeof equipSchema>, catalog: StaticUserboxCatalog) => {
+	const checkIn = (value: number | null | undefined, validIds: Set<number>, label: string) => {
+		if (value === null || value === undefined || value === 0 || validIds.size === 0) return
+		if (!validIds.has(value)) {
+			throw new HTTPException(400, { message: `Invalid ${label} ID` })
+		}
+	}
+
+	checkIn(body.mytitle_id, new Set(catalog.titles.map(t => t.titleId)), "title")
+
+	const bgmIds = new Set<number>()
+	for (const m of catalog.music) {
+		bgmIds.add(m.musicId)
+		if (m.rewardId !== null) bgmIds.add(m.rewardId)
+	}
+	checkIn(body.bgm_id, bgmIds, "BGM")
+
+	const itemSet = (cat: string) => new Set((catalog.items[cat] ?? []).map(i => i.itemId))
+	checkIn(body.papercup_id, itemSet("papercup"), "papercup")
+	checkIn(body.tachometer_id, itemSet("tachometer"), "tachometer")
+	checkIn(body.aura_id, itemSet("aura"), "aura")
+	checkIn(body.aura_color_id, itemSet("aura_color"), "aura color")
+	checkIn(body.start_menu_bg_id, itemSet("start_menu_bg"), "start menu background")
+	checkIn(body.keyholder_id, itemSet("keyholder"), "keyholder")
+
+	const stamps = itemSet("stamp")
+	checkIn(body.stamp_key_assign_0, stamps, "stamp")
+	checkIn(body.stamp_key_assign_1, stamps, "stamp")
+	checkIn(body.stamp_key_assign_2, stamps, "stamp")
+	checkIn(body.stamp_key_assign_3, stamps, "stamp")
+
+	if (body.avatar) {
+		const avatarFields = [
+			"face",
+			"eye",
+			"mouth",
+			"hair",
+			"glasses",
+			"face_accessory",
+			"body",
+			"body_accessory",
+			"behind",
+			"bg",
+			"effect",
+			"special"
+		] as const
+		for (const field of avatarFields) {
+			const entries = catalog.avatars[field] ?? []
+			checkIn(body.avatar[field], new Set(entries.map(e => e.itemId)), `avatar ${field}`)
+		}
+	}
+}
 
 const EMPTY_USERBOX_CATALOG: StaticUserboxCatalog = {
 	titles: [],
@@ -295,12 +351,16 @@ const IdacUserboxRoutes = new Hono()
 		const conn = await db.getConnection()
 		try {
 			const { userId, versions } = c.payload
-			const { userVersion } = await resolveIdacContext(userId, versions.idac_version)
+			const { userVersion, staticVersion } = await resolveIdacContext(userId, versions.idac_version)
 			if (userVersion === null) {
 				throw new HTTPException(404, { message: "Initial D profile not found" })
 			}
 
 			const body = c.req.valid("json")
+			if (staticVersion !== null) {
+				const catalog = await getStaticUserboxCatalog(staticVersion)
+				validateIdacEquipAgainstCatalog(body, catalog)
+			}
 			await conn.beginTransaction()
 
 			const [profileResult] = await conn.execute<ResultHeader>(

@@ -5,7 +5,7 @@ import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { validateParams, validateQuery } from "@/server/middleware/validator"
-import { STATIC_TTL_MS, cached, cachedJsonResponse } from "@/server/utils/cache"
+import { STATIC_TTL_MS, cached } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { hasGameVersionWebAccess, isVersionAllowedForWeb } from "@/server/utils/permissions"
 
@@ -90,9 +90,8 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 				return c.json(emptyResponse)
 			}
 
-			return await cachedJsonResponse(
-				c,
-				`chuni_score_lb:${version}:${optAllowed ? 1 : 0}:${musicId}:${chartId}:${limit}`,
+			const fullData = await cached(
+				`chuni_score_lb:${version}:${optAllowed ? 1 : 0}:${musicId}:${chartId}`,
 				SCORE_LEADERBOARD_TTL_MS,
 				async () => {
 					const [[results], [songInfo], [chartInfo]] = await Promise.all([
@@ -134,9 +133,16 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 							WHERE csb."musicId" = ?
 								AND csb.level = ?
 								AND csb."scoreMax" > 0
+								AND NOT EXISTS (
+									SELECT 1 FROM diana_user_restrictions r
+									WHERE r."user" = csb."user"
+										AND r.revoked_at IS NULL
+										AND (r.expires_at IS NULL OR r.expires_at > NOW())
+										AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'chunithm')))
+								)
 							ORDER BY csb."scoreMax" DESC
-							LIMIT ?`,
-							[version, version, musicId, chartId, limit]
+							LIMIT 100`,
+							[version, version, musicId, chartId]
 						),
 						db.execute<(DB.ChuniStaticMusic & Row)[]>(
 							`SELECT
@@ -170,12 +176,19 @@ const ChunithmScoreLeaderboardRoutes = new Hono().get(
 					return {
 						song: songInfo[0] || null,
 						chart: chartInfo[0] || null,
-						leaderboard: results,
-						total: results.length
+						leaderboard: results
 					}
-				},
-				"private, no-cache"
+				}
 			)
+
+			const sliced = fullData.leaderboard.slice(0, limit)
+			c.header("Cache-Control", "private, no-cache")
+			return c.json({
+				song: fullData.song,
+				chart: fullData.chart,
+				leaderboard: sliced,
+				total: sliced.length
+			})
 		} catch (error) {
 			throw rethrowWithMessage("Failed to fetch score leaderboard", error)
 		}

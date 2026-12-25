@@ -1,5 +1,7 @@
 import { Hono } from "hono"
 
+import { requireNoRestriction } from "@/server/utils/restrictions"
+
 import { OngekiCardsRoutes } from "./cards"
 import { OngekiDecksRoutes } from "./decks"
 import { OngekiScoreExporterRoutes } from "./score-exporter"
@@ -16,6 +18,7 @@ import { UsernameRoutes } from "./update-name"
 import { UserBoxRoutes } from "./userbox"
 
 export const AllOngekiRoutes = new Hono()
+	.use("*", requireNoRestriction("game", "ongeki"))
 	.route("profile", OngekiProfileRoutes)
 	.route("static", OngekiStaticMusic)
 

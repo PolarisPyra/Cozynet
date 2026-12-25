@@ -5,7 +5,7 @@ import { DB } from "@/app/shared/types"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { validateParams, validateQuery } from "@/server/middleware/validator"
-import { STATIC_TTL_MS, cached, cachedJsonResponse } from "@/server/utils/cache"
+import { STATIC_TTL_MS, cached } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 import { hasGameVersionWebAccess, isVersionAllowedForWeb } from "@/server/utils/permissions"
 
@@ -91,9 +91,8 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 				return c.json(emptyResponse)
 			}
 
-			return await cachedJsonResponse(
-				c,
-				`ongeki_score_lb:${version}:${optAllowed ? 1 : 0}:${musicId}:${chartId}:${limit}`,
+			const fullData = await cached(
+				`ongeki_score_lb:${version}:${optAllowed ? 1 : 0}:${musicId}:${chartId}`,
 				SCORE_LEADERBOARD_TTL_MS,
 				async () => {
 					const [[results], [chartInfo]] = await Promise.all([
@@ -136,9 +135,16 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 							WHERE osb."musicId" = ?
 								AND osb.level = ?
 								AND osb."techScoreMax" > 0
+								AND NOT EXISTS (
+									SELECT 1 FROM diana_user_restrictions r
+									WHERE r."user" = osb."user"
+										AND r.revoked_at IS NULL
+										AND (r.expires_at IS NULL OR r.expires_at > NOW())
+										AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'ongeki')))
+								)
 							ORDER BY osb."techScoreMax" DESC
-							LIMIT ?`,
-							[version, version, musicId, chartId, limit]
+							LIMIT 100`,
+							[version, version, musicId, chartId]
 						),
 						db.execute<(DB.OngekiStaticMusic & Row)[]>(
 							`SELECT
@@ -161,12 +167,19 @@ const OngekiScoreLeaderboardRoutes = new Hono().get(
 					return {
 						song: chartInfo[0] || null,
 						chart: chartInfo[0] ? { level: chartInfo[0].level } : null,
-						leaderboard: results,
-						total: results.length
+						leaderboard: results
 					}
-				},
-				"private, no-cache"
+				}
 			)
+
+			const sliced = fullData.leaderboard.slice(0, limit)
+			c.header("Cache-Control", "private, no-cache")
+			return c.json({
+				song: fullData.song,
+				chart: fullData.chart,
+				leaderboard: sliced,
+				total: sliced.length
+			})
 		} catch (error) {
 			throw rethrowWithMessage("Failed to fetch score leaderboard", error)
 		}

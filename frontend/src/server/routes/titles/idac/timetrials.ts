@@ -195,11 +195,18 @@ const IdacTimeTrialsRoutes = new Hono()
 				FROM cozynet_static_idac_course co
 				LEFT JOIN (
 					SELECT
-						(course_id - (course_id & 1)) AS base_course_id,
+						(t.course_id - (t.course_id & 1)) AS base_course_id,
 						COUNT(*)::int AS entry_count
-					FROM idac_user_time_trial
-					WHERE version = ?
-					GROUP BY (course_id - (course_id & 1))
+					FROM idac_user_time_trial t
+					WHERE t.version = ?
+						AND NOT EXISTS (
+							SELECT 1 FROM diana_user_restrictions r
+							WHERE r."user" = t."user"
+								AND r.revoked_at IS NULL
+								AND (r.expires_at IS NULL OR r.expires_at > NOW())
+								AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'idac')))
+						)
+					GROUP BY (t.course_id - (t.course_id & 1))
 				) stats ON stats.base_course_id = co."courseId"
 				LEFT JOIN LATERAL (
 					SELECT
@@ -211,6 +218,13 @@ const IdacTimeTrialsRoutes = new Hono()
 					LEFT JOIN cozynet_static_idac_car ca
 						ON ca.version = ? AND ca."carId" = (t.style_car_id & 65535)
 					WHERE t.version = ? AND (t.course_id - (t.course_id & 1)) = co."courseId"
+						AND NOT EXISTS (
+							SELECT 1 FROM diana_user_restrictions r
+							WHERE r."user" = t."user"
+								AND r.revoked_at IS NULL
+								AND (r.expires_at IS NULL OR r.expires_at > NOW())
+								AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'idac')))
+						)
 					ORDER BY t.goal_time ASC
 					LIMIT 1
 				) best ON true
@@ -312,6 +326,13 @@ const IdacTimeTrialsRoutes = new Hono()
 					LEFT JOIN cozynet_static_idac_item ev
 						ON ev.version = ? AND ev.category = 'eval' AND ev."itemId" = t.eval_id
 					WHERE t.version = ? AND (t.course_id - (t.course_id & 1)) = ?
+						AND NOT EXISTS (
+							SELECT 1 FROM diana_user_restrictions r
+							WHERE r."user" = t."user"
+								AND r.revoked_at IS NULL
+								AND (r.expires_at IS NULL OR r.expires_at > NOW())
+								AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'idac')))
+						)
 					ORDER BY t.goal_time ASC
 					LIMIT 100`,
 					[staticParam, staticParam, effectiveVersion, baseCourseId]

@@ -447,14 +447,19 @@ func (b *Base) HandleCardmngInquire(ctx context.Context, req *eaapi.Node) (*eaap
 		b.Log.Infof("Cardid %s (type %s) does not exist", cardID, cardType)
 		return cardmngStatus("112")
 	}
+	userID, cid := card.Int("user"), card.Int("id")
+	if card.Bool("is_banned") || card.Bool("is_locked") ||
+		(b.Data.Perm != nil && b.Data.Perm.IsUserCabinetRestricted(ctx, userID, store.GameKeyFromCode(b.Game))) {
+		b.Log.Warnf("Blocked cardmng.inquire for banned/locked/restricted card %s (user %d, game %s)", cardID, userID, b.Game)
+		return cardmngStatus("110")
+	}
 	if card.IsNil("idm") && strings.HasPrefix(strings.ToUpper(cardID), "E004") {
-		b.Data.Card.SetEamuseIdmByCardId(ctx, card.Int("id"), cardID)
+		b.Data.Card.SetEamuseIdmByCardId(ctx, cid, cardID)
 	}
 	if card.IsNil("pin") {
 		b.Log.Infof("Card %s (type %s) does not have pin set", cardID, cardType)
 		return cardmngStatus("112")
 	}
-	userID, cid := card.Int("user"), card.Int("id")
 	refid, ok := b.Data.User.GetRefidByUser(ctx, userID, b.Game, b.Version, &cid)
 	if ok {
 		if b.self().CheckProfile(ctx, refid) {

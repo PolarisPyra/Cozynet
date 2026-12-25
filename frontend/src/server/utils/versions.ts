@@ -4,7 +4,7 @@ import { DaphnisUserOptionVersionKey } from "@/app/shared/types"
 import type { PermissionGameKey } from "@/app/shared/utils/permissions"
 import { type Connection, type ResultHeader, type Row, db } from "@/server/db"
 import { cached, invalidateCacheKey } from "@/server/utils/cache"
-import { getPermittedWebVersions, isVersionAllowedForWeb } from "@/server/utils/permissions"
+import { getPermittedWebVersions, isVersionAllowedForWeb, isVersionPermitted } from "@/server/utils/permissions"
 
 import type { GameVersions } from "../types/jwt"
 
@@ -67,8 +67,7 @@ export const getPermittedProfileVersions = async (
 		getProfileVersionsForGame(userId, game, conn),
 		getPermittedWebVersions(userId, game)
 	])
-	if (perm.allVersions) return versions
-	return versions.filter(v => v <= perm.publicMaxVersion || perm.versions.includes(v))
+	return versions.filter(v => isVersionPermitted(perm, v))
 }
 
 const getHighestPermittedVersion = async (

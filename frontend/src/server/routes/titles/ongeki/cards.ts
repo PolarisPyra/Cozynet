@@ -2,17 +2,17 @@ import { Hono } from "hono"
 
 import { db } from "@/server/db"
 import { STATIC_TTL_MS, cached, cachedUserJsonResponse } from "@/server/utils/cache"
-import { hasGameVersionWebAccess } from "@/server/utils/permissions"
+import { hasGameVersionWebAccess, isVersionAllowedForWeb } from "@/server/utils/permissions"
 import { rethrowWithMessage } from "@/server/utils/error"
 import type { DB } from "@/app/shared/types"
 import type { Row } from "@/server/db"
 
 type StaticCardRow = Omit<DB.OngekiStaticCards, "id">
 
-const getStaticOngekiCardsMap = (allowed: boolean): Promise<Map<number, StaticCardRow>> =>
-	cached(`static_ongeki_cards:${allowed}`, STATIC_TTL_MS, async () => {
+const getStaticOngekiCardsMap = (version: number, allowed: boolean): Promise<Map<number, StaticCardRow>> =>
+	cached(`static_ongeki_cards:${version}:${allowed}`, STATIC_TTL_MS, async () => {
 		const [rows] = await db.execute<(StaticCardRow & Row)[]>(
-			`SELECT
+			`SELECT DISTINCT ON (sc."cardId")
 				sc.version,
 				sc."cardId",
 				sc.name,
@@ -30,9 +30,11 @@ const getStaticOngekiCardsMap = (allowed: boolean): Promise<Map<number, StaticCa
 				sc.opt
 			FROM ongeki_static_cards sc
 			LEFT JOIN ongeki_static_opt o ON sc.opt = o.id
-			WHERE sc."imagePath" IS NOT NULL
-				AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)`,
-			[allowed]
+			WHERE sc.version <= ?
+				AND sc."imagePath" IS NOT NULL
+				AND (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)
+			ORDER BY sc."cardId", sc.version DESC`,
+			[version, allowed]
 		)
 		const map = new Map<number, StaticCardRow>()
 		for (const row of rows) map.set(row.cardId, row)
@@ -44,11 +46,16 @@ const CARDS_TTL_MS = 15 * 1000
 const OngekiCardsRoutes = new Hono().get("/", async c => {
 	try {
 		const { userId, versions } = c.payload
-		const allowed = await hasGameVersionWebAccess(userId, "ongeki", versions.ongeki_version)
+		const version = versions.ongeki_version
+		if (typeof version !== "number" || version < 0 || !(await isVersionAllowedForWeb(userId, "ongeki", version))) {
+			return c.json({ cards: [] })
+		}
 
-		return await cachedUserJsonResponse(c, `ongeki_cards:${userId}:${allowed}`, CARDS_TTL_MS, async () => {
+		const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
+
+		return await cachedUserJsonResponse(c, `ongeki_cards:${userId}:${version}:${allowed}`, CARDS_TTL_MS, async () => {
 			const [staticMap, [userCards]] = await Promise.all([
-				getStaticOngekiCardsMap(allowed),
+				getStaticOngekiCardsMap(version, allowed),
 				db.execute<(DB.OngekiUserCard & Row)[]>(
 					`SELECT
 						uc.id,

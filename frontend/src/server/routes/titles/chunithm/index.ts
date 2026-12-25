@@ -1,5 +1,7 @@
 import { Hono } from "hono"
 
+import { requireNoRestriction } from "@/server/utils/restrictions"
+
 import { FavoritesRoutes } from "./favorites"
 import { ChunithmScoreExporterRoutes } from "./score-exporter"
 import { ChunithmLeaderboardRoutes } from "./leaderboard"
@@ -16,6 +18,7 @@ import { UsernameRoutes } from "./update-name"
 import { UserBoxRoutes } from "./userbox"
 
 export const AllChunithmRoutes = new Hono()
+	.use("*", requireNoRestriction("game", "chunithm"))
 	.route("static", ChunithmStaticMusic)
 	.route("profile", ChunithmProfileRoutes)
 	.route("favorites", FavoritesRoutes)

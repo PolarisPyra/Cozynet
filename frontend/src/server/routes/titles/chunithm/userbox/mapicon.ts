@@ -98,7 +98,7 @@ const routes = new Hono()
 
 			return await cachedUserJsonResponse(
 				c,
-				`userbox:chuni_mapicon:${userId}:${version}:${allowed}:current`,
+				`userbox:${userId}:chuni_mapicon:${version}:${allowed}:current`,
 				USERBOX_TTL_MS,
 				() => getCurrentMapicon(userId, version, allowed)
 			)
@@ -118,6 +118,14 @@ const routes = new Hono()
 				const { userId, versions } = c.payload
 				const version = versions.chunithm_version
 				const { mapIconId } = c.req.valid("json")
+
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
+				const catalog = await getStaticMapiconCatalog(version, allowed)
+				if (!catalog.byId.has(mapIconId)) {
+					throw new HTTPException(400, {
+						message: "Invalid mapicon ID"
+					})
+				}
 
 				const [ownership] = await db.execute<Row[]>(
 					`SELECT 1 FROM chuni_item_item
@@ -141,7 +149,7 @@ const routes = new Hono()
 					[mapIconId, userId, version]
 				)
 
-				invalidateUserResponsePrefix(`userbox:chuni_mapicon:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_mapicon:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to update mapicon", error)
@@ -167,7 +175,7 @@ const routes = new Hono()
 
 				return await cachedUserJsonResponse(
 					c,
-					`userbox:chuni_mapicon:${userId}:${version}:${allowed}:search:${locked}`,
+					`userbox:${userId}:chuni_mapicon:${version}:${allowed}:search:${locked}`,
 					USERBOX_TTL_MS,
 					async () => {
 						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
@@ -235,7 +243,7 @@ const routes = new Hono()
 				[userId, id]
 			)
 
-			invalidateUserResponsePrefix(`userbox:chuni_mapicon:${userId}:`)
+			invalidateUserResponsePrefix(`userbox:${userId}:chuni_mapicon:`)
 			return c.json({ success: true })
 		} catch (error) {
 			throw rethrowWithMessage("Failed to unlock mapicon", error)

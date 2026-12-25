@@ -1,5 +1,7 @@
 import { HTTPException } from "hono/http-exception"
 
+import { getClientIpFromHeaders } from "@/server/utils/client-ip"
+
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 const TURNSTILE_TIMEOUT_MS = 5000
 
@@ -10,15 +12,6 @@ if (
 	console.error(
 		"[SECURITY] Turnstile misconfigured in production: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must both be set."
 	)
-}
-
-// Align with server.tsx: trust nginx's X-Real-IP, falling back to the rightmost X-Forwarded-For entry
-const getClientIp = (headers: Headers) => {
-	const realIp = headers.get("X-Real-IP")?.trim()
-	if (realIp) return realIp
-
-	const forwardedFor = headers.get("X-Forwarded-For")
-	return forwardedFor?.split(",").pop()?.trim() || undefined
 }
 
 export const isTurnstileVerificationEnabled = () => Boolean(process.env.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SECRET_KEY)
@@ -44,7 +37,7 @@ export const verifyTurnstileToken = async (token: string | undefined, headers: H
 		})
 	}
 
-	const remoteip = getClientIp(headers)
+	const remoteip = getClientIpFromHeaders(headers) ?? undefined
 	let response: Response
 	try {
 		response = await fetch(TURNSTILE_VERIFY_URL, {

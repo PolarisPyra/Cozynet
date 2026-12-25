@@ -25,6 +25,13 @@ const ChunithmLeaderboardRoutes = new Hono().get("", async c => {
 						cpd."userName"
 					FROM chuni_profile_data cpd
 					WHERE cpd.version = ?
+						AND NOT EXISTS (
+							SELECT 1 FROM diana_user_restrictions r
+							WHERE r."user" = cpd."user"
+								AND r.revoked_at IS NULL
+								AND (r.expires_at IS NULL OR r.expires_at > NOW())
+								AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'chunithm')))
+						)
 					ORDER BY cpd."playerRating" DESC
 					LIMIT 500`,
 					[version]

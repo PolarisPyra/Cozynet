@@ -105,3 +105,19 @@ func TestUpsertCoercionAndRoundTrip(t *testing.T) {
 		t.Fatal("insert ignore")
 	}
 }
+
+func TestAllMigrationTablesRegistered(t *testing.T) {
+	order, err := TableOrder()
+	if err != nil {
+		t.Fatalf("TableOrder: %v", err)
+	}
+	var missing []string
+	for _, name := range order {
+		if _, ok := Lookup(name); !ok {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("migration tables missing from Go db registry: %v", missing)
+	}
+}

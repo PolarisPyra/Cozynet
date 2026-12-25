@@ -1062,12 +1062,13 @@ func (b *ChuniBase) HandleUpsertUserAllApiRequest(ctx context.Context, data *jso
 	if upsert.Has("userItemList") {
 		chuniOpts := b.Data.Options.GetChuniOptions(ctx, userID)
 
-		// Python passed user_id as the version here; kept as-is.
-		canStock := true
-		notSaved := b.Data.Cozynet.GetTicket(ctx, userID, []int64{0, 1, 2, 3, 5}, &canStock)
-		notSavedIDs := []any{}
-		for _, t := range notSaved {
-			notSavedIDs = append(notSavedIDs, rowGet(t, "ticketId"))
+		var notSavedIDs []any
+		if chuniOpts.MaxTickets {
+			canStock := true
+			notSaved := b.Data.Cozynet.GetTicket(ctx, int64(b.Version), []int64{0, 1, 2, 3, 5}, &canStock)
+			for _, t := range notSaved {
+				notSavedIDs = append(notSavedIDs, rowGet(t, "ticketId"))
+			}
 		}
 
 		for _, raw := range itemList(upsert, "userItemList") {

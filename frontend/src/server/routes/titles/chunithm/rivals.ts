@@ -5,6 +5,7 @@ import { z } from "zod"
 import { db } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
 import { rethrowWithMessage } from "@/server/utils/error"
+import { requireNoRestriction } from "@/server/utils/restrictions"
 import type { ResultHeader, Row } from "@/server/db"
 
 const INT32_MAX = 2_147_483_647
@@ -14,6 +15,7 @@ const RivalsRoutes = new Hono()
 
 	.post(
 		"add",
+		requireNoRestriction("rivals", "chunithm"),
 		validateJson(
 			z.object({
 				favId: z.number().int().positive().max(INT32_MAX)
@@ -66,6 +68,7 @@ const RivalsRoutes = new Hono()
 
 	.post(
 		"remove",
+		requireNoRestriction("rivals", "chunithm"),
 		validateJson(
 			z.object({
 				favId: z.number().int().positive().max(INT32_MAX)

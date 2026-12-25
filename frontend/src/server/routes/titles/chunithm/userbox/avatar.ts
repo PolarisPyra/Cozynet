@@ -168,7 +168,7 @@ const routes = new Hono()
 
 			return await cachedUserJsonResponse(
 				c,
-				`userbox:chuni_avatar:${userId}:${version}:${allowed}:current`,
+				`userbox:${userId}:chuni_avatar:${version}:${allowed}:current`,
 				USERBOX_TTL_MS,
 				() => getCurrentAvatarItems(userId, version, allowed)
 			)
@@ -268,7 +268,7 @@ const routes = new Hono()
 					throw new HTTPException(404)
 				}
 
-				invalidateUserResponsePrefix(`userbox:chuni_avatar:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_avatar:`)
 				const updatedAvatar = await getCurrentAvatarItems(userId, version, allowed)
 				return c.json(updatedAvatar)
 			} catch (error) {
@@ -281,7 +281,7 @@ const routes = new Hono()
 		validateJson(
 			z.object({
 				filter: z.object({
-					slot: z.array(z.nativeEnum(AvatarSlot)).min(1),
+					slot: z.array(z.nativeEnum(AvatarSlot)).min(1).max(7),
 					locked: z.boolean().nullable()
 				})
 			})
@@ -294,11 +294,11 @@ const routes = new Hono()
 
 				const { filter } = c.req.valid("json")
 				const { slot, locked } = filter
-				const slotKey = [...slot].sort().join(",")
+				const slotKey = [...new Set(slot)].sort().join(",")
 
 				return await cachedUserJsonResponse(
 					c,
-					`userbox:chuni_avatar:${userId}:${version}:${allowed}:search:${slotKey}:${locked}`,
+					`userbox:${userId}:chuni_avatar:${version}:${allowed}:search:${slotKey}:${locked}`,
 					USERBOX_TTL_MS,
 					async () => {
 						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
@@ -409,7 +409,7 @@ const routes = new Hono()
 					ON CONFLICT DO NOTHING`,
 					[userId, id]
 				)
-				invalidateUserResponsePrefix(`userbox:chuni_avatar:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_avatar:`)
 				return c.json({ message: "Avatar item unlocked successfully" })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock avatar item", error)

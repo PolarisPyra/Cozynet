@@ -7,6 +7,11 @@ import { db } from "../db"
 import { UserMeta } from "../types/jwt"
 import { passwordFingerprint } from "../utils/cookie"
 import { getUserRbacState, invalidateUserRbacCache } from "../utils/rbac"
+import {
+	formatRestrictionMessage,
+	getBlockingWebRestriction,
+	invalidateUserRestrictions
+} from "../utils/restrictions"
 import { getEnforcedUserGameVersions, invalidateUserGameVersionsCache } from "../utils/versions"
 import type { Row } from "@/server/db"
 
@@ -92,6 +97,7 @@ export const invalidateUserAuthCache = (userId: number) => {
 	authCache.delete(userId)
 	invalidateUserRbacCache(userId)
 	invalidateUserGameVersionsCache(userId)
+	invalidateUserRestrictions(userId)
 }
 
 /**
@@ -113,41 +119,47 @@ export const jwtPayloadMiddleware = (): MiddlewareHandler => {
 			})
 		}
 
-		if (payload.userId) {
-			const [auth, rbac, enforcedVersions] = await Promise.all([
-				getUserAuthState(payload.userId),
-				getUserRbacState(payload.userId),
-				getEnforcedUserGameVersions(payload.userId)
-			])
+		if (!Number.isInteger(payload.userId) || payload.userId <= 0) {
+			throw new HTTPException(401, { message: "Invalid session payload" })
+		}
 
-			if (!auth.exists) {
-				throw new HTTPException(401, { message: "User no longer exists" })
-			}
-			if (auth.banned) {
-				throw new HTTPException(403, { message: "Account is banned" })
-			}
-			if (!jwtPayload?.pwf || jwtPayload.pwf !== auth.pwf) {
-				throw new HTTPException(401, { message: "Session invalidated" })
-			}
-			if (auth.revokedBefore > 0 && (!jwtPayload?.issuedAt || jwtPayload.issuedAt < auth.revokedBefore)) {
-				throw new HTTPException(401, { message: "Session revoked" })
-			}
+		const [auth, rbac, enforcedVersions, blockingRestriction] = await Promise.all([
+			getUserAuthState(payload.userId),
+			getUserRbacState(payload.userId),
+			getEnforcedUserGameVersions(payload.userId),
+			getBlockingWebRestriction(payload.userId)
+		])
 
-			const capSet = new Set<DianaCapability>(rbac.capabilities)
-			payload.roles = rbac.roles
-			payload.capabilities = rbac.capabilities
-			payload.maxRank = rbac.maxRank
-			payload.permissions =
-				rbac.maxRank >= 80 || hasAnyAdminCapability(rbac.capabilities) ? UserRole.Admin : UserRole.User
-			payload.versions = enforcedVersions
+		if (!auth.exists) {
+			throw new HTTPException(401, { message: "User no longer exists" })
+		}
+		if (blockingRestriction) {
+			throw new HTTPException(403, { message: formatRestrictionMessage(blockingRestriction) })
+		}
+		if (auth.banned) {
+			throw new HTTPException(403, { message: "Account is banned" })
+		}
+		if (!jwtPayload?.pwf || jwtPayload.pwf !== auth.pwf) {
+			throw new HTTPException(401, { message: "Session invalidated" })
+		}
+		if (auth.revokedBefore > 0 && (!jwtPayload?.issuedAt || jwtPayload.issuedAt < auth.revokedBefore)) {
+			throw new HTTPException(401, { message: "Session revoked" })
+		}
 
-			c.auth = {
-				userId: payload.userId,
-				roles: rbac.roles,
-				capabilities: capSet,
-				maxRank: rbac.maxRank,
-				hasCapability: cap => capSet.has(cap)
-			}
+		const capSet = new Set<DianaCapability>(rbac.capabilities)
+		payload.roles = rbac.roles
+		payload.capabilities = rbac.capabilities
+		payload.maxRank = rbac.maxRank
+		payload.permissions =
+			rbac.maxRank >= 80 || hasAnyAdminCapability(rbac.capabilities) ? UserRole.Admin : UserRole.User
+		payload.versions = enforcedVersions
+
+		c.auth = {
+			userId: payload.userId,
+			roles: rbac.roles,
+			capabilities: capSet,
+			maxRank: rbac.maxRank,
+			hasCapability: cap => capSet.has(cap)
 		}
 
 		c.payload = payload

@@ -35,6 +35,9 @@ func (d *Data) CreateOwner(ctx context.Context, email *string, code string) {
 		d.Log.Errorf("Failed to create owner with email %s", pyOptS(email))
 		return
 	}
+	d.DB.Run(ctx, `INSERT INTO diana_user_roles ("user", role_id, granted_by, reason)
+		SELECT $1, id, $1, 'initial sysowner bootstrap' FROM diana_roles WHERE name = 'owner'
+		ON CONFLICT ("user", role_id) DO NOTHING`, userID)
 	if _, ok := d.Card.CreateCard(ctx, userID, code); !ok {
 		d.Log.Errorf("Failed to create card for owner with id %d", userID)
 		return

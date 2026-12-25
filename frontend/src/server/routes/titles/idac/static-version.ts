@@ -2,12 +2,12 @@ import { IDAC_PUBLIC_MAX_VERSION } from "@/app/shared/utils/idac"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { cached, STATIC_TTL_MS } from "@/server/utils/cache"
-import { getPermittedWebVersions, type PermittedWebVersions } from "@/server/utils/permissions"
+import { getPermittedWebVersions, isVersionPermitted, type PermittedWebVersions } from "@/server/utils/permissions"
 
 export { IDAC_PUBLIC_MAX_VERSION }
 
 export const isIdacVersionPermitted = (perm: PermittedWebVersions, version: number): boolean =>
-	version <= perm.publicMaxVersion || perm.allVersions || perm.versions.includes(version)
+	isVersionPermitted(perm, version)
 
 export const getAvailableIdacStaticVersions = (): Promise<number[]> =>
 	cached("idac:static-versions", STATIC_TTL_MS, async () => {

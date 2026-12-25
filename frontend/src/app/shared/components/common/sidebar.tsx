@@ -149,6 +149,7 @@ const TOOL_ITEMS: NavLeaf[] = [
 
 const ADMIN_ITEMS: (NavLeaf & { capability: DianaCapability })[] = [
 	{ name: "Users", href: "/admin/users", icon: UsersThreeIcon, capability: "users.read" },
+	{ name: "Arcades", href: "/admin/arcades", icon: DesktopTowerIcon, capability: "arcades.read" },
 	{ name: "Version Policy", href: "/admin/policy", icon: SlidersHorizontalIcon, capability: "policy.manage" },
 	{ name: "Audit Log", href: "/admin/audit", icon: ClockCounterClockwiseIcon, capability: "audit.read" }
 ]

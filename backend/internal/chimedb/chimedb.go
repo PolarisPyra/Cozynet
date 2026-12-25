@@ -135,6 +135,9 @@ func (s *Servlet) lookup(r *http.Request, accessCode string) int64 {
 	s.Log.Infof("access_code %s -> user_id %s", accessCode, shown)
 	if !found || userID <= 0 {
 		userID = s.register(r, accessCode)
+	} else if s.Data.Perm != nil && s.Data.Perm.IsUserCabinetRestricted(r.Context(), userID, "") {
+		s.Log.Warnf("Blocked chimedb lookup for restricted user %d (access_code %s)", userID, accessCode)
+		return -1
 	}
 	return userID
 }
@@ -153,6 +156,9 @@ func (s *Servlet) register(r *http.Request, accessCode string) int64 {
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO aime_card ("user", access_code) VALUES ($1, $2)`, uid, accessCode); err != nil {
 			return fmt.Errorf("create card: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO diana_user_roles ("user", role_id) SELECT $1, id FROM diana_roles WHERE name = 'member' ON CONFLICT ("user", role_id) DO NOTHING`, uid); err != nil {
+			return fmt.Errorf("assign member role: %w", err)
 		}
 		userID = uid
 		return nil

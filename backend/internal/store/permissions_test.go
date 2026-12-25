@@ -91,17 +91,31 @@ func TestDefaultPoliciesAndNilOptions(t *testing.T) {
 	var p *PermissionData
 	ctx := context.Background()
 
+	chuniPol := p.GetGameVersionPolicy(ctx, "chunithm", 0)
+	if chuniPol.PublicMaxInternalVersion != 20 || chuniPol.PublicMaxROMVersion != 254 || !chuniPol.EnforceCabinetGate || !chuniPol.EnforceWebGate {
+		t.Fatalf("unexpected chunithm policy: %+v", chuniPol)
+	}
 	ongekiPol := p.GetGameVersionPolicy(ctx, "ongeki", 0)
-	if ongekiPol.PublicMaxInternalVersion != 8 || ongekiPol.PublicMaxROMVersion != 159 || !ongekiPol.EnforceCabinetGate {
+	if ongekiPol.PublicMaxInternalVersion != 8 || ongekiPol.PublicMaxROMVersion != 159 || !ongekiPol.EnforceCabinetGate || !ongekiPol.EnforceWebGate {
 		t.Fatalf("unexpected ongeki policy: %+v", ongekiPol)
 	}
 	maiPol := p.GetGameVersionPolicy(ctx, "maimaidx", 0)
-	if maiPol.PublicMaxInternalVersion != 24 || maiPol.PublicMaxROMVersion != 159 || !maiPol.EnforceCabinetGate {
+	if maiPol.PublicMaxInternalVersion != 24 || maiPol.PublicMaxROMVersion != 159 || !maiPol.EnforceCabinetGate || !maiPol.EnforceWebGate {
 		t.Fatalf("unexpected maimaidx policy: %+v", maiPol)
 	}
+	idacPol := p.GetGameVersionPolicy(ctx, "idac", 0)
+	if idacPol.PublicMaxInternalVersion != 1 || idacPol.PublicMaxROMVersion != 340 || !idacPol.EnforceCabinetGate || !idacPol.EnforceWebGate {
+		t.Fatalf("unexpected idac policy: %+v", idacPol)
+	}
 	popnPol := p.GetGameVersionPolicy(ctx, "popn", 0)
-	if popnPol.EnforceCabinetGate || popnPol.EnforceWebGate {
-		t.Fatalf("expected popn gates disabled by default: %+v", popnPol)
+	if popnPol.PublicMaxInternalVersion != 28 || popnPol.PublicMaxROMVersion != 28 || !popnPol.EnforceCabinetGate || !popnPol.EnforceWebGate {
+		t.Fatalf("unexpected popn policy: %+v", popnPol)
+	}
+
+	if GameKeyFromCode("SDHD") != "chunithm" || GameKeyFromCode("SDDT") != "ongeki" ||
+		GameKeyFromCode("SDEZ") != "maimaidx" || GameKeyFromCode("SDGT") != "idac" ||
+		GameKeyFromCode("M39") != "popn" || GameKeyFromCode("XXXX") != "" {
+		t.Fatalf("unexpected GameKeyFromCode mapping")
 	}
 
 	var opts *OptionsData

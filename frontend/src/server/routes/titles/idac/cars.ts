@@ -5,7 +5,7 @@ import { z } from "zod"
 import { db } from "@/server/db"
 import type { ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
-import { cachedJsonResponse, STATIC_TTL_MS } from "@/server/utils/cache"
+import { cached, cachedJsonResponse, STATIC_TTL_MS } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 import { resolveIdacContext } from "./static-version"
@@ -69,6 +69,15 @@ interface CarPartRow {
 	makerName: string | null
 	makerImagePath: string | null
 }
+
+const getValidIdacCarIds = (staticVersion: number): Promise<Set<number>> =>
+	cached(`idac:cars:valid-ids:${staticVersion}`, STATIC_TTL_MS, async () => {
+		const [rows] = await db.execute<({ carId: number } & Row)[]>(
+			`SELECT "carId" FROM cozynet_static_idac_car WHERE version = ?`,
+			[staticVersion]
+		)
+		return new Set<number>(rows.map(r => Number(r.carId)))
+	})
 
 const IdacCarsRoutes = new Hono()
 	.get("/garage", async c => {
@@ -182,6 +191,16 @@ const IdacCarsRoutes = new Hono()
 			if (staticVersion === null) {
 				return c.json({
 					staticVersion: null,
+					car: null,
+					colors: [] as CarColorRow[],
+					parts: [] as CarPartRow[]
+				})
+			}
+
+			const validCarIds = await getValidIdacCarIds(staticVersion)
+			if (!validCarIds.has(carId)) {
+				return c.json({
+					staticVersion,
 					car: null,
 					colors: [] as CarColorRow[],
 					parts: [] as CarPartRow[]

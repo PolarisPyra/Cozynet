@@ -2,7 +2,7 @@ import { Hono } from "hono"
 
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
-import { cachedJsonResponse, STATIC_TTL_MS } from "@/server/utils/cache"
+import { cached, cachedJsonResponse, STATIC_TTL_MS } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
 
 import { resolveIdacContext } from "./static-version"
@@ -47,6 +47,23 @@ interface GenericItemRow {
 	imagePath: string | null
 	rarity?: string
 }
+
+const getValidIdacCategories = (staticVersion: number): Promise<Set<string>> =>
+	cached(`idac:catalog:valid-categories:${staticVersion}`, STATIC_TTL_MS, async () => {
+		const [[itemRows], [avatarRows]] = await Promise.all([
+			db.execute<({ category: string } & Row)[]>(
+				`SELECT DISTINCT category FROM cozynet_static_idac_item WHERE version = ?`,
+				[staticVersion]
+			),
+			db.execute<({ count: number } & Row)[]>(
+				`SELECT COUNT(*)::int AS count FROM cozynet_static_idac_avatar WHERE version = ?`,
+				[staticVersion]
+			)
+		])
+		const set = new Set<string>(itemRows.map(r => String(r.category)))
+		if ((avatarRows[0]?.count ?? 0) > 0) set.add("avatar")
+		return set
+	})
 
 const IdacCatalogRoutes = new Hono()
 	.get("/music", async c => {
@@ -197,6 +214,11 @@ const IdacCatalogRoutes = new Hono()
 			const { staticVersion } = await resolveIdacContext(userId, versions.idac_version)
 			if (staticVersion === null) {
 				return c.json({ staticVersion: null, category, items: [] as GenericItemRow[] })
+			}
+
+			const validCategories = await getValidIdacCategories(staticVersion)
+			if (!validCategories.has(category)) {
+				return c.json({ staticVersion, category, items: [] as GenericItemRow[] })
 			}
 
 			return await cachedJsonResponse(

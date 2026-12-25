@@ -26,6 +26,13 @@ const OngekiLeaderboardRoutes = new Hono().get("", async c => {
 						opd."newPlayerRating"
 					FROM ongeki_profile_data opd
 					WHERE opd.version = ?
+						AND NOT EXISTS (
+							SELECT 1 FROM diana_user_restrictions r
+							WHERE r."user" = opd."user"
+								AND r.revoked_at IS NULL
+								AND (r.expires_at IS NULL OR r.expires_at > NOW())
+								AND (r.scope = 'global' OR (r.scope = 'leaderboard' AND (r.game IS NULL OR r.game = 'ongeki')))
+						)
 					ORDER BY COALESCE(opd."newPlayerRating", opd."playerRating") DESC
 					LIMIT 500`,
 					[version]

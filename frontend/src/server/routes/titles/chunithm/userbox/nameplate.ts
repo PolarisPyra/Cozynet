@@ -99,7 +99,7 @@ const routes = new Hono()
 
 			return await cachedUserJsonResponse(
 				c,
-				`userbox:chuni_nameplate:${userId}:${version}:${allowed}:current`,
+				`userbox:${userId}:chuni_nameplate:${version}:${allowed}:current`,
 				USERBOX_TTL_MS,
 				() => getCurrentNameplate(userId, version, allowed)
 			)
@@ -120,6 +120,14 @@ const routes = new Hono()
 				const version = versions.chunithm_version
 				const { nameplateId } = c.req.valid("json")
 
+				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
+				const catalog = await getStaticNameplateCatalog(version, allowed)
+				if (!catalog.byId.has(nameplateId)) {
+					throw new HTTPException(400, {
+						message: "Invalid nameplate ID"
+					})
+				}
+
 				const [ownership] = await db.execute<Row[]>(
 					`SELECT 1 FROM chuni_item_item
 					WHERE "user" = ? AND "itemId" = ? AND "itemKind" = 1`,
@@ -139,8 +147,7 @@ const routes = new Hono()
 					[nameplateId, userId, version]
 				)
 
-				invalidateUserResponsePrefix(`userbox:chuni_nameplate:${userId}:`)
-				const allowed = await hasGameVersionWebAccess(userId, "chunithm", version)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_nameplate:`)
 				const result = await getCurrentNameplate(userId, version, allowed)
 				return c.json(result)
 			} catch (error) {
@@ -167,7 +174,7 @@ const routes = new Hono()
 
 				return await cachedUserJsonResponse(
 					c,
-					`userbox:chuni_nameplate:${userId}:${version}:${allowed}:search:${locked}`,
+					`userbox:${userId}:chuni_nameplate:${version}:${allowed}:search:${locked}`,
 					USERBOX_TTL_MS,
 					async () => {
 						const [catalog, [ownedRows], [profileRows]] = await Promise.all([
@@ -238,7 +245,7 @@ const routes = new Hono()
 					[userId, nameplateId]
 				)
 
-				invalidateUserResponsePrefix(`userbox:chuni_nameplate:${userId}:`)
+				invalidateUserResponsePrefix(`userbox:${userId}:chuni_nameplate:`)
 				return c.json({ success: true })
 			} catch (error) {
 				throw rethrowWithMessage("Failed to unlock nameplate", error)
