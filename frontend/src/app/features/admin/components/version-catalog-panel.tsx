@@ -39,7 +39,8 @@ import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { cn } from "@/app/shared/utils"
 import {
-	formatRomCode,
+	formatGameRom,
+	formatVersionOptionLabel,
 	type GameRomRangeEntry,
 	type GameVersionCatalogEntry,
 	isPermissionGameKey,
@@ -170,7 +171,7 @@ function PromoteReleaseDialogInner({ prefill, onClose }: { prefill: PromotePrefi
 					<DialogTitle className="font-display text-sm font-semibold">Promote Retail n-0 Release</DialogTitle>
 					<DialogDescription className="text-xs">
 						Adds the new retail n-0 release and atomically shifts{" "}
-						{currentN0 ? `${currentN0.name} (v${currentN0.internalVersion})` : "the current n-0"} down to retail n-1.
+						{currentN0 ? formatVersionOptionLabel(currentN0) : "the current n-0"} down to retail n-1.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -419,7 +420,7 @@ function EditVersionDialogInner({
 			<DialogContent className="bg-surface-container rounded-[20px] sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle className="font-display text-sm font-semibold">
-						{isNew ? "Add Version to Catalog" : `Edit ${PERMISSION_GAMES[entry.game].label} v${entry.internalVersion}`}
+						{isNew ? "Add Version to Catalog" : `Edit ${PERMISSION_GAMES[entry.game].label} · ${entry.name}`}
 					</DialogTitle>
 					<DialogDescription className="text-xs">
 						Defines canonical release metadata and multi-region cabinet ROM mappings.
@@ -706,7 +707,7 @@ export function RetailFeedStrip({
 									</span>
 									<span className="text-on-surface truncate font-medium">{obs.observedTitle}</span>
 									<span className="text-on-surface-variant shrink-0 font-mono tabular-nums">
-										ROM {obs.observedRom} ({formatRomCode(obs.observedRom)})
+										{formatGameRom(obs.game, obs.observedRom)}
 									</span>
 									{obs.observedPatch && (
 										<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 shrink-0 items-center rounded-full px-2 font-mono text-[10px] leading-none">
@@ -927,7 +928,7 @@ export function VersionCatalogPanel({
 											<TableCell className="truncate font-medium text-xs">
 												{PERMISSION_GAMES[entry.game]?.label ?? entry.game}
 											</TableCell>
-											<TableCell className="font-mono text-xs tabular-nums">v{entry.internalVersion}</TableCell>
+											<TableCell className="font-mono text-xs tabular-nums">{entry.internalVersion}</TableCell>
 											<TableCell className="max-w-[260px] truncate text-xs font-semibold">{entry.name}</TableCell>
 											<TableCell>
 												<span
@@ -940,7 +941,7 @@ export function VersionCatalogPanel({
 												</span>
 											</TableCell>
 											<TableCell className="font-mono text-xs tabular-nums">
-												{entry.romRange ? `${entry.romRange} (${entry.jpMinRom}-${entry.jpMaxRom})` : `v${entry.jpMaxRom}`}
+												{entry.romRange ?? String(entry.jpMaxRom)}
 											</TableCell>
 											<TableCell className="font-mono text-xs">{entry.primaryGameCode}</TableCell>
 											<TableCell className="font-mono text-xs tabular-nums">

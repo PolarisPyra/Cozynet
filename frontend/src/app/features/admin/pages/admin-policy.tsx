@@ -46,6 +46,8 @@ import { cn } from "@/app/shared/utils"
 import {
 	buildRomHintFromCatalog,
 	buildRomOptionsFromCatalog,
+	formatGameRom,
+	formatVersionOptionLabel,
 	type GameVersionCatalogEntry,
 	getRetailTierFromList,
 	getVersionCatalogEntryFromList,
@@ -218,12 +220,7 @@ function PolicyCard({
 							<SelectContent>
 								{catalogEntries.map(opt => (
 									<SelectItem key={opt.internalVersion} value={String(opt.internalVersion)}>
-										{opt.name} (v{opt.internalVersion}
-										{opt.romRange ? ` · ${opt.romRange}` : ""}
-										{opt.retailTier === "n-0" || opt.retailTier === "n-1" || opt.retailTier === "upcoming"
-											? ` · ${opt.retailTier}`
-											: ""}
-										)
+										{formatVersionOptionLabel(opt)}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -258,7 +255,9 @@ function PolicyCard({
 							))}
 							<SelectSeparator />
 							<SelectItem value={CUSTOM_ROM_OPTION}>
-								{useCustomRom && romVer ? `Custom ROM (${romVer})` : "Custom ROM version..."}
+								{useCustomRom && Number.isInteger(parsedRom) && parsedRom > 0
+									? `Custom ${formatGameRom(policy.game, parsedRom)}`
+									: "Custom version..."}
 							</SelectItem>
 						</SelectContent>
 					</Select>
@@ -285,9 +284,15 @@ function PolicyCard({
 							Override
 						</span>
 						<span className="text-on-surface-variant truncate">
-							Cabinet ROM cap (<span className="text-on-surface font-mono tabular-nums">&le; {parsedRom}</span>) differs
-							from {selectedCatalogEntry.name} (
-							<span className="text-on-surface font-mono tabular-nums">&le; {selectedCatalogEntry.jpMaxRom}</span>)
+							Cabinet cap (
+							<span className="text-on-surface font-mono tabular-nums">
+								&le; {formatGameRom(policy.game, parsedRom)}
+							</span>
+							) differs from {selectedCatalogEntry.name} (
+							<span className="text-on-surface font-mono tabular-nums">
+								&le; {formatGameRom(policy.game, selectedCatalogEntry.jpMaxRom)}
+							</span>
+							)
 						</span>
 					</div>
 					{canEdit && (
@@ -385,10 +390,7 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 	const [ruleWeb, setRuleWeb] = useState(true)
 	const [ruleCab, setRuleCab] = useState(true)
 
-	const ruleVersionOptions = getVersions(ruleGame).map(v => ({
-		id: v.internalVersion,
-		label: v.name
-	}))
+	const ruleVersionOptions = getVersions(ruleGame)
 
 	const resetForm = () => {
 		setSlug("")
@@ -604,8 +606,8 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 									<SelectContent>
 										<SelectItem value="-1">All Versions (*)</SelectItem>
 										{ruleVersionOptions.map(opt => (
-											<SelectItem key={opt.id} value={String(opt.id)}>
-												{opt.label} (v{opt.id})
+											<SelectItem key={opt.internalVersion} value={String(opt.internalVersion)}>
+												{formatVersionOptionLabel(opt)}
 											</SelectItem>
 										))}
 									</SelectContent>
@@ -676,7 +678,7 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 										)}
 										<span>
 											{PERMISSION_GAMES[rule.game].label}: {getVersionLabel(rule.game, rule.version)}
-											{rule.maxRomVersion ? ` (ROM <= ${rule.maxRomVersion})` : ""}
+											{rule.maxRomVersion ? ` (<= ${formatGameRom(rule.game, rule.maxRomVersion)})` : ""}
 										</span>
 										<span className="opacity-70">
 											[{rule.webAccess && rule.gameAccess ? "Web+Cab" : rule.webAccess ? "Web" : "Cab"}]
@@ -787,7 +789,7 @@ function AccessPresetsPanel({ canEdit }: { canEdit: boolean }) {
 									>
 										{v.effect === "deny" ? "Deny" : "Allow"} {PERMISSION_GAMES[v.game].label}{" "}
 										{getVersionLabel(v.game, v.version)}
-										{v.maxRomVersion ? ` <= ${v.maxRomVersion}` : ""} (
+										{v.maxRomVersion ? ` <= ${formatGameRom(v.game, v.maxRomVersion)}` : ""} (
 										{v.webAccess && v.gameAccess ? "Web+Cab" : v.webAccess ? "Web" : "Cab"})
 									</Badge>
 								))}

@@ -32,6 +32,7 @@ import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
 	ALL_VERSIONS,
+	formatVersionOptionLabel,
 	PERMISSION_GAME_KEYS,
 	PERMISSION_GAMES,
 	type PermissionGameKey
@@ -96,7 +97,7 @@ export function UsersBulkActionBar({ selectedUserIds, allRoles, presets, onClear
 	if (selectedUserIds.length === 0) return null
 
 	const assignableRoles = allRoles.filter(r => canManageSystemRoles || r.rank < actorRank)
-	const versionOptions = getVersions(verGame).map(v => ({ id: v.internalVersion, name: v.name }))
+	const versionOptions = getVersions(verGame)
 
 	const scopeNeedsGame = restrScope === "game"
 	const scopeAllowsGame =
@@ -449,8 +450,8 @@ export function UsersBulkActionBar({ selectedUserIds, allRoles, presets, onClear
 									<SelectContent>
 										<SelectItem value={String(ALL_VERSIONS)}>All Versions</SelectItem>
 										{versionOptions.map(opt => (
-											<SelectItem key={opt.id} value={String(opt.id)}>
-												{opt.name} (v{opt.id})
+											<SelectItem key={opt.internalVersion} value={String(opt.internalVersion)}>
+												{formatVersionOptionLabel(opt)}
 											</SelectItem>
 										))}
 									</SelectContent>

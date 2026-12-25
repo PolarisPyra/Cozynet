@@ -25,10 +25,11 @@ import { EmptyState } from "@/app/shared/pages/layout/layout"
 import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
 	ALL_VERSIONS,
+	formatVersionOptionLabel,
+	isPermissionGameKey,
 	PERMISSION_GAME_KEYS,
 	PERMISSION_GAMES,
-	type PermissionGameKey,
-	isPermissionGameKey
+	type PermissionGameKey
 } from "@/app/shared/utils/permissions"
 
 import { getExpiryInputFromHours } from "../types"
@@ -76,10 +77,7 @@ export function AdminVersionPermissions({ userId }: Props) {
 	const [note, setNote] = useState("")
 
 	const { getVersions, getVersionLabel, getRomHint } = useVersionCatalog()
-	const versionOptions = useMemo(
-		() => getVersions(game).map(v => ({ id: v.internalVersion, name: v.name })),
-		[getVersions, game]
-	)
+	const versionOptions = useMemo(() => getVersions(game), [getVersions, game])
 
 	const groupedPermissions = useMemo(() => {
 		const groups = new Map<string, AdminVersionPermission[]>()
@@ -205,8 +203,8 @@ export function AdminVersionPermissions({ userId }: Props) {
 								<SelectContent>
 									<SelectItem value={String(ALL_VERSIONS)}>All Versions</SelectItem>
 									{versionOptions.map(opt => (
-										<SelectItem key={opt.id} value={String(opt.id)}>
-											{opt.name} (v{opt.id})
+										<SelectItem key={opt.internalVersion} value={String(opt.internalVersion)}>
+											{formatVersionOptionLabel(opt)}
 										</SelectItem>
 									))}
 								</SelectContent>

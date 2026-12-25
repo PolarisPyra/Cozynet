@@ -97,31 +97,32 @@ export const formatRomCode = (rom: number): string => {
 	return `${major}.${String(minor).padStart(2, "0")}`
 }
 
+export const formatGameRom = (game: PermissionGameKey, rom: number): string =>
+	PERMISSION_GAMES[game].isDirectVersion ? String(rom) : formatRomCode(rom)
+
+export const formatVersionNumber = (
+	entry: Pick<GameVersionCatalogEntry, "internalVersion" | "romRange">
+): string => entry.romRange ?? String(entry.internalVersion)
+
+export const formatVersionOptionLabel = (
+	entry: Pick<GameVersionCatalogEntry, "name" | "internalVersion" | "romRange">
+): string => `${entry.name} ${formatVersionNumber(entry)}`
+
 export const buildRomOptionsFromCatalog = (
 	game: PermissionGameKey,
 	entries: readonly GameVersionCatalogEntry[]
 ): PermissionRomOption[] => {
 	const isDirect = PERMISSION_GAMES[game].isDirectVersion
-	// For games with distinct legacy ROM eras (e.g. pre-DX maimai), keep primary DX/modern entries first
-	// and deduplicate identical jpMaxRom values so SelectItem values remain unique.
+	// Deduplicate identical jpMaxRom values (e.g. legacy eras) so SelectItem values remain unique.
 	const seen = new Set<number>()
 	const options: PermissionRomOption[] = []
 	for (const entry of entries) {
 		if (seen.has(entry.jpMaxRom)) continue
 		seen.add(entry.jpMaxRom)
-		const tier = entry.retailTier === "n-0" || entry.retailTier === "n-1" ? ` · ${entry.retailTier}` : ""
-		if (isDirect) {
-			options.push({
-				value: entry.jpMaxRom,
-				label: `${entry.name} (v${entry.jpMaxRom}${tier})`
-			})
-		} else {
-			const range = entry.romRange ? ` · ${entry.romRange}` : ""
-			options.push({
-				value: entry.jpMaxRom,
-				label: `${entry.name} (ROM <= ${entry.jpMaxRom}${range}${tier})`
-			})
-		}
+		options.push({
+			value: entry.jpMaxRom,
+			label: isDirect ? `${entry.name} ${entry.jpMaxRom}` : `${entry.name} ${formatRomCode(entry.jpMaxRom)}`
+		})
 	}
 	return options
 }
@@ -144,9 +145,9 @@ export const getVersionLabelFromCatalog = (
 	if (version === ALL_VERSIONS) return "All Versions"
 	if (isPermissionGameKey(game)) {
 		const entry = byGame?.[game]?.find(v => v.internalVersion === version)
-		if (entry) return `${entry.name} (v${version})`
+		if (entry) return `${entry.name} ${formatVersionNumber(entry)}`
 	}
-	return `v${version}`
+	return String(version)
 }
 
 export const buildRomHintFromCatalog = (
@@ -156,10 +157,10 @@ export const buildRomHintFromCatalog = (
 	const n1 = getRetailTierFromList(entries, "n-1")
 	const n0 = getRetailTierFromList(entries, "n-0")
 	if (n1 && n0) {
-		return `e.g. ${n1.jpMaxRom} for ${n1.name} (n-1), ${n0.jpMaxRom} for ${n0.name} (n-0)`
+		return `e.g. ${n1.jpMaxRom} for ${n1.name}, ${n0.jpMaxRom} for ${n0.name}`
 	}
 	if (n1) {
-		return `e.g. ${n1.jpMaxRom} for ${n1.name} (n-1)`
+		return `e.g. ${n1.jpMaxRom} for ${n1.name}`
 	}
 	return PERMISSION_GAMES[game].isDirectVersion ? "Internal version number" : "ROM version number"
 }
