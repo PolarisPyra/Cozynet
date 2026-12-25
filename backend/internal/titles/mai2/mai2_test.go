@@ -528,8 +528,9 @@ func TestReader(t *testing.T) {
 	check(`SELECT "eventId" FROM mai2_static_event WHERE "eventId" IN (99000001, 99000002) AND enabled`, `[{"eventId":99000001}]`)
 	check(`SELECT count(*) AS n FROM mai2_static_music WHERE "songId" = 99100`, `[{"n":2}]`)
 
-	if err := Read(ctx, env, log, title.ReaderArgs{Version: 26}); err == nil {
-		t.Error("version 26 should be rejected")
+	outOfRange := len(VersionString)
+	if err := Read(ctx, env, log, title.ReaderArgs{Version: outOfRange}); err == nil {
+		t.Errorf("version %d should be rejected", outOfRange)
 	}
 	// Old versions need a tables directory; without it the reader logs and stops.
 	if err := Read(ctx, env, log, title.ReaderArgs{Version: VerMaimaiFinale, BinDir: bin}); err != nil {

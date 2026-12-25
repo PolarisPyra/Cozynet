@@ -429,7 +429,7 @@ func TestVersionRoutingNew(t *testing.T) {
 		{"SDHD", 200, "data-11"}, {"SDHD", 207, "data-12"}, {"SDHD", 210, "data-13"},
 		{"SDHD", 215, "data-14"}, {"SDHD", 220, "data-15"}, {"SDHD", 225, "data-16"},
 		{"SDHD", 230, "data-17"}, {"SDHD", 240, "data-18"}, {"SDHD", 245, "data-19"},
-		{"SDHD", 250, "data-20"}, {"SDHD", 255, "data-21"}, {"SDHD", 290, "data-17"},
+		{"SDHD", 250, "data-20"}, {"SDHD", 255, "data-21"},
 		{"SDGS", 115, "data-12"}, {"SDGS", 150, "data-18"},
 	} {
 		ep := "GetGameSettingApi"
@@ -441,6 +441,9 @@ func TestVersionRoutingNew(t *testing.T) {
 		if got := o.Obj("gameSetting").Str("dataVersion"); got != c.want {
 			t.Errorf("%s: dataVersion %q, want %q", path, got, c.want)
 		}
+	}
+	if got := post(t, h, "/SDHD/290/A69E01A8888/ChuniServlet/GetGameSettingApi", jsonx.O("placeId", 1, "clientId", "A69E01A8888")); got != `{"returnCode": 0}` {
+		t.Errorf("unmapped future SDHD/290 should fail closed, got %s", got)
 	}
 }
 
