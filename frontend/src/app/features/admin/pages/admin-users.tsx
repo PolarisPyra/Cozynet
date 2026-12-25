@@ -72,14 +72,15 @@ import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { UserRole } from "@/app/shared/types"
-import { ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
+import { DIANA_ROLE_SLUGS } from "@/app/shared/utils/rbac"
 import { api, cn } from "@/app/shared/utils"
 
 import { AdminGameProfiles } from "../components/admin-game-profiles"
 import { AdminUserAccess } from "../components/admin-user-access"
 import { AdminVersionPermissions } from "../components/admin-version-permissions"
+import { InlineRolePicker } from "../components/inline-role-picker"
 import { KeychipGenerator } from "../components/keychip-generator"
-import { useHasCapability } from "../hooks"
+import { useAdminRoles, useHasCapability } from "../hooks"
 
 type UserWithDetails = {
 	id: number
@@ -155,6 +156,7 @@ const getUserCommandValue = (user: UserWithDetails) =>
 const AdminUsers = () => {
 	const [searchParams, setSearchParams] = useSearchParams()
 	const searchQuery = searchParams.get("search") || ""
+	const roleFilter = searchParams.get("role") || "all"
 	const rawSort = searchParams.get("sort")
 	const sortOrder: SortOrder =
 		rawSort === "id_asc" || rawSort === "created_desc" || rawSort === "created_asc" ? rawSort : "id_desc"
@@ -197,6 +199,8 @@ const AdminUsers = () => {
 		}
 	})
 
+	const { data: allRoles = [] } = useAdminRoles()
+
 	const { data: arcadeData } = useQuery({
 		queryKey: ["admin", "arcades"],
 		enabled: canReadArcades,
@@ -221,15 +225,22 @@ const AdminUsers = () => {
 	)
 
 	const filteredUsers = useMemo(() => {
-		if (!searchQuery.trim()) return allUsers
+		let list = allUsers
+		if (roleFilter !== "all") {
+			list = list.filter(u => {
+				const roles = u.roles && u.roles.length > 0 ? u.roles : [u.permissions === UserRole.Admin ? "admin" : "member"]
+				return roles.includes(roleFilter)
+			})
+		}
+		if (!searchQuery.trim()) return list
 		const query = searchQuery.trim().toLowerCase()
-		return allUsers.filter(
+		return list.filter(
 			u =>
 				(u.username && u.username.toLowerCase().includes(query)) ||
 				(u.email && u.email.toLowerCase().includes(query)) ||
 				u.id.toString().includes(query)
 		)
-	}, [allUsers, searchQuery])
+	}, [allUsers, roleFilter, searchQuery])
 
 	const sortedUsers = useMemo(() => {
 		const parseTime = (value: string | null) => {
@@ -260,7 +271,7 @@ const AdminUsers = () => {
 		setPage,
 		totalPages,
 		paged: paginatedUsers
-	} = usePagination(sortedUsers, pageSize, [searchQuery, sortOrder])
+	} = usePagination(sortedUsers, pageSize, [searchQuery, roleFilter, sortOrder])
 
 	const searchItems = useMemo(() => {
 		return allUsers.map(u => ({
@@ -583,6 +594,22 @@ const AdminUsers = () => {
 								<SelectItem value="id_asc">Oldest ID first</SelectItem>
 								<SelectItem value="created_desc">Newest created</SelectItem>
 								<SelectItem value="created_asc">Oldest created</SelectItem>
+							</SelectContent>
+						</Select>
+						<Select
+							value={roleFilter}
+							onValueChange={value => setSearchParam("role", value === "all" ? null : value)}
+						>
+							<SelectTrigger size="sm" className="h-9 w-[148px] rounded-full text-xs">
+								<SelectValue placeholder="All roles" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All roles</SelectItem>
+								{DIANA_ROLE_SLUGS.map(slug => (
+									<SelectItem key={slug} value={slug} className="capitalize">
+										{slug}
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
 						{canManageArcades && (
@@ -1038,28 +1065,18 @@ const AdminUsers = () => {
 											</TableCell>
 											<TableCell>
 												<div className="flex flex-wrap items-center gap-1.5">
-													{(user.roles && user.roles.length > 0
-														? user.roles
-														: [user.permissions === UserRole.Admin ? "admin" : "member"]
-													).map(roleSlug => (
-														<button
-															key={roleSlug}
-															type="button"
-															onClick={() => openEditModal(user, "access")}
-															className="focus-visible:ring-primary/50 rounded-md focus:outline-none focus-visible:ring-2"
-															title="Manage roles & access"
-														>
-															<Badge
-																variant="outline"
-																className={`h-5.5 cursor-pointer gap-1 rounded-md px-2 text-[11px] font-bold capitalize transition-opacity hover:opacity-85 ${ROLE_BADGE_STYLES[roleSlug] ?? ""}`}
-															>
-																{(roleSlug === "owner" || roleSlug === "admin") && (
-																	<ShieldCheckIcon className="size-3.5" />
-																)}
-																{roleSlug}
-															</Badge>
-														</button>
-													))}
+													<InlineRolePicker
+														userId={user.id}
+														username={user.username}
+														userRoles={
+															user.roles && user.roles.length > 0
+																? user.roles
+																: [user.permissions === UserRole.Admin ? "admin" : "member"]
+														}
+														userMaxRank={user.maxRank ?? (user.permissions === UserRole.Admin ? 80 : 0)}
+														allRoles={allRoles}
+														onOpenFullAccess={() => openEditModal(user, "access")}
+													/>
 													{(user.versionPermissionCount ?? 0) > 0 && (
 														<button
 															type="button"
