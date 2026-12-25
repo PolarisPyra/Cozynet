@@ -1,5 +1,5 @@
 import { ChunithmVersions } from "./chunithm"
-import { IdacVersions } from "./idac"
+import { IdacVersions } from "./idac-versions"
 import { MaimaiDxVersions } from "./maimai"
 import { OngekiVersions } from "./ongeki"
 

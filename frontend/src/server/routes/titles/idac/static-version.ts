@@ -1,4 +1,4 @@
-import { IDAC_PUBLIC_MAX_VERSION } from "@/app/shared/utils/idac"
+import { IDAC_PUBLIC_MAX_VERSION } from "@/app/shared/utils/idac-versions"
 import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { cached, STATIC_TTL_MS } from "@/server/utils/cache"
