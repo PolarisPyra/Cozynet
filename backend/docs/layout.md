@@ -19,15 +19,17 @@
     │   ├── config/             yaml loading; typed accessors for core.yaml
     │   ├── logging/            Python-style log lines to console and logs/<name>.log
     │   ├── db/                 pgx pool, metadata-driven Insert/Upsert/Update, migrations
-    │   │   ├── migrations/     00001_core … 00010_idac (embedded SQL)
+    │   │   ├── migrations/     00001_core … 00019_diana_version_catalog (embedded SQL)
     │   │   ├── tables_gen.go   column metadata generated from the Python SQLAlchemy tables
+    │   │   ├── tables_extra.go extra Diana/Cozynet table metadata (RBAC, policies, version catalog)
     │   │   └── table.go, write.go, migrate.go
     │   ├── jsonx/              ordered JSON object (Python dict), Python-compatible number,
     │   │                       datetime and json.dumps formatting
     │   ├── httpx/, router/     request helpers, body/decompression size limits, the route table
     │   ├── deps/               shared server dependencies
     │   ├── title/              title registry: servlets, game codes, readers
-    │   ├── store/              core tables: user, card, arcade, machine, owner, event_log
+    │   ├── store/              core tables: user, card, arcade, machine, owner, event_log,
+    │   │                       RBAC/version permissions, DB version catalog & ROM resolver
     │   ├── allnet/             PowerOn, DownloadOrder, LoaderStateRecorder, DFI codec, billing
     │   ├── aimedb/             aimedb TCP server
     │   ├── mucha/              mucha board auth / update check

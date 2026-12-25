@@ -4,7 +4,7 @@
 
 - `backend/`: Diana, the Go/PostgreSQL game server (port of ARTEMiS). See `backend/CLAUDE.md`.
 - `frontend/`: Cozynet, a Hono API and React SPA that reads the backend's database. See `frontend/CLAUDE.md`.
-- `docs/deployment.md`: fresh VPS setup. `docs/ci-cd.md`: GitHub Actions.
+- `docs/deployment.md`: fresh VPS setup. `docs/ci-cd.md`: GitHub Actions. `docs/versioning.md`: DB version catalog, policy & gating.
 - `scripts/install.sh`: guided install on a fresh server (also updates one). `add-cabinet.sh` and `make-admin.sh` run on the
   server, `setup-game.sh` on the gaming PC. `lib.sh` has the shared prompts: every answer can come from a variable.
 - `scripts/setup-server.sh`: installs the root release helpers and their sudoers rule (user runs it, needs sudo).
