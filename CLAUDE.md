@@ -24,13 +24,13 @@ Both histories are kept here (`git log -- frontend/...` works).
 ## CI and deploying
 
 - One workflow, `.github/workflows/ci.yml`:
-  - path filters decide which halves are checked and deployed
+  - pushes to `main` run checks only (path filters decide which halves are checked); deploys are manual only via `make deploy`
   - `deploy-frontend` waits for `deploy-backend`, so migrations land first
   - the shared ssh/Tailscale steps are in `.github/actions/vps-access`
   - the check jobs build the release tarballs; the deploy jobs only upload them and run the
     server's root helper (`diana-release` or `cozynet-release`) with `sudo -n`
-- There are no deploy scripts. Releases only come from CI. `make deploy|rollback|status [TARGET=backend|frontend]`
-  triggers the workflow through `gh`.
+- There are no deploy scripts. Releases only come from CI. `make deploy|rollback|status [TARGET=both|backend|frontend]`
+  triggers the workflow through `gh` and watches progress in the terminal.
 - After editing `backend/deploy/diana-release.sh` or `frontend/deploy/cozynet-release.sh`, the user must run
   `scripts/setup-server.sh`; deploys fail with a drift error until then.
 

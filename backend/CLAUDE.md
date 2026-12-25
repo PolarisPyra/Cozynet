@@ -6,9 +6,10 @@ CI/CD is in `../docs/ci-cd.md`.
 
 ## Deploying
 
-Pushes to `main` that change `backend/` deploy automatically after CI passes (`../.github/workflows/ci.yml`).
+Pushes to `main` run CI checks only (`../.github/workflows/ci.yml`). Deploys are manual:
+from the repo root, run `make deploy` (both, backend first), `make deploy TARGET=backend`,
+`make rollback TARGET=backend`, or `make status TARGET=backend`.
 CI builds the release tarball once in `backend-check` and `deploy-backend` ships it. There is no deploy script.
-By hand, from the repo root: `make deploy TARGET=backend`, `make rollback TARGET=backend`, `make status TARGET=backend`.
 
 - The server side is `deploy/diana-release.sh`, installed as `/usr/local/sbin/diana-release`.
   - A sudoers rule in `/etc/sudoers.d/release-helpers` lets the ssh user run it without a password.

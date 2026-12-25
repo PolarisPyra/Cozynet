@@ -6,9 +6,9 @@ This is `frontend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `de
 
 ## Deploying
 
-Pushes to `main` that change `frontend/` deploy automatically after CI passes (`../.github/workflows/ci.yml`),
-after the backend deploy. There is no deploy script. By hand, from the repo root:
-`make deploy TARGET=frontend`, `make rollback TARGET=frontend`, `make status TARGET=frontend`.
+Pushes to `main` run CI checks only (`../.github/workflows/ci.yml`). Deploys are manual:
+from the repo root, run `make deploy` (both, backend first), `make deploy TARGET=frontend`,
+`make rollback TARGET=frontend`, or `make status TARGET=frontend`. There is no deploy script.
 
 - `frontend-check` builds the release tarball: `dist/`, `build/server.js` and a `node_modules` with only the
   API's runtime deps (hoisted, hard links dereferenced). Nothing is installed on the server.

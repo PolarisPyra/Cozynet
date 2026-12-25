@@ -2,15 +2,17 @@ name: CI
 
 # One workflow for the monorepo, and the only way releases reach the server.
 #
-# - Each half is checked only when its files change. The check jobs also build
-#   the release tarballs, so what gets deployed is exactly what was tested.
-# - Pushes to main deploy what changed: the backend first (it backs up the
-#   database and runs the migrations), then the frontend.
+# - Pushes and pull requests run checks only (each half is checked only when its
+#   files change). The check jobs also build the release tarballs, so what gets
+#   deployed is exactly what was tested.
+# - Deploys are manual only: Actions -> CI -> Run workflow (or `make deploy`,
+#   `make rollback`, `make status`). When deploying both, the backend goes first
+#   (backs up the database and runs migrations), then the frontend.
 # - On the server, a root helper per half (backend/deploy/diana-release.sh,
 #   frontend/deploy/cozynet-release.sh) unpacks, switches, restarts,
 #   health-checks and switches back on failure.
-# - Actions -> CI -> Run workflow deploys, rolls back or shows the status of
-#   either half by hand (or: make deploy / make rollback / make status).
+# - A successful manual deploy on main publishes a GitHub release (if new
+#   commits haven't been released yet) and posts it to Discord.
 on:
   push:
     branches: [main]
@@ -217,17 +219,17 @@ jobs:
         run: pnpm run check:sql
 
   # Ships the tarball from the check job to the server, or rolls back / shows
-  # status on request. Off until the repo variable DEPLOY_ENABLED is "true"
-  # (scripts/setup-ci.sh sets it).
+  # status on manual dispatch. Off until the repo variable DEPLOY_ENABLED is
+  # "true" (scripts/setup-ci.sh sets it).
   deploy-backend:
     needs: [changes, backend-check]
     if: >-
-      always() && vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      always() && github.event_name == 'workflow_dispatch' &&
+      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
       needs.changes.outputs.backend == 'true' &&
       (
-        (github.event_name == 'push' && needs.backend-check.result == 'success') ||
-        (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy' && needs.backend-check.result == 'success') ||
-        (github.event_name == 'workflow_dispatch' && inputs.action != 'deploy')
+        (inputs.action == 'deploy' && needs.backend-check.result == 'success') ||
+        inputs.action != 'deploy'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -236,7 +238,7 @@ jobs:
       group: deploy-backend
       cancel-in-progress: false
     env:
-      ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
+      ACTION: ${{ inputs.action }}
       HELPER: /usr/local/sbin/diana-release
     steps:
       - uses: actions/checkout@v5
@@ -299,14 +301,14 @@ jobs:
   deploy-frontend:
     needs: [changes, backend-check, frontend-check, deploy-backend]
     if: >-
-      always() && vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      always() && github.event_name == 'workflow_dispatch' &&
+      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
       needs.changes.outputs.frontend == 'true' &&
       (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') &&
       (needs.backend-check.result == 'success' || needs.backend-check.result == 'skipped') &&
       (
-        (github.event_name == 'push' && needs.frontend-check.result == 'success') ||
-        (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy' && needs.frontend-check.result == 'success') ||
-        (github.event_name == 'workflow_dispatch' && inputs.action != 'deploy')
+        (inputs.action == 'deploy' && needs.frontend-check.result == 'success') ||
+        inputs.action != 'deploy'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -315,7 +317,7 @@ jobs:
       group: deploy-frontend
       cancel-in-progress: false
     env:
-      ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
+      ACTION: ${{ inputs.action }}
       HELPER: /usr/local/sbin/cozynet-release
     steps:
       - uses: actions/checkout@v5
@@ -373,13 +375,13 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Publishes a GitHub release with a changelog once a push to main is live; announce.yml then
-  # posts it to Discord. Nothing is released if a check or deploy failed, or for manual deploys
-  # and rollbacks.
+  # Publishes a GitHub release with a changelog once a manual deploy on main is live;
+  # announce.yml then posts it to Discord. Skipped on rollbacks, status checks, or failures.
   release:
     needs: [changes, backend-check, frontend-check, deploy-backend, deploy-frontend]
     if: >-
-      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !cancelled() && github.event_name == 'workflow_dispatch' && inputs.action == 'deploy' &&
+      github.ref == 'refs/heads/main' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       (needs.deploy-backend.result == 'success' || needs.deploy-frontend.result == 'success')
     runs-on: ubuntu-latest
