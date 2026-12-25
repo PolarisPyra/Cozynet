@@ -2,9 +2,7 @@ import { useState } from "react"
 
 import {
 	CheckCircleIcon,
-	DesktopIcon,
 	FloppyDiskIcon,
-	GlobeIcon,
 	PencilSimpleIcon,
 	PlusIcon,
 	ProhibitIcon,
@@ -30,7 +28,14 @@ import { Button } from "@/app/shared/components/ui/button"
 import { Checkbox } from "@/app/shared/components/ui/checkbox"
 import { Input } from "@/app/shared/components/ui/input"
 import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectSeparator,
+	SelectTrigger,
+	SelectValue
+} from "@/app/shared/components/ui/select"
 import { Switch } from "@/app/shared/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
@@ -43,12 +48,17 @@ import {
 } from "@/app/shared/utils/permissions"
 import { DIANA_ROLE_SLUGS, ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 
+const CUSTOM_ROM_OPTION = "__custom__"
+
 function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: boolean }) {
 	const updateMutation = useUpdateAdminVersionPolicy()
 	const gameMeta = PERMISSION_GAMES[policy.game]
 
 	const [internalVer, setInternalVer] = useState(String(policy.publicMaxInternalVersion))
 	const [romVer, setRomVer] = useState(String(policy.publicMaxRomVersion))
+	const [useCustomRom, setUseCustomRom] = useState(
+		() => !gameMeta.romOptions.some(opt => opt.value === policy.publicMaxRomVersion)
+	)
 	const [webGate, setWebGate] = useState(policy.enforceWebGate)
 	const [cabGate, setCabGate] = useState(policy.enforceCabinetGate)
 
@@ -72,6 +82,18 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 		.map(([id, name]) => ({ id: Number(id), name }))
 		.sort((a, b) => b.id - a.id)
 
+	const romSelectValue =
+		!useCustomRom && gameMeta.romOptions.some(opt => String(opt.value) === romVer) ? romVer : CUSTOM_ROM_OPTION
+
+	const handleRomSelectChange = (value: string) => {
+		if (value === CUSTOM_ROM_OPTION) {
+			setUseCustomRom(true)
+			return
+		}
+		setUseCustomRom(false)
+		setRomVer(value)
+	}
+
 	const handleSave = (e: React.FormEvent) => {
 		e.preventDefault()
 		if (!isValid || !canEdit) return
@@ -88,12 +110,14 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 
 	return (
 		<form onSubmit={handleSave} className="bg-surface-container space-y-4 rounded-[24px] p-5">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2.5">
-					<SlidersHorizontalIcon className="text-primary size-5" />
-					<div>
-						<h2 className="font-display text-on-surface text-base font-semibold">{gameMeta.label}</h2>
-						<p className="text-on-surface-variant text-xs">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="flex items-center gap-3">
+					<div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-xl">
+						<SlidersHorizontalIcon className="size-4.5 shrink-0" />
+					</div>
+					<div className="flex flex-col justify-center">
+						<h2 className="font-display text-on-surface text-base leading-tight font-semibold">{gameMeta.label}</h2>
+						<p className="text-on-surface-variant mt-0.5 text-xs leading-tight">
 							{policy.updatedAt
 								? `Updated ${new Date(policy.updatedAt).toLocaleString()}${policy.updatedByUsername ? ` by ${policy.updatedByUsername}` : ""}`
 								: "Default seeded n-1 policy"}
@@ -101,14 +125,26 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 					</div>
 				</div>
 				<div className="flex items-center gap-1.5">
-					<Badge variant={webGate ? "default" : "secondary"} className="h-6 gap-1 rounded-md text-[11px]">
-						<GlobeIcon className="size-3.5" />
+					<span
+						className={cn(
+							"inline-flex h-6 min-w-[82px] shrink-0 items-center justify-center rounded-full border px-2.5 text-[11px] leading-none font-semibold whitespace-nowrap transition-colors",
+							webGate
+								? "border-blue-700/80 bg-blue-900 text-white"
+								: "border-outline-variant/50 bg-surface-container-highest text-on-surface-variant"
+						)}
+					>
 						Web {webGate ? "Gated" : "Open"}
-					</Badge>
-					<Badge variant={cabGate ? "default" : "secondary"} className="h-6 gap-1 rounded-md text-[11px]">
-						<DesktopIcon className="size-3.5" />
+					</span>
+					<span
+						className={cn(
+							"inline-flex h-6 min-w-[82px] shrink-0 items-center justify-center rounded-full border px-2.5 text-[11px] leading-none font-semibold whitespace-nowrap transition-colors",
+							cabGate
+								? "border-red-700/80 bg-red-900 text-white"
+								: "border-outline-variant/50 bg-surface-container-highest text-on-surface-variant"
+						)}
+					>
 						Cab {cabGate ? "Gated" : "Open"}
-					</Badge>
+					</span>
 				</div>
 			</div>
 
@@ -148,37 +184,54 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 					<Label htmlFor={`rom-${policy.game}`} className="text-on-surface-variant text-xs font-medium">
 						Public Max ROM Version (n-1 cabinet cap)
 					</Label>
-					<Input
-						id={`rom-${policy.game}`}
-						type="number"
-						min={1}
-						max={99999}
-						value={romVer}
-						disabled={!canEdit}
-						onChange={e => setRomVer(e.target.value)}
-						placeholder={gameMeta.romHint ?? "e.g. 259"}
-						className="font-mono text-xs"
-					/>
-					{gameMeta.romHint && <p className="text-on-surface-variant text-[11px]">{gameMeta.romHint}</p>}
+					<Select value={romSelectValue} onValueChange={handleRomSelectChange} disabled={!canEdit}>
+						<SelectTrigger id={`rom-${policy.game}`} className="w-full">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{gameMeta.romOptions.map(opt => (
+								<SelectItem key={opt.value} value={String(opt.value)}>
+									{opt.label}
+								</SelectItem>
+							))}
+							<SelectSeparator />
+							<SelectItem value={CUSTOM_ROM_OPTION}>
+								{useCustomRom && romVer ? `Custom ROM (${romVer})` : "Custom ROM version..."}
+							</SelectItem>
+						</SelectContent>
+					</Select>
+					{useCustomRom && (
+						<Input
+							id={`rom-custom-${policy.game}`}
+							type="number"
+							min={1}
+							max={99999}
+							value={romVer}
+							disabled={!canEdit}
+							onChange={e => setRomVer(e.target.value)}
+							placeholder={gameMeta.romHint ?? "e.g. 259"}
+							className="font-mono text-xs"
+						/>
+					)}
 				</div>
 			</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
 				<div className="flex flex-wrap items-center gap-6">
 					<label className="flex cursor-pointer items-center gap-2.5">
-						<Switch checked={webGate} disabled={!canEdit} onCheckedChange={setWebGate} />
-						<div>
-							<div className="text-on-surface text-xs font-semibold">Enforce Web Gate</div>
-							<div className="text-on-surface-variant text-[11px]">
+						<Switch checked={webGate} disabled={!canEdit} onCheckedChange={setWebGate} className="shrink-0" />
+						<div className="flex flex-col justify-center">
+							<div className="text-on-surface text-xs leading-tight font-semibold">Enforce Web Gate</div>
+							<div className="text-on-surface-variant mt-0.5 text-[11px] leading-tight">
 								Require Preview role or grant above internal cap
 							</div>
 						</div>
 					</label>
 					<label className="flex cursor-pointer items-center gap-2.5">
-						<Switch checked={cabGate} disabled={!canEdit} onCheckedChange={setCabGate} />
-						<div>
-							<div className="text-on-surface text-xs font-semibold">Enforce Cabinet Gate</div>
-							<div className="text-on-surface-variant text-[11px]">
+						<Switch checked={cabGate} disabled={!canEdit} onCheckedChange={setCabGate} className="shrink-0" />
+						<div className="flex flex-col justify-center">
+							<div className="text-on-surface text-xs leading-tight font-semibold">Enforce Cabinet Gate</div>
+							<div className="text-on-surface-variant mt-0.5 text-[11px] leading-tight">
 								Require Preview role or grant above ROM cap
 							</div>
 						</div>
@@ -186,9 +239,14 @@ function PolicyCard({ policy, canEdit }: { policy: AdminVersionPolicy; canEdit: 
 				</div>
 
 				{canEdit && (
-					<Button type="submit" size="sm" disabled={!isDirty || !isValid || updateMutation.isPending}>
-						<FloppyDiskIcon className="size-4" />
-						{updateMutation.isPending ? "Saving..." : "Save Policy"}
+					<Button
+						type="submit"
+						size="sm"
+						disabled={!isDirty || !isValid || updateMutation.isPending}
+						className="inline-flex items-center justify-center gap-1.5 leading-none"
+					>
+						<FloppyDiskIcon className="size-3.5 shrink-0" />
+						<span className="leading-none">{updateMutation.isPending ? "Saving..." : "Save Policy"}</span>
 					</Button>
 				)}
 			</div>
@@ -649,9 +707,13 @@ const AdminPolicy = () => {
 			<Header title="Policy & Presets" />
 			<Body size="wide" className="gap-4">
 				<Tabs defaultValue="policy" className="w-full space-y-4">
-					<TabsList>
-						<TabsTrigger value="policy">Version Policy (n-1 Caps)</TabsTrigger>
-						<TabsTrigger value="presets">Access Presets</TabsTrigger>
+					<TabsList className="inline-grid grid-cols-2">
+						<TabsTrigger value="policy" className="w-full">
+							Version Policy
+						</TabsTrigger>
+						<TabsTrigger value="presets" className="w-full">
+							Access Presets
+						</TabsTrigger>
 					</TabsList>
 
 					<TabsContent value="policy" className="space-y-4">

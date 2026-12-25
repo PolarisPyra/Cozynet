@@ -129,6 +129,44 @@ export function useDeleteArcadeVersionRule() {
 	})
 }
 
+export function useApplyArcadePreset() {
+	const queryClient = useQueryClient()
+
+	return useMutation({
+		mutationFn: async ({
+			arcadeId,
+			presetId,
+			expiresAt,
+			note
+		}: {
+			arcadeId: number
+			presetId: number
+			expiresAt?: string | null
+			note?: string | null
+		}) => {
+			const res = await api.admin.arcades[":id"]["apply-preset"].$post({
+				param: { id: arcadeId.toString() },
+				json: {
+					presetId,
+					expiresAt: expiresAt ?? null,
+					note: note ?? null
+				}
+			})
+			if (!res.ok) throw new Error(await parseErrorMessage(res, "Failed to apply access preset to arcade"))
+			return (await res.json()) as { success: boolean; presetName: string; appliedRules: number }
+		},
+		onSuccess: result => {
+			toast.success(
+				`Applied "${result.presetName}" (${result.appliedRules} arcade rule${result.appliedRules === 1 ? "" : "s"})`
+			)
+			queryClient.invalidateQueries({ queryKey: ["admin", "arcades"] })
+		},
+		onError: error => {
+			toast.error(error instanceof Error ? error.message : "Failed to apply access preset to arcade")
+		}
+	})
+}
+
 export function useUpdateMachineRestriction() {
 	const queryClient = useQueryClient()
 

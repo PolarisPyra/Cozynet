@@ -40,6 +40,10 @@ import { KeychipGenerator } from "../components/keychip-generator"
 import { type AdminArcadeRecord, useAdminArcades, useHasCapability } from "../hooks"
 import { type UserWithDetails, getArcadeLabel, getUserLabel } from "../types"
 
+type RulesFilter = "all" | "with_rules" | "version_rules" | "without_rules"
+type StatusFilter = "all" | "normal" | "disabled" | "rom_capped"
+type AssignmentFilter = "all" | "assigned" | "unassigned" | "has_pcbid" | "no_pcbid"
+
 const generatePcbid = () => {
 	const bytes = new Uint8Array(16)
 	crypto.getRandomValues(bytes)
@@ -66,6 +70,9 @@ const AdminArcades = () => {
 	const allUsers = useMemo(() => (usersData?.users as unknown as UserWithDetails[]) || [], [usersData])
 
 	const [search, setSearch] = useState("")
+	const [rulesFilter, setRulesFilter] = useState<RulesFilter>("all")
+	const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+	const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>("all")
 	const [selectedArcadeId, setSelectedArcadeId] = useState<number | null>(null)
 	const [selectedMachineId, setSelectedMachineId] = useState<number | null>(null)
 	const [keychipOpen, setKeychipOpen] = useState(false)
@@ -79,19 +86,46 @@ const AdminArcades = () => {
 		[arcades, selectedArcadeId, selectedMachineId]
 	)
 
+	const hasActiveFilters =
+		search.trim().length > 0 || rulesFilter !== "all" || statusFilter !== "all" || assignmentFilter !== "all"
+
+	const resetFilters = () => {
+		setSearch("")
+		setRulesFilter("all")
+		setStatusFilter("all")
+		setAssignmentFilter("all")
+	}
+
 	const filteredArcades = useMemo(() => {
 		const q = search.trim().toLowerCase()
-		if (!q) return arcades
-		return arcades.filter(
-			a =>
+		return arcades.filter(a => {
+			const hasAnyRule = a.versionRules.length > 0 || Boolean(a.machineRestriction)
+			if (rulesFilter === "with_rules" && !hasAnyRule) return false
+			if (rulesFilter === "version_rules" && a.versionRules.length === 0) return false
+			if (rulesFilter === "without_rules" && hasAnyRule) return false
+
+			const isDisabled = Boolean(a.machineRestriction?.isDisabled)
+			const hasRomCap = !isDisabled && Boolean(a.machineRestriction?.maxRomVersion)
+			if (statusFilter === "disabled" && !isDisabled) return false
+			if (statusFilter === "rom_capped" && !hasRomCap) return false
+			if (statusFilter === "normal" && (isDisabled || hasRomCap)) return false
+
+			if (assignmentFilter === "assigned" && !a.ownerUser) return false
+			if (assignmentFilter === "unassigned" && Boolean(a.ownerUser)) return false
+			if (assignmentFilter === "has_pcbid" && !a.pcbid) return false
+			if (assignmentFilter === "no_pcbid" && Boolean(a.pcbid)) return false
+
+			if (!q) return true
+			return (
 				a.serial.toLowerCase().includes(q) ||
 				(a.pcbid && a.pcbid.toLowerCase().includes(q)) ||
 				(a.name && a.name.toLowerCase().includes(q)) ||
 				(a.nickname && a.nickname.toLowerCase().includes(q)) ||
 				(a.ownerUsername && a.ownerUsername.toLowerCase().includes(q)) ||
 				String(a.id).includes(q)
-		)
-	}, [arcades, search])
+			)
+		})
+	}, [arcades, search, rulesFilter, statusFilter, assignmentFilter])
 
 	const generatePcbidMutation = useMutation({
 		mutationFn: async (payload: { userId: number; pcbid: string }) => {
@@ -133,9 +167,6 @@ const AdminArcades = () => {
 		onError: err => toast.error(err instanceof Error ? err.message : "Failed to transfer arcade owner")
 	})
 
-	const disabledCount = arcades.filter(a => a.machineRestriction?.isDisabled).length
-	const ruledCount = arcades.filter(a => a.versionRules.length > 0 || a.machineRestriction).length
-
 	return (
 		<Container>
 			<Header title="Arcades & Machines" />
@@ -162,18 +193,48 @@ const AdminArcades = () => {
 							)}
 						</div>
 
-						<Badge variant="secondary" className="h-7 rounded-full px-3 text-xs tabular-nums">
-							{arcades.length} machines
-						</Badge>
-						{ruledCount > 0 && (
-							<Badge variant="outline" className="h-7 rounded-full px-3 text-xs tabular-nums">
-								{ruledCount} with rules
-							</Badge>
-						)}
-						{disabledCount > 0 && (
-							<Badge variant="destructive" className="h-7 rounded-full px-3 text-xs tabular-nums">
-								{disabledCount} disabled
-							</Badge>
+						<Select value={rulesFilter} onValueChange={v => setRulesFilter(v as RulesFilter)}>
+							<SelectTrigger size="sm" className="h-9 w-[156px] rounded-full text-xs">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All rules</SelectItem>
+								<SelectItem value="with_rules">With rules</SelectItem>
+								<SelectItem value="version_rules">Version rules only</SelectItem>
+								<SelectItem value="without_rules">Without rules</SelectItem>
+							</SelectContent>
+						</Select>
+
+						<Select value={statusFilter} onValueChange={v => setStatusFilter(v as StatusFilter)}>
+							<SelectTrigger size="sm" className="h-9 w-[142px] rounded-full text-xs">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All statuses</SelectItem>
+								<SelectItem value="normal">Normal</SelectItem>
+								<SelectItem value="rom_capped">ROM capped</SelectItem>
+								<SelectItem value="disabled">Disabled</SelectItem>
+							</SelectContent>
+						</Select>
+
+						<Select value={assignmentFilter} onValueChange={v => setAssignmentFilter(v as AssignmentFilter)}>
+							<SelectTrigger size="sm" className="h-9 w-[156px] rounded-full text-xs">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All machines</SelectItem>
+								<SelectItem value="assigned">Assigned owner</SelectItem>
+								<SelectItem value="unassigned">Unassigned</SelectItem>
+								<SelectItem value="has_pcbid">Has PCBID</SelectItem>
+								<SelectItem value="no_pcbid">No PCBID</SelectItem>
+							</SelectContent>
+						</Select>
+
+						{hasActiveFilters && (
+							<Button type="button" variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={resetFilters}>
+								<XIcon className="size-3.5" />
+								Clear
+							</Button>
 						)}
 					</div>
 
@@ -280,7 +341,7 @@ const AdminArcades = () => {
 					)}
 				</div>
 
-				<div className="bg-surface-container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
+				<div className="bg-surface-container-low flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px]">
 					<div className="min-h-0 flex-1 overflow-auto">
 						{isLoading ? (
 							<div className="flex h-48 items-center justify-center">
@@ -289,7 +350,7 @@ const AdminArcades = () => {
 						) : error ? (
 							<div className="p-6 text-sm text-red-400">Failed to load arcades and machines.</div>
 						) : (
-							<Table className="min-w-[960px]">
+							<Table containerClassName="rounded-none bg-transparent" className="min-w-[960px]">
 								<TableHeader>
 									<TableRow>
 										<TableHead>Arcade</TableHead>

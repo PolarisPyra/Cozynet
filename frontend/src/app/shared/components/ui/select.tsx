@@ -5,6 +5,13 @@ import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react"
 
 import { cn } from "@/app/shared/utils"
 
+interface SelectScrollState {
+	lastPointer: { x: number; y: number } | null
+	scrollingUntil: number
+}
+
+const SelectScrollContext = React.createContext<React.RefObject<SelectScrollState> | null>(null)
+
 function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
 	return <SelectPrimitive.Root data-slot="select" {...props} />
 }
@@ -49,31 +56,41 @@ function SelectContent({
 	position = "popper",
 	...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+	const scrollStateRef = React.useRef<SelectScrollState>({
+		lastPointer: null,
+		scrollingUntil: 0
+	})
+
+	const markScrolling = () => {
+		scrollStateRef.current.scrollingUntil = performance.now() + 180
+	}
+
 	return (
 		<SelectPrimitive.Portal>
-			<SelectPrimitive.Content
-				data-slot="select-content"
-				className={cn(
-					"bg-surface-container-high text-on-surface data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 relative z-50 max-h-(--radix-select-content-available-height) min-w-[9rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-[20px] shadow-xl",
-					position === "popper" &&
-						"data-[side=bottom]:translate-y-1.5 data-[side=left]:-translate-x-1.5 data-[side=right]:translate-x-1.5 data-[side=top]:-translate-y-1.5",
-					className
-				)}
-				position={position}
-				{...props}
-			>
-				<SelectScrollUpButton />
-				<SelectPrimitive.Viewport
+			<SelectScrollContext.Provider value={scrollStateRef}>
+				<SelectPrimitive.Content
+					data-slot="select-content"
 					className={cn(
-						"space-y-1 p-2",
+						"bg-surface-container-high text-on-surface data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 relative z-50 flex max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[9rem] origin-(--radix-select-content-transform-origin) flex-col overflow-hidden rounded-[20px] shadow-xl",
 						position === "popper" &&
-							"h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1"
+							"data-[side=bottom]:translate-y-1.5 data-[side=left]:-translate-x-1.5 data-[side=right]:translate-x-1.5 data-[side=top]:-translate-y-1.5",
+						className
 					)}
+					position={position}
+					{...props}
 				>
-					{children}
-				</SelectPrimitive.Viewport>
-				<SelectScrollDownButton />
-			</SelectPrimitive.Content>
+					<SelectPrimitive.Viewport
+						onWheel={markScrolling}
+						onScroll={markScrolling}
+						className={cn(
+							"min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 [scrollbar-width:thin]!",
+							position === "popper" && "w-full min-w-[var(--radix-select-trigger-width)]"
+						)}
+					>
+						{children}
+					</SelectPrimitive.Viewport>
+				</SelectPrimitive.Content>
+			</SelectScrollContext.Provider>
 		</SelectPrimitive.Portal>
 	)
 }
@@ -88,10 +105,51 @@ function SelectLabel({ className, ...props }: React.ComponentProps<typeof Select
 	)
 }
 
-function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+function SelectItem({
+	className,
+	children,
+	onPointerMove,
+	onPointerLeave,
+	...props
+}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+	const scrollStateRef = React.useContext(SelectScrollContext)
+
+	const handlePointerMove: React.PointerEventHandler<HTMLDivElement> = event => {
+		onPointerMove?.(event)
+		if (event.defaultPrevented || event.pointerType !== "mouse" || !scrollStateRef) return
+
+		const state = scrollStateRef.current
+		const now = performance.now()
+		const prev = state.lastPointer
+		const moved = !prev || Math.abs(event.clientX - prev.x) >= 1 || Math.abs(event.clientY - prev.y) >= 1
+
+		if (now < state.scrollingUntil || !moved) {
+			event.preventDefault()
+			return
+		}
+
+		state.lastPointer = { x: event.clientX, y: event.clientY }
+	}
+
+	const handlePointerLeave: React.PointerEventHandler<HTMLDivElement> = event => {
+		onPointerLeave?.(event)
+		if (event.defaultPrevented || event.pointerType !== "mouse" || !scrollStateRef) return
+
+		const state = scrollStateRef.current
+		const now = performance.now()
+		const prev = state.lastPointer
+		const moved = !prev || Math.abs(event.clientX - prev.x) >= 1 || Math.abs(event.clientY - prev.y) >= 1
+
+		if (now < state.scrollingUntil || !moved) {
+			event.preventDefault()
+		}
+	}
+
 	return (
 		<SelectPrimitive.Item
 			data-slot="select-item"
+			onPointerMove={handlePointerMove}
+			onPointerLeave={handlePointerLeave}
 			className={cn(
 				"group/select-item m3-effects-fast data-[highlighted]:bg-secondary-container data-[highlighted]:text-on-secondary-container data-[state=checked]:font-semibold [&_svg:not([class*='text-'])]:text-on-surface-variant relative flex w-full cursor-pointer items-center gap-2 rounded-full py-2 pr-9 pl-3.5 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
 				className

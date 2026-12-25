@@ -460,10 +460,10 @@ const AdminUsers = () => {
 					/>
 				)}
 
-				<div ref={containerRef} className="bg-surface-container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
+				<div ref={containerRef} className="bg-surface-container-low flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px]">
 					<div className="min-h-0 flex-1 overflow-auto">
 						{isLoading ? (
-							<Table className="min-w-[1060px]">
+							<Table containerClassName="rounded-none bg-transparent" className="min-w-[1060px]">
 								<TableHeader>
 									<TableRow>
 										{canBulkAct && <TableHead className="w-10" />}
@@ -518,7 +518,7 @@ const AdminUsers = () => {
 								</TableBody>
 							</Table>
 						) : (
-							<Table className="min-w-[1060px]">
+							<Table containerClassName="rounded-none bg-transparent" className="min-w-[1060px]">
 								<TableHeader>
 									<TableRow>
 										{canBulkAct && (
@@ -565,7 +565,7 @@ const AdminUsers = () => {
 											].filter(Boolean)
 
 											return (
-												<TableRow key={user.id}>
+												<TableRow key={user.id} data-state={selectedIds.has(user.id) ? "selected" : undefined}>
 													{canBulkAct && (
 														<TableCell>
 															<Checkbox

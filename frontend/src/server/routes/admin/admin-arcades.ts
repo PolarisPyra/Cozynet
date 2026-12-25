@@ -47,6 +47,14 @@ const upsertArcadeVersionRuleSchema = z
 		message: "Max ROM version is required when effect is 'cap'"
 	})
 
+const applyArcadePresetSchema = z
+	.object({
+		presetId: z.number().int().positive(),
+		expiresAt: z.string().trim().nullable().optional(),
+		note: z.string().trim().max(255).nullable().optional()
+	})
+	.strict()
+
 const updateMachineRestrictionSchema = z
 	.object({
 		isDisabled: z.boolean(),
@@ -361,6 +369,150 @@ const AdminArcadeRoutes = new Hono()
 			} catch (error) {
 				if (error instanceof HTTPException) throw error
 				throw rethrowWithMessage("Failed to delete arcade version rule", error)
+			}
+		}
+	)
+	.post(
+		"/:id/apply-preset",
+		requireCapability("arcades.manage"),
+		validateParams(arcadeIdParamSchema),
+		validateJson(applyArcadePresetSchema),
+		async c => {
+			try {
+				const actorUserId = c.auth.userId
+				const { id: arcadeId } = c.req.valid("param")
+				const body = c.req.valid("json")
+
+				const [[presets], [previewRows], [versionRows]] = await Promise.all([
+					db.execute<({ id: number; slug: string; name: string; default_duration_days: number | null } & Row)[]>(
+						`SELECT id, slug, name, default_duration_days FROM diana_access_presets WHERE id = ? LIMIT 1`,
+						[body.presetId]
+					),
+					db.execute<({ has_preview: number } & Row)[]>(
+						`SELECT 1 AS has_preview
+						FROM diana_access_preset_roles pr
+						INNER JOIN diana_role_capabilities rc ON rc.role_id = pr.role_id
+						WHERE pr.preset_id = ? AND rc.capability = 'versions.preview'
+						LIMIT 1`,
+						[body.presetId]
+					),
+					db.execute<
+						({
+							game: string
+							version: number
+							max_rom_version: number | null
+							effect: string
+						} & Row)[]
+					>(
+						`SELECT game, version, max_rom_version, effect
+						FROM diana_access_preset_versions
+						WHERE preset_id = ? AND game_access = TRUE`,
+						[body.presetId]
+					)
+				])
+
+				const preset = presets[0]
+				if (!preset) {
+					throw new HTTPException(404, { message: "Access preset not found" })
+				}
+
+				const rulesToApply: {
+					game: PermissionGameKey
+					version: number
+					maxRomVersion: number | null
+					effect: "allow" | "deny"
+				}[] = []
+				const coveredWildcardGames = new Set<string>()
+
+				for (const row of versionRows) {
+					const game = String(row.game) as PermissionGameKey
+					const version = Number(row.version)
+					if (version === -1) coveredWildcardGames.add(game)
+					rulesToApply.push({
+						game,
+						version,
+						maxRomVersion:
+							row.max_rom_version !== null && row.max_rom_version !== undefined ? Number(row.max_rom_version) : null,
+						effect: row.effect === "deny" ? "deny" : "allow"
+					})
+				}
+
+				if (previewRows.length > 0) {
+					for (const game of PERMISSION_GAME_KEYS) {
+						if (!coveredWildcardGames.has(game)) {
+							rulesToApply.push({
+								game,
+								version: -1,
+								maxRomVersion: null,
+								effect: "allow"
+							})
+						}
+					}
+				}
+
+				if (rulesToApply.length === 0) {
+					throw new HTTPException(400, {
+						message: "This preset has no cabinet rules or preview role to apply to an arcade"
+					})
+				}
+
+				let expiresAt = parseOptionalTimestamp(body.expiresAt)
+				if (!expiresAt && preset.default_duration_days !== null && preset.default_duration_days !== undefined) {
+					expiresAt = new Date(Date.now() + Number(preset.default_duration_days) * 86_400_000).toISOString()
+				}
+				const note = body.note && body.note.length > 0 ? body.note : `Preset: ${String(preset.name)}`
+
+				const connection = await db.getConnection()
+				try {
+					await connection.beginTransaction()
+					const [exists] = await connection.execute<Row[]>(
+						`SELECT id FROM arcade WHERE id = ? FOR UPDATE`,
+						[arcadeId]
+					)
+					if (!exists[0]) {
+						throw new HTTPException(404, { message: "Arcade not found" })
+					}
+
+					for (const rule of rulesToApply) {
+						await connection.execute<ResultHeader>(
+							`INSERT INTO diana_arcade_version_rules
+								(arcade, game, version, max_rom_version, effect, expires_at, granted_by, note, updated_at)
+							VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
+							ON CONFLICT (arcade, game, version) DO UPDATE SET
+								max_rom_version = EXCLUDED.max_rom_version,
+								effect = EXCLUDED.effect,
+								expires_at = EXCLUDED.expires_at,
+								granted_by = EXCLUDED.granted_by,
+								note = EXCLUDED.note,
+								updated_at = NOW()`,
+							[arcadeId, rule.game, rule.version, rule.maxRomVersion, rule.effect, expiresAt, actorUserId, note]
+						)
+					}
+
+					await recordAudit(connection, {
+						actorUserId,
+						action: "arcade.preset.apply",
+						resourceType: "arcade",
+						resourceId: arcadeId,
+						detail: `preset=${String(preset.slug)}, rules=${rulesToApply.length}`,
+						ipAddress: getRequestIp(c)
+					})
+					await connection.commit()
+				} catch (error) {
+					await connection.rollback()
+					throw error
+				} finally {
+					connection.release()
+				}
+
+				return c.json({
+					success: true,
+					presetName: String(preset.name),
+					appliedRules: rulesToApply.length
+				})
+			} catch (error) {
+				if (error instanceof HTTPException) throw error
+				throw rethrowWithMessage("Failed to apply preset to arcade", error)
 			}
 		}
 	)

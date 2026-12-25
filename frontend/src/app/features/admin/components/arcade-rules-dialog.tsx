@@ -1,9 +1,12 @@
 import { useState } from "react"
 
-import { ClockIcon, DesktopIcon, PlusIcon, ProhibitIcon, TrashIcon } from "@phosphor-icons/react"
+import { ClockIcon, DesktopIcon, PlusIcon, ProhibitIcon, SparkleIcon, TrashIcon } from "@phosphor-icons/react"
 
 import {
+	type AdminAccessPreset,
 	type AdminArcadeRecord,
+	useAdminPresets,
+	useApplyArcadePreset,
 	useDeleteArcadeVersionRule,
 	useHasCapability,
 	useUpdateMachineRestriction,
@@ -45,11 +48,20 @@ export function ArcadeRulesDialog({ arcade, onClose }: Props) {
 	return <ArcadeRulesDialogInner key={dialogKey} arcade={arcade} onClose={onClose} />
 }
 
+const PREVIEW_ROLE_SLUGS = new Set(["preview", "admin", "owner"])
+
+const isCabinetPreset = (preset: AdminAccessPreset): boolean =>
+	preset.versions.some(v => v.gameAccess) || preset.roles.some(r => PREVIEW_ROLE_SLUGS.has(r.slug))
+
 function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord; onClose: () => void }) {
 	const canManage = useHasCapability("arcades.manage")
 	const upsertRule = useUpsertArcadeVersionRule()
 	const deleteRule = useDeleteArcadeVersionRule()
+	const applyPreset = useApplyArcadePreset()
 	const updateMachineRestriction = useUpdateMachineRestriction()
+	const { data: presets = [] } = useAdminPresets(canManage)
+
+	const cabinetPresets = presets.filter(isCabinetPreset)
 
 	const mr = arcade.machineRestriction
 	// Machine restriction form state
@@ -60,6 +72,11 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 	)
 	const [machineReason, setMachineReason] = useState(mr?.reason ?? "")
 	const [machineExpires, setMachineExpires] = useState(mr?.expiresAt ? mr.expiresAt.slice(0, 16) : "")
+
+	// Preset assignment form state
+	const [selectedPresetId, setSelectedPresetId] = useState("")
+	const [presetExpires, setPresetExpires] = useState("")
+	const [presetNote, setPresetNote] = useState("")
 
 	// Arcade version rule form state
 	const [ruleGame, setRuleGame] = useState<PermissionGameKey>("chunithm")
@@ -107,6 +124,29 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 					setMachineMaxRom("")
 					setMachineReason("")
 					setMachineExpires("")
+				}
+			}
+		)
+	}
+
+	const selectedPreset = cabinetPresets.find(p => String(p.id) === selectedPresetId) ?? null
+
+	const handleApplyPreset = (e: React.FormEvent) => {
+		e.preventDefault()
+		const pid = Number(selectedPresetId)
+		if (!Number.isInteger(pid) || pid <= 0) return
+		applyPreset.mutate(
+			{
+				arcadeId: arcade.id,
+				presetId: pid,
+				expiresAt: presetExpires.trim() ? new Date(presetExpires).toISOString() : null,
+				note: presetNote.trim() || null
+			},
+			{
+				onSuccess: () => {
+					setSelectedPresetId("")
+					setPresetExpires("")
+					setPresetNote("")
 				}
 			}
 		)
@@ -256,6 +296,79 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 								)}
 							</div>
 						</form>
+
+						{/* Apply Access Preset */}
+						{canManage && cabinetPresets.length > 0 && (
+							<form onSubmit={handleApplyPreset} className="bg-surface-container space-y-3 rounded-[20px] p-4">
+								<div className="flex items-center gap-2">
+									<SparkleIcon className="text-primary size-4 shrink-0" />
+									<div>
+										<h3 className="font-display text-on-surface text-sm font-semibold">Apply Access Preset</h3>
+										<p className="text-on-surface-variant text-xs">
+											One-click apply cabinet rules or full n-0 preview access to this arcade.
+										</p>
+									</div>
+								</div>
+
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+									<div className="space-y-1.5">
+										<Label className="text-xs">Preset</Label>
+										<Select value={selectedPresetId} onValueChange={setSelectedPresetId}>
+											<SelectTrigger className="w-full">
+												<SelectValue placeholder="Choose a preset..." />
+											</SelectTrigger>
+											<SelectContent>
+												{cabinetPresets.map(p => (
+													<SelectItem key={p.id} value={String(p.id)}>
+														{p.name}
+														{p.defaultDurationDays ? ` (${p.defaultDurationDays}d)` : ""}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									</div>
+									<div className="space-y-1.5">
+										<Label className="text-xs">Expires At (optional)</Label>
+										<Input
+											type="datetime-local"
+											value={presetExpires}
+											onChange={e => setPresetExpires(e.target.value)}
+											className="text-xs"
+										/>
+									</div>
+									<div className="space-y-1.5">
+										<Label className="text-xs">Note (optional)</Label>
+										<Input
+											maxLength={255}
+											value={presetNote}
+											onChange={e => setPresetNote(e.target.value)}
+											placeholder={selectedPreset ? `Preset: ${selectedPreset.name}` : "Reason"}
+											className="text-xs"
+										/>
+									</div>
+								</div>
+
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<p className="text-on-surface-variant text-[11px]">
+										{selectedPreset
+											? selectedPreset.description ||
+												(selectedPreset.roles.some(r => PREVIEW_ROLE_SLUGS.has(r.slug))
+													? "Grants cabinet allow rules across all 5 games."
+													: `Applies ${selectedPreset.versions.filter(v => v.gameAccess).length} cabinet version rule(s).`)
+											: "Select a preset to preview what will be applied."}
+									</p>
+									<Button
+										type="submit"
+										size="sm"
+										variant="tonal"
+										disabled={!selectedPresetId || applyPreset.isPending}
+									>
+										<SparkleIcon className="size-3.5" />
+										{applyPreset.isPending ? "Applying..." : "Apply Preset"}
+									</Button>
+								</div>
+							</form>
+						)}
 
 						{/* Arcade Version Rules */}
 						<div className="bg-surface-container space-y-3.5 rounded-[20px] p-4">
