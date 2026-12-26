@@ -221,23 +221,16 @@ Backups and logs:
     # logs: daily or at 50 MB, 14 kept, compressed
     cp deploy/logrotate/diana /etc/logrotate.d/diana
 
-The backup service runs `/opt/diana/deploy/backup/diana-backup.sh` as the `postgres`
-user; change the path in the unit if the repository lives elsewhere. Set
-`BACKUP_REMOTE` in `backup.env` to also copy each dump off the server with rsync.
+The backup service runs `/usr/local/sbin/diana-deploy backup` (installed from
+`scripts/deploy.sh` by `scripts/deploy.sh sync` or `install`) as the `postgres`
+user. Set `BACKUP_REMOTE` in `/etc/diana/backup.env` to also copy each dump off
+the server with rsync.
 To restore:
 
     pg_restore --clean --if-exists -d aime /var/backups/diana/aime-<stamp>.dump
 
 The logrotate config uses `copytruncate` because the server keeps its log files open
 and does not reopen them, and `su diana diana` to match the systemd unit's user.
-
-`deploy/sync-config.sh` copies the game configs (chuni, ongeki, mai2, cardmaker yaml)
-from a Python server to Diana over ssh. Run it from a machine that can reach both; it
-backs up the old files to `/opt/diana/config-backups/<stamp>/` and never copies
-`core.yaml`. The hosts and paths are environment variables (see `--help`).
-
-    SRC=old DST=vps deploy/sync-config.sh --dry-run    # which files differ; nothing installed
-    SRC=old DST=vps deploy/sync-config.sh --restart    # install and restart diana
 
 ## Tests
 

@@ -9,8 +9,7 @@
     ├── config/example/         core, chuni, ongeki, mai2, cardmaker, idac, popn yaml (same keys as Python)
     ├── data/cm/MU3/            static gacha CSVs used by the Card Maker reader
     ├── deploy/                 systemd unit, nginx site, postgresql.conf for a small VPS,
-    │                           nightly pg_dump timer (backup/), logrotate config,
-    │                           sync-config.sh (copy game yaml from the Python server)
+    │                           nightly pg_dump timer (backup/), logrotate config
     ├── docs/
     │   ├── layout.md           this file
     │   ├── idac.md             Initial D: versions, what 3.41 adds, what is unverified

@@ -2,16 +2,13 @@ name: CI
 
 # One workflow for the monorepo, and the only way releases reach the server.
 #
-# - Trunk-based development: every push to main checks what changed since the
-#   last release tag, deploys backend first (DB backup + migrations) then
-#   frontend, and cuts a GitHub release (+ Discord post) automatically.
-# - Because changes are diffed from the last release tag, a fix push after a
-#   failed CI run automatically picks up and deploys any half that didn't ship.
-# - On the server, a root helper per half (backend/deploy/diana-release.sh,
-#   frontend/deploy/cozynet-release.sh) unpacks, switches, restarts,
-#   health-checks and switches back on failure.
-# - Manual dispatch is limited to operational `rollback` and `status`
-#   (via `make rollback` / `make status`); deploys always flow from main.
+# - Trunk-based development: every push to main checks what changed, deploys
+#   backend first (DB backup + migrations) then frontend automatically.
+# - On the server, the consolidated master script (/usr/local/sbin/diana-deploy,
+#   sourced from scripts/deploy.sh) unpacks, switches, restarts, health-checks,
+#   and switches back on failure.
+# - Manual dispatch is limited to operational `rollback` and `status`;
+#   deploys always flow from main.
 on:
   push:
     branches: [main]
@@ -71,27 +68,18 @@ jobs:
               base=$(git merge-base "origin/$BASE_REF" HEAD)
               push_base="$base"
             else
-              # Diff against the last release tag so any half left undeployed by an
-              # earlier failed push is automatically picked up on the fix push.
-              last_tag=$(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-              if [ -n "$last_tag" ] && git merge-base --is-ancestor "$last_tag" HEAD 2>/dev/null; then
-                base="$last_tag"
-              elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
                 base="$BEFORE"
               else
                 base=$(git rev-list --max-parents=0 HEAD | tail -n 1)
               fi
-              if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-                push_base="$BEFORE"
-              else
-                push_base="$base"
-              fi
+              push_base="$base"
             fi
 
             files=$(git diff --name-only "$base..HEAD")
             push_files=$(git diff --name-only "$push_base..HEAD")
 
-            has_backend=false; has_frontend=false; has_schema=false; has_workflow=false
+            has_backend=false; has_frontend=false; has_schema=false; has_workflow=false; has_scripts=false
             while IFS= read -r p; do
               [ -z "$p" ] && continue
               case "$p" in
@@ -101,18 +89,18 @@ jobs:
                 backend/internal/db/migrations/*) has_backend=true; has_schema=true ;;
                 backend/*) has_backend=true ;;
                 frontend/*) has_frontend=true ;;
+                scripts/*) has_scripts=true ;;
               esac
             done <<< "$files"
 
             while IFS= read -r p; do
               [ -z "$p" ] && continue
               case "$p" in
-                .github/workflows/announce.yml) continue ;;
                 .github/workflows/*) has_workflow=true ;;
               esac
             done <<< "$push_files"
 
-            if [ "$has_backend" = true ] || [ "$has_workflow" = true ]; then cb=true; fi
+            if [ "$has_backend" = true ] || [ "$has_workflow" = true ] || [ "$has_scripts" = true ]; then cb=true; fi
             if [ "$has_frontend" = true ] || [ "$has_schema" = true ] || [ "$has_workflow" = true ]; then cf=true; fi
             if [ "$EVENT" = push ]; then
               if [ "$has_backend" = true ]; then db=true; fi
@@ -162,7 +150,7 @@ jobs:
       - name: build
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 make build
       - name: shell scripts
-        run: bash -n deploy/diana-release.sh deploy/backup/diana-backup.sh deploy/sync-config.sh ../scripts/*.sh
+        run: bash -n ../scripts/deploy.sh
       - name: Package the release
         run: tar czf ../backend-release.tgz bin/diana bin/diana-db bin/diana-read data
       - uses: actions/upload-artifact@v4
@@ -212,7 +200,7 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: pnpm run build
       - name: shell scripts
-        run: bash -n deploy/cozynet-release.sh deploy/update-cloudflare-ips.sh
+        run: bash -n ../scripts/deploy.sh
       # dist/ (static files for nginx), build/server.js (the API) and only the
       # API's runtime dependencies, as plain files: no installs on the server.
       - name: Package the release
@@ -266,13 +254,13 @@ jobs:
       cancel-in-progress: false
     env:
       ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
-      HELPER: /usr/local/sbin/diana-release
+      HELPER: /usr/local/sbin/diana-deploy
     steps:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: |
             .github
-            backend/deploy/diana-release.sh
+            scripts/deploy.sh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         if: env.ACTION == 'deploy'
@@ -288,14 +276,14 @@ jobs:
           ssh-host: ${{ vars.SSH_HOST }}
           ssh-port: ${{ vars.SSH_PORT }}
           ssh-user: ${{ vars.SSH_USER }}
-      # The helper runs as root, so CI can't update it; scripts/setup-server.sh does.
-      - name: Check the server's release helper
+      # The master script runs as root, so CI can't update it; scripts/deploy.sh sync does.
+      - name: Check the server's master deploy script
         if: env.ACTION == 'deploy'
         run: |
-          want=$(sha256sum backend/deploy/diana-release.sh | cut -d' ' -f1)
+          want=$(sha256sum scripts/deploy.sh | cut -d' ' -f1)
           have=$(ssh vps "sha256sum $HELPER 2>/dev/null" | cut -d' ' -f1 || true)
           if [ "$have" != "$want" ]; then
-            echo "::error::$HELPER on the server is missing or differs from backend/deploy/diana-release.sh. Run scripts/setup-server.sh from your PC."
+            echo "::error::$HELPER on the server is missing or differs from scripts/deploy.sh. Run scripts/deploy.sh sync from your PC."
             exit 1
           fi
       - name: Deploy
@@ -307,19 +295,19 @@ jobs:
           [[ $tmp =~ ^/tmp/backend-release\.[A-Za-z0-9]+$ ]] || { echo "::error::unexpected remote temp path: $tmp"; exit 1; }
           trap 'ssh vps "rm -f -- '\''$tmp'\''"' EXIT
           scp -q backend-release.tgz "vps:$tmp"
-          ssh -T vps "sudo -n $HELPER install '$tmp' '$id' 5"
+          ssh -T vps "sudo -n $HELPER release backend install '$tmp' '$id' 5"
           printf 'Backend: deployed `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back
         if: env.ACTION == 'rollback'
         run: |
-          ssh -T vps "sudo -n $HELPER rollback" | tee -a "$GITHUB_STEP_SUMMARY"
+          ssh -T vps "sudo -n $HELPER release backend rollback" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Status
         if: always() && steps.vps.outcome == 'success'
         run: |
           {
             echo 'Backend releases on the server:'
             echo '```'
-            ssh -T vps "sudo -n $HELPER status"
+            ssh -T vps "sudo -n $HELPER release backend status"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -344,13 +332,13 @@ jobs:
       cancel-in-progress: false
     env:
       ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
-      HELPER: /usr/local/sbin/cozynet-release
+      HELPER: /usr/local/sbin/diana-deploy
     steps:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: |
             .github
-            frontend/deploy/cozynet-release.sh
+            scripts/deploy.sh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         if: env.ACTION == 'deploy'
@@ -366,14 +354,14 @@ jobs:
           ssh-host: ${{ vars.SSH_HOST }}
           ssh-port: ${{ vars.SSH_PORT }}
           ssh-user: ${{ vars.SSH_USER }}
-      # The helper runs as root, so CI can't update it; scripts/setup-server.sh does.
-      - name: Check the server's release helper
+      # The master script runs as root, so CI can't update it; scripts/deploy.sh sync does.
+      - name: Check the server's master deploy script
         if: env.ACTION == 'deploy'
         run: |
-          want=$(sha256sum frontend/deploy/cozynet-release.sh | cut -d' ' -f1)
+          want=$(sha256sum scripts/deploy.sh | cut -d' ' -f1)
           have=$(ssh vps "sha256sum $HELPER 2>/dev/null" | cut -d' ' -f1 || true)
           if [ "$have" != "$want" ]; then
-            echo "::error::$HELPER on the server is missing or differs from frontend/deploy/cozynet-release.sh. Run scripts/setup-server.sh from your PC."
+            echo "::error::$HELPER on the server is missing or differs from scripts/deploy.sh. Run scripts/deploy.sh sync from your PC."
             exit 1
           fi
       - name: Deploy
@@ -385,44 +373,18 @@ jobs:
           [[ $tmp =~ ^/tmp/frontend-release\.[A-Za-z0-9]+$ ]] || { echo "::error::unexpected remote temp path: $tmp"; exit 1; }
           trap 'ssh vps "rm -f -- '\''$tmp'\''"' EXIT
           scp -q frontend-release.tgz "vps:$tmp"
-          ssh -T vps "sudo -n $HELPER install '$tmp' '$id' 5"
+          ssh -T vps "sudo -n $HELPER release frontend install '$tmp' '$id' 5"
           printf 'Frontend: deployed `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back
         if: env.ACTION == 'rollback'
         run: |
-          ssh -T vps "sudo -n $HELPER rollback" | tee -a "$GITHUB_STEP_SUMMARY"
+          ssh -T vps "sudo -n $HELPER release frontend rollback" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Status
         if: always() && steps.vps.outcome == 'success'
         run: |
           {
             echo 'Frontend releases on the server:'
             echo '```'
-            ssh -T vps "sudo -n $HELPER status"
+            ssh -T vps "sudo -n $HELPER release frontend status"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-
-  # Publishes a GitHub release with a changelog once a push to main is live;
-  # announce.yml then posts it to Discord. Nothing is released on rollbacks,
-  # status checks, or failed runs.
-  release:
-    needs: [changes, backend-check, frontend-check, deploy-backend, deploy-frontend]
-    if: >-
-      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
-      (needs.deploy-backend.result == 'success' || needs.deploy-frontend.result == 'success')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write # the release and its tag
-      actions: write # starting announce.yml
-    concurrency:
-      group: release
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/release.py --sha "$GITHUB_SHA"

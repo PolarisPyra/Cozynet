@@ -12,7 +12,7 @@ browser ─► Cloudflare (proxy, TLS) ─► nginx :443 (Origin CA cert)
 - Releases live in `/opt/cozynet/releases/<utc-time>-<sha>`. `/opt/cozynet/current` is a symlink to the live one.
 - The systemd unit `cozynet.service` runs as the `cozynet` user, with secrets in `/etc/cozynet/cozynet.env`.
 - nginx only accepts 443, and ufw only lets Cloudflare's IP ranges reach it. Port 80 belongs to Diana.
-- Releases are built by GitHub Actions, uploaded, switched atomically and health-checked by the root helper `/usr/local/sbin/cozynet-release` (`deploy/cozynet-release.sh`). If the health check fails, it switches back on its own.
+- Releases are built by GitHub Actions, uploaded, switched atomically and health-checked by `/usr/local/sbin/diana-deploy release frontend` (installed from `scripts/deploy.sh`). If the health check fails, it switches back on its own.
 
 ## Before you start
 
@@ -37,7 +37,7 @@ sudo install -d -o root -g cozynet -m 750 /etc/cozynet
 
 ### 2. Release helper
 
-Nothing to do on the server. `make setup` (see Deploying) installs `cozynet-release` and its sudoers rule from your machine.
+Nothing to do on the server. `scripts/deploy.sh sync` (or `make sync`, see Deploying) installs `/usr/local/sbin/diana-deploy` and its sudoers rule from your machine.
 
 ### 3. Database role
 
@@ -110,7 +110,7 @@ Do these in the Cloudflare dashboard for the `example.com` zone.
 ```sh
 sudo cp deploy/nginx/cozynet.conf /etc/nginx/sites-available/cozynet.conf
 sudo ln -sf /etc/nginx/sites-available/cozynet.conf /etc/nginx/sites-enabled/
-sudo bash deploy/update-cloudflare-ips.sh       # writes conf.d/cloudflare-realip.conf, reloads nginx, adds ufw 443 rules
+sudo /usr/local/sbin/diana-deploy --local config cloudflare-ips   # writes conf.d/cloudflare-realip.conf, reloads nginx, adds ufw 443 rules
 
 # keep ssh and Diana reachable BEFORE enabling ufw
 sudo ufw allow 2222/tcp comment ssh
@@ -125,17 +125,16 @@ sudo ufw status numbered
 Refresh the Cloudflare ranges monthly:
 
 ```sh
-sudo install -m 755 deploy/update-cloudflare-ips.sh /usr/local/sbin/
-echo '0 4 1 * * root /usr/local/sbin/update-cloudflare-ips.sh' | sudo tee /etc/cron.d/cloudflare-ips
+echo '0 4 1 * * root /usr/local/sbin/diana-deploy --local config cloudflare-ips' | sudo tee /etc/cron.d/cloudflare-ips
 ```
 
 ## Deploying
 
 Releases come only from GitHub Actions; see `docs/ci-cd.md` at the repo root.
 
-1. Create `frontend/.env.production.local` (gitignored) with `CDN_URL` and `TURNSTILE_SITE_KEY`, which get compiled into the browser bundle.
-2. Once, from the repo root on your machine: `make setup`. It installs the release helpers on the server (asks for your sudo password) and the GitHub secrets and variables, including those two values.
-3. Push to `main` (CI deploys automatically; run `make watch` to follow progress). `make rollback TARGET=frontend` goes back one release; `make status TARGET=frontend` shows what's live.
+1. Create `frontend/.env.production.local` (gitignored) with `CDN_URL` and `TURNSTILE_SITE_KEY`, which get compiled into the browser bundle (and set them as GitHub repo variables for CI).
+2. Once, from the repo root on your machine: `scripts/deploy.sh sync` (or `make sync`). It installs `/usr/local/sbin/diana-deploy`, systemd units, sudoers, and nginx configs on the server (asks for your sudo password once).
+3. Push to `main` (CI deploys automatically). `scripts/deploy.sh rollback frontend` goes back one release; `scripts/deploy.sh versions frontend` shows what's live.
 
 CI builds `dist/`, `build/server.js` and the production `node_modules` once, uploads the tarball, and the helper unpacks it to a new release, switches `current`, restarts the service and checks `/api/`. It keeps the last 5 releases.
 

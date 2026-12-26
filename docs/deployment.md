@@ -30,18 +30,18 @@ Placeholders used below:
 
 ## Quick setup
 
-`scripts/install.sh` does sections 2 to 4 of this guide for you, on the server itself. It needs a fresh
+`scripts/deploy.sh install` does sections 2 to 4 of this guide for you, on the server itself (or remotely with `--host`). It needs a fresh
 Ubuntu 26.04 server with 1 GB RAM, and nothing else on port 80.
 
 ```sh
 git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
-sudo scripts/install.sh
+scripts/deploy.sh install
 ```
 
-Every answer can also be given as a variable, so it can run without questions (`--help` lists them all):
+Every answer can also be given as a variable, so it can run without questions (`--help` lists commands and options):
 
 ```sh
-sudo PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/install.sh --yes
+PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/deploy.sh install --yes
 ```
 
 **What to have ready**
@@ -55,13 +55,11 @@ sudo PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/install.sh --
 
 **The game**
 
-- On Linux, `scripts/setup-game.sh /path/to/game` sets the server and the keychip in `segatools.ini`, checks
-  that every port can be reached, and fixes what stops Initial D under Wine (errors 0800, 0949 and 8114).
-- On Windows, edit `segatools.ini` yourself:
+- Edit `segatools.ini` to point at your server and keychip:
 
   ```ini
   [dns]
-  default=YOUR_IP
+  default=YOUR_DOMAIN_OR_IP
 
   [keychip]
   id=A69E-01A12345678
@@ -69,11 +67,8 @@ sudo PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/install.sh --
 
 **Afterwards**
 
-- Another cabinet: `sudo scripts/add-cabinet.sh`. Its country must match the game's region: `JPN` for Japanese
-  games; an export Initial D gets no server address with `JPN`, so give it `HKG` or `USA`.
-- Website account: play once with a card, sign up with its access code, then `sudo scripts/make-admin.sh <username>`.
-- Update: `git pull && sudo scripts/install.sh --yes`. It keeps config, certificates and data. To deploy from
-  GitHub on every push instead, run `make setup` on your PC ([ci-cd.md](ci-cd.md)).
+- Update: `git pull && scripts/deploy.sh install --yes`. It keeps config, certificates and data.
+- Server ops from your PC: `scripts/deploy.sh` (interactive menu), `health` (full health & drift check), `sync` (sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx), `deploy` (build & deploy), `versions`/`rollback`, `service`, `config https`, `logs`, `uninstall`.
 - The script doesn't touch ssh. Sections 1.2 and 1.4 show how to close it to the public.
 
 The rest of this guide is the same by hand, with builds on your PC.
@@ -215,7 +210,7 @@ provider's automatic backups or take a snapshot.
 
 ### 1.6 ssh alias **(PC)**
 
-`scripts/setup-server.sh`, `scripts/setup-ci.sh` and `diana-read` use this alias. Add it to `~/.ssh/config`:
+`scripts/deploy.sh` and `diana-read` use this alias. Add it to `~/.ssh/config`:
 
 ```
 Host vps
@@ -376,7 +371,7 @@ sudo cp ~/diana-deploy/systemd/diana.service /etc/systemd/system/
 sudo cp ~/diana-deploy/logrotate/diana /etc/logrotate.d/diana
 
 sudo install -d -o postgres -g postgres -m 700 /var/backups/diana
-sudo install -o root -g root -m 755 ~/diana-deploy/backup/diana-backup.sh /usr/local/sbin/diana-backup
+sudo install -o root -g root -m 755 scripts/deploy.sh /usr/local/sbin/diana-deploy
 sudo cp ~/diana-deploy/backup/diana-backup.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now diana diana-backup.timer
@@ -388,9 +383,9 @@ sudo ufw allow 22345/tcp comment diana-aimedb
 sudo ufw allow 20001:20002/udp comment diana-idac-echo   # only for Initial D
 ```
 
-`scripts/setup-server.sh` (`make setup-server`) also installs and updates
-`/usr/local/sbin/diana-backup` alongside `/usr/local/sbin/diana-release` and
-`/usr/local/sbin/cozynet-release`, so backup scripts are never loaded from CI release tarballs.
+`scripts/deploy.sh sync` (`make sync`) installs and updates `/usr/local/sbin/diana-deploy`
+along with the systemd units, nginx configs, and `/etc/sudoers.d/diana-deploy`, so backup
+and release commands are never loaded from CI release tarballs.
 
 Backups are kept for 14 days on the same disk. To also copy them off the server, put
 `BACKUP_REMOTE=user@host:/path` in `/etc/diana/backup.env` (see
@@ -422,19 +417,19 @@ Cozynet. The repo README has the details.
 
 ### 3.8 Updating Diana
 
-Updates go through GitHub Actions only: push to `main`, and CI tests, builds and deploys. Set it up
-once as described in [ci-cd.md](ci-cd.md):
+Updates go through GitHub Actions on every push to `main` (or manually via `scripts/deploy.sh deploy`).
+Set up the server side once as described in [ci-cd.md](ci-cd.md):
 
 ```sh
-HOST=vps make setup     # (PC) installs the release helpers on the server, then the GitHub secrets
+scripts/deploy.sh sync     # (PC) installs /usr/local/sbin/diana-deploy, units, sudoers, and nginx configs
 ```
 
-To watch a run, roll back, or check what's live: `make watch`, `make rollback`, or `make status`
-(add `TARGET=backend` for the backend only), or Actions → CI → Run workflow for `rollback` / `status`.
+To inspect releases or roll back: `scripts/deploy.sh versions`, `scripts/deploy.sh rollback [backend|frontend|both]`,
+or Actions → CI → Run workflow (`rollback` / `status`).
 
-A deploy does the following, through `/usr/local/sbin/diana-release` (`backend/deploy/diana-release.sh`):
+A deploy does the following, through `/usr/local/sbin/diana-deploy release backend` (`scripts/deploy.sh`):
 - unpacks the Linux binaries built by CI into `/opt/diana/releases/<utc-time>-<sha>`
-- runs `diana-backup.service` (`/usr/local/sbin/diana-backup`), and stops if the backup fails
+- runs `diana-backup.service` (`/usr/local/sbin/diana-deploy backup`), and stops if the backup fails
 - switches the `bin` and `data` symlinks and runs `diana-db migrate` as `diana`
 - restarts Diana and waits for a 200 on `http://127.0.0.1/`
 - if migrate or the health check fails, puts the previous release back
@@ -469,13 +464,13 @@ sudo install -d -o root -g cozynet -m 755 /opt/cozynet /opt/cozynet/releases
 sudo install -d -o root -g root -m 700 /etc/cozynet
 ```
 
-Do **not** add `www-data` to the `cozynet` group. `cozynet-release` keeps each release
+Do **not** add `www-data` to the `cozynet` group. `diana-deploy release frontend` keeps each release
 directory traversable (`755`) and `dist/` world-readable (`a+rX`) for nginx, while keeping
 `build/` and `node_modules/` restricted to `root:cozynet` (`750`/`640`). systemd reads
 `/etc/cozynet/cozynet.env` as `root` before dropping privileges to `User=cozynet`.
 
-Releases are installed by `/usr/local/sbin/cozynet-release` (`frontend/deploy/cozynet-release.sh`),
-which `make setup` installs in 4.6.
+Releases are installed by `/usr/local/sbin/diana-deploy release frontend` (`scripts/deploy.sh`),
+which `scripts/deploy.sh sync` installs in 4.6.
 
 **(PC)** From the repo root, copy the deploy files over:
 
@@ -546,24 +541,23 @@ sudo install -o root -g root -m 644 ~/cozynet-deploy/nginx/cozynet-security-head
 sed 's/example\.com/YOUR_DOMAIN/g' ~/cozynet-deploy/nginx/cozynet.conf | sudo tee /etc/nginx/sites-available/cozynet.conf >/dev/null
 sudo ln -sf /etc/nginx/sites-available/cozynet.conf /etc/nginx/sites-enabled/
 sudo systemctl enable --now nginx
-sudo bash ~/cozynet-deploy/update-cloudflare-ips.sh   # real client IPs + ufw: 443 from Cloudflare only
+sudo /usr/local/sbin/diana-deploy --local config cloudflare-ips   # real client IPs + ufw: 443 from Cloudflare only
 ```
 
-nginx must be running before that script, because it ends with `systemctl reload nginx`.
+nginx must be running before that command, because it ends with `systemctl reload nginx`.
 Refresh Cloudflare's ranges every month:
 
 ```sh
-sudo install -m 755 ~/cozynet-deploy/update-cloudflare-ips.sh /usr/local/sbin/
-echo '0 4 1 * * root /usr/local/sbin/update-cloudflare-ips.sh' | sudo tee /etc/cron.d/cloudflare-ips
+echo '0 4 1 * * root /usr/local/sbin/diana-deploy --local config cloudflare-ips' | sudo tee /etc/cron.d/cloudflare-ips
 ```
 
 ### 4.6 Deploy
 
-Releases are built and shipped by GitHub Actions; nothing is built on the PC or the server. Once
+Releases are built and shipped by GitHub Actions (or manually via `scripts/deploy.sh deploy`). Once
 both Diana and the Cozynet folders above exist:
 
 1. **(PC)** Put the values that get compiled into the browser bundle in
-   `frontend/.env.production.local` (gitignored). `make setup-ci` copies them to GitHub repo variables:
+   `frontend/.env.production.local` (gitignored) and set them as GitHub repo variables for CI:
 
    ```
    # the public address of the folder that holds <game>/assets (cdn.paths in core.yaml)
@@ -571,9 +565,9 @@ both Diana and the Cozynet folders above exist:
    TURNSTILE_SITE_KEY=...
    ```
 
-2. **(PC)** `HOST=vps make setup`, as described in [ci-cd.md](ci-cd.md). It installs the release
-   helpers on the server and the deploy secrets on GitHub.
-3. Deploy: push to `main` (CI deploys automatically; run `make watch` to follow progress).
+2. **(PC)** `scripts/deploy.sh sync`, as described in [ci-cd.md](ci-cd.md). It installs `/usr/local/sbin/diana-deploy`,
+   systemd units, sudoers, and nginx configs on the server.
+3. Deploy: push to `main` (CI deploys automatically) or run `scripts/deploy.sh deploy`.
 
 Each deploy unpacks into `/opt/cozynet/releases/<utc-time>-<sha>`, points `current` at it,
 restarts `cozynet` and checks `/api/`. If the check fails it points `current` back. The last 5
@@ -632,10 +626,10 @@ trusted HTTPS certificate on port 443 for title and matching endpoints.
    `server {}` blocks of `/etc/nginx/sites-available/cozynet.conf`, then run:
 
    ```sh
-   sudo /usr/local/sbin/update-cloudflare-ips.sh
+   sudo /usr/local/sbin/diana-deploy --local config cloudflare-ips
    ```
 
-   Because `/etc/nginx/sites-enabled/diana-title.conf` exists, `update-cloudflare-ips.sh`
+   Because `/etc/nginx/sites-enabled/diana-title.conf` exists, `config cloudflare-ips`
    refreshes `/etc/nginx/snippets/cloudflare-only.conf`, reloads nginx, and opens `443/tcp`
    in `ufw` for cabinets while nginx continues rejecting direct non-Cloudflare hits to `example.com`.
 
@@ -713,7 +707,7 @@ And:
 | Cozynet logs | `journalctl -u cozynet -f`, `/var/log/nginx/cozynet.*.log` |
 | Restart | `sudo systemctl restart diana` / `cozynet` |
 | Update Diana or Cozynet | push to `main` ([ci-cd.md](ci-cd.md)) |
-| Watch CI, roll back or check status | `make watch`, or Actions → CI → Run workflow / `make rollback` / `make status` (`TARGET=backend` or `frontend` for one half) |
+| Watch CI, roll back or check status | `scripts/deploy.sh health` / `versions` / `rollback`, or Actions → CI → Run workflow |
 | Game yaml changed | edit in `/opt/diana/config`, then restart diana |
 | Backups | `systemctl list-timers diana-backup.timer` |
 
@@ -724,7 +718,7 @@ And:
 | Every page and asset on the site is 403 | nginx (`www-data`) can't traverse `/opt/cozynet` or read `dist/`: ensure `/opt/cozynet`, `/opt/cozynet/releases`, and the current release dir are mode `755` and `dist/` is `a+rX` (never add `www-data` to the `cozynet` group) |
 | Site loads with no styling | Same as above (the CSS is a 403), or `dist/` is missing from the release |
 | `/api/` returns 401 | Normal when not logged in |
-| `update-cloudflare-ips.sh` exits early, no 443 rules | nginx wasn't running: `sudo systemctl enable --now nginx`, run it again |
+| `config cloudflare-ips` exits early, no 443 rules | nginx wasn't running: `sudo systemctl enable --now nginx`, run it again |
 | Cloudflare error 521/526 | nginx isn't listening on 443, ufw is missing the Cloudflare rules, or the origin cert doesn't match the domain |
 | Diana won't start: `open cert/billing.key` | `/opt/diana/cert` is missing the ARTEMiS cert files (3.4) |
 | Cabinet can't reach the network | ufw is missing 80/8443/22345, `hostname` in core.yaml or `segatools.ini` is wrong, or something is proxying the game ports |

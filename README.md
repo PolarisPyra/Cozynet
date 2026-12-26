@@ -9,7 +9,7 @@ An arcade network server for SEGA ALL.Net games and its web UI, in one repo.
 | [`backend/`](backend/) | Diana, the game server: a Go/PostgreSQL port of ARTEMiS, plus `diana-db` (migrations, MySQL import) and `diana-read` (static data import) | Go, PostgreSQL |
 | [`frontend/`](frontend/) | Cozynet, the web UI: a React SPA and the Hono API it talks to, reading the backend's database | TypeScript, React, Vite, Hono, Node |
 | [`docs/`](docs/) | [deployment.md](docs/deployment.md) (fresh VPS setup) and [ci-cd.md](docs/ci-cd.md) (GitHub Actions) | |
-| [`scripts/`](scripts/) | `install.sh` sets up a server, `add-cabinet.sh`, `make-admin.sh` and `setup-game.sh` do the rest; `setup-server.sh` and `setup-ci.sh` turn on deploys from GitHub (`make setup`) | bash |
+| [`scripts/`](scripts/) | `deploy.sh`: single self-contained master script for VPS install, deploy, sync, service/config management, backups, logs, health checks, and uninstall | bash |
 
 The database schema, including the frontend's `cozynet_*` tables, lives in
 `backend/internal/db/migrations`. Adding a game version usually touches both halves; keeping
@@ -22,19 +22,25 @@ On a fresh Ubuntu 26.04 server (1 GB RAM is enough):
 
 ```sh
 git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
-sudo scripts/install.sh
+scripts/deploy.sh install
 ```
 
-It asks for the address, passwords, games and your first cabinet, and if you want the website too, for its
+It prompts for your sudo password when needed, asks for the address, passwords, games and your first cabinet, and if you want the website too, for its
 domain. Press Enter to take the suggestion; passwords and certificates are made for you. It then installs
 everything, turns on the firewall and nightly backups, and prints what to put in your games.
 
 | Then | Run |
 |---|---|
-| Point a game at the server (on a Linux gaming PC) | `scripts/setup-game.sh /path/to/game` |
-| Add another cabinet | `sudo scripts/add-cabinet.sh` |
-| Make a website account an admin | `sudo scripts/make-admin.sh <username>` |
-| Update | `git pull && sudo scripts/install.sh --yes` |
+| Interactive operations menu | `scripts/deploy.sh` (or `make deploy`) |
+| Check VPS health, drift, TLS, and ports | `scripts/deploy.sh health` (or `make health`) |
+| Sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx | `scripts/deploy.sh sync` (or `make sync`) |
+| Build and deploy manually from your PC | `scripts/deploy.sh deploy [backend\|frontend\|both]` |
+| Manage releases & rollback | `scripts/deploy.sh versions` / `scripts/deploy.sh rollback` |
+| Manage systemd services | `scripts/deploy.sh service <status\|restart\|reload\|start\|stop> [name]` |
+| Set up or renew HTTPS title server certs | `scripts/deploy.sh config https` (or `make https`) |
+| Tail live server logs | `scripts/deploy.sh logs [diana\|cozynet\|nginx\|idac\|...]` |
+| Update a self-hosted VPS | `git pull && scripts/deploy.sh install --yes` |
+| Uninstall (with optional data preservation) | `scripts/deploy.sh uninstall --keep-data` |
 
 More, including the certificates and Windows, is in [docs/deployment.md](docs/deployment.md#quick-setup).
 
@@ -54,14 +60,14 @@ Development for each half is described in [backend/README.md](backend/README.md)
 
 ## Deploying
 
-The repo uses trunk-based development: every push to `main` automatically runs CI checks,
-deploys whatever changed since the last release tag (backend first), and cuts a GitHub release.
-Operational helpers from the PC (need `gh`):
+The repo uses trunk-based development: every push to `main` automatically runs CI checks and
+deploys changed halves (backend first). Server ops from your PC:
 
 ```sh
-make watch                        # live progress bar for the latest CI run
-make rollback TARGET=frontend     # back to the previous release
-make status                       # what's live on the server
+make health   # check SSH, drift, systemd, TLS, and game ports
+make sync     # sync /usr/local/sbin/diana-deploy, systemd units, sudoers, and nginx configs
+make https    # set up or renew HTTPS title server certificates
+make logs     # tail live Diana logs (SERVICE=cozynet for web UI)
 ```
 
 See [docs/ci-cd.md](docs/ci-cd.md) and [docs/deployment.md](docs/deployment.md).

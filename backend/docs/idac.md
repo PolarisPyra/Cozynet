@@ -22,7 +22,7 @@ of the 3.x part is covered by tests that send requests in the client's layout.
 
 ## Setup
 
-`scripts/install.sh` and `scripts/setup-game.sh` in the repo root do this for you (`docs/deployment.md`, quick setup).
+`scripts/deploy.sh install` in the repo root does this for you (`docs/deployment.md`, quick setup).
 By hand:
 
 1. Copy `config/example/idac.yaml` and set `matching_host` to the server's public IPv4 (used for P2P room matching).

@@ -2,17 +2,14 @@
 # Each half also works on its own: make -C backend ..., cd frontend && pnpm ...
 #
 # Releases are built and shipped automatically by GitHub Actions (.github/workflows/ci.yml)
-# on every push to main (trunk-based development). The rollback/status targets here start
-# that workflow with gh for operational recovery and inspection.
-
-TARGET ?= both
+# on every push to main (trunk-based development).
 
 # Several targets prompt or must run in order; never run recipes in parallel,
 # even with make -j (or an alias like make='make -j16').
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	rollback status watch setup setup-server setup-ci setup-https-title clean
+	deploy sync health doctor versions rollback service https logs clean
 
 all: build
 
@@ -43,30 +40,33 @@ check-frontend:
 	@if [ -n "$$DATABASE_URL" ]; then cd frontend && pnpm run check:sql; \
 	else echo "DATABASE_URL not set; skipping the SQL check"; fi
 
-# Deploys happen automatically on push to main.
-# make rollback | status [TARGET=both|backend|frontend]
-# make watch [RUN=<id>] watches the latest (or given) CI run with a live progress bar.
-rollback status:
-	python3 scripts/watch-ci.py --dispatch --ref main --target $(TARGET) --action $@
+# Master deploy & ops CLI (interactive menu when run with no args, or pass ARGS=...).
+deploy:
+	scripts/deploy.sh $(ARGS)
 
-watch:
-	python3 scripts/watch-ci.py $(RUN)
+sync:
+	scripts/deploy.sh sync
 
-# One-time setup (and again whenever a release helper changes).
-# Runs the two steps one after the other: both prompt on the terminal.
-setup:
-	scripts/setup-server.sh
-	scripts/setup-ci.sh
-	git config core.hooksPath .githooks
+health:
+	scripts/deploy.sh health
 
-setup-server:
-	scripts/setup-server.sh
+doctor:
+	scripts/deploy.sh health
 
-setup-ci:
-	scripts/setup-ci.sh
+versions:
+	scripts/deploy.sh versions $(TARGET)
 
-setup-https-title:
-	scripts/setup-https-title.sh
+rollback:
+	scripts/deploy.sh rollback $(TARGET)
+
+service:
+	scripts/deploy.sh service $(ACTION) $(SERVICE)
+
+https:
+	scripts/deploy.sh config https
+
+logs:
+	scripts/deploy.sh logs $(SERVICE)
 
 clean:
 	$(MAKE) -C backend clean

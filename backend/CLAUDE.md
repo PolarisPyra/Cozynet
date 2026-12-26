@@ -7,21 +7,19 @@ CI/CD is in `../docs/ci-cd.md`.
 ## Deploying
 
 Trunk-based development: pushing to `main` automatically runs CI checks and deploys `backend/`
-whenever `backend/` changed since the last release tag (`../.github/workflows/ci.yml`).
-From the repo root, use `make watch` to track the live run, `make rollback TARGET=backend` to
-roll back, or `make status TARGET=backend` to inspect live releases.
-CI builds the release tarball once in `backend-check` and `deploy-backend` ships it. There is no deploy script or manual deploy.
+whenever `backend/` changes (`../.github/workflows/ci.yml`).
+CI builds the release tarball once in `backend-check` and `deploy-backend` ships it.
 
-- The server side is `deploy/diana-release.sh`, installed as `/usr/local/sbin/diana-release`.
-  - A sudoers rule in `/etc/sudoers.d/release-helpers` lets the ssh user run it without a password.
-  - After editing `deploy/diana-release.sh`, the user has to rerun `../scripts/setup-server.sh`. CI can't update it;
+- The server side is `../scripts/deploy.sh`, installed as `/usr/local/sbin/diana-deploy`.
+  - A sudoers rule in `/etc/sudoers.d/diana-deploy` lets the ssh user run `release backend *` and `release frontend *` without a password.
+  - After editing `../scripts/deploy.sh`, the user has to rerun `../scripts/deploy.sh sync`. CI can't update it;
     it checks the installed copy's sha256 and fails the deploy if it differs.
   - Claude has no sudo on the server.
-- What the helper does:
-  - checks the tarball
+- What `diana-deploy release backend install` does:
+  - copies the tarball into a root-only staging directory and validates every entry (no links, no `..`)
   - unpacks it to `/opt/diana/releases/<utc-time>-<sha>`
-  - runs `diana-backup.service` and stops if the backup fails
-  - switches `/opt/diana/{bin,data,deploy}` and runs `diana-db migrate` as `diana`
+  - runs `diana-backup.service` (`/usr/local/sbin/diana-deploy backup`) and stops if the backup fails
+  - switches `/opt/diana/{bin,data}` and runs `diana-db migrate` as `diana`
   - restarts Diana and waits for a 200 on `http://127.0.0.1/`
   - if migrate or the health check fails, switches back and deletes the failed release
 - CI keeps 5 releases.

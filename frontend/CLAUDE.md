@@ -7,18 +7,15 @@ This is `frontend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `de
 ## Deploying
 
 Trunk-based development: pushing to `main` automatically runs CI checks and deploys `frontend/`
-whenever `frontend/` changed since the last release tag (`../.github/workflows/ci.yml`).
-From the repo root, use `make watch` to track the live run, `make rollback TARGET=frontend` to
-roll back, or `make status TARGET=frontend` to inspect live releases. There is no deploy script or manual deploy.
+whenever `frontend/` changes (`../.github/workflows/ci.yml`).
 
 - `frontend-check` builds the release tarball: `dist/`, `build/server.js` and a `node_modules` with only the
   API's runtime deps (hoisted, hard links dereferenced). Nothing is installed on the server.
   - **Only packages the API imports at runtime go in `dependencies`.** Everything for the browser bundle or
     tooling goes in `devDependencies`, or the release gets bigger (or breaks if a server import is a devDependency).
-- `CDN_URL` and `TURNSTILE_SITE_KEY` are baked into the bundle; CI reads them from repo variables
-  (`../scripts/setup-ci.sh` copies them from `.env.production.local`).
-- The server side is `deploy/cozynet-release.sh`, installed as `/usr/local/sbin/cozynet-release` by
-  `../scripts/setup-server.sh` (the user runs it; rerun after editing the helper).
+- `CDN_URL` and `TURNSTILE_SITE_KEY` are baked into the bundle; CI reads them from repo variables.
+- The server side is `../scripts/deploy.sh`, installed as `/usr/local/sbin/diana-deploy` by
+  `../scripts/deploy.sh sync` (the user runs it; rerun after editing `scripts/deploy.sh`).
 - Server layout:
   - Releases are in `/opt/cozynet/releases/<utc-time>-<sha>`, with `current` as a symlink to the live one.
   - Releases are owned by `root:cozynet`, mode 750/640. CI keeps 5.
