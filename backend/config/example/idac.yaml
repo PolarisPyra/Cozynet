@@ -6,6 +6,7 @@ server:
   port_echo1: 20001            # UDP, answered by Diana
   port_echo2: 20002            # UDP, answered by Diana
   port_matching_p2p: 20003
+  announce_url: ""             # optional base URL for time-release announcement images (default: <cdn.public_url>/idac/assets/pictures)
 
 stamp:
   enable: True

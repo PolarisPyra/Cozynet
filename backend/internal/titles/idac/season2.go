@@ -307,7 +307,7 @@ func (s *Season2) HandleBootGettimereleasedataRequest(_ context.Context, _, head
 		s.log.Errorf("Time release data: %v", err)
 		return nil
 	}
-	return o
+	return rewriteAnnounceURLs(o, announceBaseURL(s.env.Core, s.cfg), s.log)
 }
 
 // setTimes adds the car and times of a time trial row.

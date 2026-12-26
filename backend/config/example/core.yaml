@@ -98,6 +98,7 @@ eamuse:
 # without the CDN. Cozynet looks for the folders below in its CDN_URL (here: .../client).
 cdn:
   enable: False
+  public_url: ""    # public base URL matching Cozynet's CDN_URL, e.g. https://cdn.example.com/client
   protocol: ""      # auto: "bunny" for *.bunnycdn.com, otherwise "ftp"
   host: ""          # e.g. ny.storage.bunnycdn.com
   port: 21          # FTP/FTPS only

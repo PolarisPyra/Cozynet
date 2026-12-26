@@ -62,6 +62,10 @@ func (c CdnConfig) Path(module string) string { return c.t.Str("", "cdn", "paths
 // AssetHmacKey hashes the file names of every game's images.
 func (c CdnConfig) AssetHmacKey() string { return c.t.Str("", "cdn", "asset_hmac_key") }
 
+// PublicURL is the public base URL of the folder that holds each game's
+// <game>/assets directory (matching Cozynet's CDN_URL, e.g. https://cdn.example.com/client).
+func (c CdnConfig) PublicURL() string { return c.t.Str("", "cdn", "public_url") }
+
 type ServerConfig struct{ t *Tree }
 
 func (c ServerConfig) ListenAddress() string { return c.t.Str("127.0.0.1", "server", "listen_address") }

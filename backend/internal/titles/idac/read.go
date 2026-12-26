@@ -131,6 +131,7 @@ func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir str
 		return err
 	}
 	found := 0
+	announceURLs := map[string]string{}
 	err = d.InTx(ctx, func(ctx context.Context) error {
 		return filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
 			if err != nil {
@@ -158,6 +159,7 @@ func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir str
 				return fmt.Errorf("%s: %w", path, err)
 			}
 			found++
+			collectAnnounceURLs(announceURLs, data)
 			have, err := d.QueryOne(ctx, `SELECT "number" FROM idac_static_data WHERE kind = 'timerelease' AND "version" = $1`, ver)
 			if err != nil {
 				return err
@@ -176,7 +178,10 @@ func readTimeRelease(ctx context.Context, d *db.DB, log *logging.Logger, dir str
 	if err == nil && found == 0 {
 		err = fmt.Errorf("no TimeReleaseData*.bin or <date>_timeRelease_v<version>.json in %s", dir)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return downloadAnnouncePictures(ctx, nil, filepath.Join(pictureDir, AnnounceSubdir), announceURLs, log)
 }
 
 // parseTimeRelease reads a TimeReleaseData file: 10 11 20 20, the data number

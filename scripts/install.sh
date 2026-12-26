@@ -269,6 +269,7 @@ if [ $new_config = yes ]; then
 	yaml_set "$c" server name "\"$SERVER_NAME\""
 	yaml_set "$c" server allow_unregistered_serials "$([ "$REGISTERED_ONLY" = yes ] && echo False || echo True)"
 	yaml_set "$c" database password "\"$DB_PASSWORD\""
+	[ -z "$CDN_URL" ] || yaml_set "$c" cdn public_url "\"$CDN_URL\""
 	if [ -n "$AIMEDB_KEY" ]; then yaml_set "$c" aimedb key "\"$AIMEDB_KEY\""; else yaml_set "$c" aimedb enable False; fi
 	for g in $all_games; do
 		[ ! -f "$etc/$g.yaml" ] || continue

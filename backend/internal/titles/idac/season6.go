@@ -50,7 +50,8 @@ func (s *Season6) HandleBootGettimereleasedataRequest(ctx context.Context, _, he
 	}
 	s.log.Infof("Time release data %d of version %d", row.Int("number"), row.Int("version"))
 	// Some of the game's files have "none" as their status.
-	return jsonx.New().Update(row.Obj("data")).Set("status_code", "0")
+	out := jsonx.New().Update(row.Obj("data")).Set("status_code", "0")
+	return rewriteAnnounceURLs(out, announceBaseURL(s.env.Core, s.cfg), s.log)
 }
 
 // HandleLoginGuestplayRequest starts a play without a card.

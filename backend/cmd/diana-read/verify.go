@@ -14,6 +14,7 @@ import (
 	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/db"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
+	"github.com/PolarisPyra/Cozynet/backend/internal/titles/idac"
 )
 
 type imageSource struct {
@@ -130,6 +131,14 @@ func verifyCDN(ctx context.Context, database *db.DB, s cdn.Storage, module, remo
 		return st, fmt.Errorf("CDN verify: refusing to prune %s because the database has no image references for %s", remoteDir, module)
 	}
 
+	var idacPictures map[string]bool
+	if module == "idac" {
+		idacPictures, err = loadIDACAnnounceRefs(ctx, database)
+		if err != nil {
+			return st, err
+		}
+	}
+
 	const sampleLimit = 20
 	for _, folder := range folders {
 		remoteFolder := path.Join(remoteDir, folder)
@@ -198,7 +207,55 @@ func verifyCDN(ctx context.Context, database *db.DB, s cdn.Storage, module, remo
 			}
 		}
 	}
+
+	// Verify IDAC time-release announcement pictures exist on the CDN without
+	// pruning mirrored pictures from other game versions.
+	if len(idacPictures) > 0 {
+		remoteFolder := path.Join(remoteDir, idac.AnnounceSubdir)
+		entries, err := s.ListEntries(remoteFolder)
+		if err != nil {
+			return st, fmt.Errorf("CDN verify: listing %s: %w", remoteFolder, err)
+		}
+		var missing []string
+		for name := range idacPictures {
+			if e, ok := entries[name]; !ok || e.IsDir {
+				missing = append(missing, name)
+			}
+		}
+		slices.Sort(missing)
+		st.Folders++
+		st.Checked += len(idacPictures)
+		st.Missing += len(missing)
+		if len(missing) == 0 {
+			log.Infof("CDN verify %s: ok (%d files)", remoteFolder, len(idacPictures))
+		} else {
+			log.Warnf("CDN verify %s: %d referenced, %d missing", remoteFolder, len(idacPictures), len(missing))
+			for i, name := range missing {
+				if i >= sampleLimit {
+					log.Warnf("CDN verify %s: ... and %d more missing", remoteFolder, len(missing)-sampleLimit)
+					break
+				}
+				log.Warnf("CDN verify %s: missing %s", remoteFolder, name)
+			}
+		}
+	}
 	return st, nil
+}
+
+func loadIDACAnnounceRefs(ctx context.Context, database *db.DB) (map[string]bool, error) {
+	rows, err := database.Query(ctx, `SELECT data FROM idac_static_data WHERE kind = 'timerelease'`)
+	if err != nil {
+		return nil, fmt.Errorf("CDN verify: querying idac_static_data: %w", err)
+	}
+	refs := map[string]bool{}
+	for _, r := range rows {
+		for _, item := range r.Obj("data").Objs("annaunce_image") {
+			if name, ok := idac.AnnounceFilename(item.Str("url")); ok {
+				refs[name] = true
+			}
+		}
+	}
+	return refs, nil
 }
 
 func loadImageRefs(ctx context.Context, database *db.DB, sources []imageSource, version *int) (map[string]map[string]bool, []string, error) {

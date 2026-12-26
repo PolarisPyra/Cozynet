@@ -46,7 +46,11 @@ This stores the `TimeReleaseData*.bin` files found below the folder. If you have
   newer data.
 - The client asks for the data at boot when the number differs from the one it has saved. With number 0 it uses the
   data in the game.
-- The client loads the announcement pictures from their URLs, which are on Sega's server.
+- The client loads the announcement pictures from their URLs. During import, `diana-read` downloads any missing
+  `annaunce_image` files locally into `titles/idac/img/pictures/` and uploads them to `<cdn.paths.idac>/pictures/`.
+  When serving `boot/gettimereleasedata`, Diana rewrites every `annaunce_image[].url` to
+  `<cdn.public_url>/idac/assets/pictures/<file>` (or `server.announce_url` from `idac.yaml` if set), and clears Sega
+  URLs if neither is configured so cabinets never request assets from Sega's servers.
 
 ## Names and pictures for the website
 

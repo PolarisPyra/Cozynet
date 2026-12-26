@@ -82,6 +82,10 @@ func (c *Config) Echo2() int { return c.T.Int(20002, "server", "port_echo2") }
 // MatchingP2P is server.port_matching_p2p.
 func (c *Config) MatchingP2P() int { return c.T.Int(20003, "server", "port_matching_p2p") }
 
+// AnnounceURL is server.announce_url: an optional base URL for time-release
+// announcement pictures (defaults to <cdn.public_url>/idac/assets/pictures).
+func (c *Config) AnnounceURL() string { return c.T.Str("", "server", "announce_url") }
+
 // Stamps is stamp.enabled_stamps, empty when stamp.enable is off. The game
 // shows at most three.
 func (c *Config) Stamps() []string {
