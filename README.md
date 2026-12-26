@@ -32,6 +32,7 @@ everything, turns on the firewall and nightly backups, and prints what to put in
 | Then | Run |
 |---|---|
 | Interactive operations menu | `scripts/deploy.sh` (or `make deploy`) |
+| Harden a fresh VPS (SSH, ufw, unattended-upgrades, Tailscale) | `scripts/deploy.sh harden` (or `make harden`) |
 | Check VPS health, drift, TLS, and ports | `scripts/deploy.sh health` (or `make health`) |
 | Sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx | `scripts/deploy.sh sync` (or `make sync`) |
 | Build and deploy manually from your PC | `scripts/deploy.sh deploy [backend\|frontend\|both]` |

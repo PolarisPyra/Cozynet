@@ -16,6 +16,7 @@
 #
 # Commands:
 #   install [--yes]                            Fresh Ubuntu/Debian VPS install or in-place update
+#   harden [--yes]                             Harden OS, SSH, ufw defaults, unattended-upgrades, and Tailscale
 #   sync                                       Sync /usr/local/sbin/diana-deploy, units, sudoers, and nginx to VPS
 #   deploy [backend|frontend|both]             Build, upload, and atomically deploy (alias: update)
 #   versions [backend|frontend|both]           Show installed and active releases
@@ -24,8 +25,9 @@
 #                                              Manage systemd services
 #   config <show|validate|https|cloudflare-ips>
 #                                              Inspect/validate config, manage HTTPS title certs or Cloudflare IPs
-#   logs [target] [--lines N] [--no-follow]    Inspect logs (diana, cozynet, nginx, nginx-title, allnet, idac,
-#                                              chuni, ongeki, mai2, cardmaker, aimedb, billing)
+#   logs [target] [--list] [--lines N] [--no-follow]
+#                                              Inspect logs (interactive picker if omitted; supports systemd units,
+#                                              any /opt/diana/logs/*.log, and any /var/log/nginx/*.log)
 #   health                                     Full health & drift check (alias: doctor)
 #   backup                                     Run verified pg_dump backup (used by diana-backup.service)
 #   release <backend|frontend> <install <tgz> <id> [keep]|rollback|status>
@@ -248,7 +250,8 @@ ensure_root_local() {
 		REGISTERED_ONLY ADD_CABINET ARCADE_NAME KEYCHIP COUNTRY WEBSITE DOMAIN \
 		CLOUDFLARE TLS_CERT TLS_KEY TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY \
 		CDN_URL FIREWALL ASSUME_YES PUBLIC_HTTPS_TITLE BACKUP_DIR KEEP_DAYS \
-		BACKUP_REMOTE PGDATABASE; do
+		BACKUP_REMOTE PGDATABASE ADMIN_USER SSH_PORT ENABLE_UPGRADES \
+		ENABLE_TAILSCALE CLOSE_PUBLIC_SSH LOCK_ROOT SSH_PUBKEY; do
 		[ -n "${!v+x}" ] && env_args+=("$v=${!v}")
 	done
 	note "Requesting sudo privileges..."
@@ -1050,6 +1053,8 @@ cmd_install() {
 	if [ "$FIREWALL" = yes ]; then
 		step "Configuring ufw firewall"
 		if [ "$ufw_on" = no ]; then
+			ufw default deny incoming >/dev/null
+			ufw default allow outgoing >/dev/null
 			install -d -m 755 /run/sshd
 			local ports p
 			ports=$({ sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'; ss -Hltnp | awk '/"sshd"/ { sub(/.*:/, "", $4); print $4 }'; } | sort -un)
@@ -1163,6 +1168,282 @@ cmd_install() {
 	ok "Diana listening on $PUBLIC_IP"
 	[ "$WEBSITE" = yes ] && ok "Website: https://$DOMAIN"
 	[ "$self_signed" = yes ] && warn "Self-signed TLS certificate installed at $ssl.pem"
+	if [ ! -f /etc/ssh/sshd_config.d/00-hardening.conf ]; then
+		if [ "$ASSUME_YES" != 1 ] && [ -t 0 ] && [ -t 1 ]; then
+			local run_harden
+			ask_yes run_harden "Run OS & SSH hardening now (recommended on fresh VPS)" "$new_install"
+			[ "$run_harden" = yes ] && cmd_harden
+		else
+			note "Next: run 'scripts/deploy.sh harden' to harden SSH, unattended-upgrades, and Tailscale."
+		fi
+	fi
+}
+
+# --- OS, SSH, firewall & Tailscale hardening ------------------------------
+
+cmd_harden() {
+	while [ $# -gt 0 ]; do
+		case $1 in
+		-y|--yes) ASSUME_YES=1; shift ;;
+		*) die "$EX_USAGE" "unknown harden option: $1" ;;
+		esac
+	done
+
+	local is_deb=0
+	if [ -f /etc/os-release ]; then
+		local os_id os_like
+		os_id=$(awk -F= '$1=="ID"{gsub(/"/,"",$2); print $2}' /etc/os-release)
+		os_like=$(awk -F= '$1=="ID_LIKE"{gsub(/"/,"",$2); print $2}' /etc/os-release)
+		case " ${os_id:-} ${os_like:-} " in *" debian "* | *" ubuntu "*) is_deb=1 ;; esac
+	fi
+	if [ "$FORCE_LOCAL" = 0 ] && { [ -n "$TARGET_HOST" ] || [ "$is_deb" = 0 ]; }; then
+		resolve_host
+		local rtmp flag=""
+		rtmp=$(ssh_run "$TARGET_HOST" 'mktemp /tmp/diana-harden.XXXXXX')
+		[[ $rtmp =~ ^/tmp/diana-harden\.[A-Za-z0-9]+$ ]] || die "$EX_ERR" "unexpected remote temp file: $rtmp"
+		register_cleanup "ssh_batch $(printf %q "$TARGET_HOST") \"rm -f -- $(printf %q "$rtmp")\""
+		scp_run "$SCRIPT_PATH" "$TARGET_HOST:$rtmp"
+		[ "$ASSUME_YES" = 1 ] && flag="--yes"
+		step "Running VPS hardening on $TARGET_HOST"
+		ssh_tty "$TARGET_HOST" "chmod 700 $(printf %q "$rtmp") && bash $(printf %q "$rtmp") --local harden $flag"
+		return 0
+	fi
+
+	need_terminal
+	[ "$is_deb" = 1 ] || die "$EX_ENV" "harden requires Ubuntu or Debian"
+	[ -d /run/systemd/system ] || die "$EX_ENV" "harden requires systemd (not a container)"
+	ensure_root_local harden $([ "$ASSUME_YES" = 1 ] && echo --yes || true)
+
+	is_unix_user() {
+		[[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ && $1 != root ]] || { echo "give a non-root Linux username"; return 1; }
+	}
+	is_ssh_port() {
+		[[ $1 =~ ^[0-9]+$ ]] && (( 10#$1 >= 22 && 10#$1 <= 65535 )) || { echo "port must be 22-65535"; return 1; }
+	}
+	is_ssh_pubkey() {
+		[[ $1 =~ ^(from=[^[:space:]]+[[:space:]]+)?(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[[:space:]]+[A-Za-z0-9+/=]+ ]] ||
+			{ echo "paste a valid SSH public key (e.g. ssh-ed25519 AAAA...)"; return 1; }
+	}
+	has_valid_keys() {
+		local f=$1
+		[ -s "$f" ] && grep -Eq '(^|[[:space:]])(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[[:space:]]+[A-Za-z0-9+/=]+' "$f"
+	}
+
+	local harden_conf=/etc/ssh/sshd_config.d/00-hardening.conf
+	local def_user=${SUDO_USER:-}
+	[ "$def_user" != root ] || def_user=""
+	if [ -z "$def_user" ] && [ -f "$harden_conf" ]; then
+		def_user=$(awk '$1 == "AllowUsers" { print $2; exit }' "$harden_conf" || true)
+	fi
+	local def_port=2222
+	if [ -f "$harden_conf" ]; then
+		def_port=$(awk '$1 == "Port" && $2 != 22 { print $2; exit }' "$harden_conf" || true)
+		def_port=${def_port:-2222}
+	fi
+
+	step "VPS OS & SSH Hardening"
+	note "Keep this SSH session open and verify new connections in a second terminal."
+	ask ADMIN_USER "Admin sudo username (non-root)" "$def_user" is_unix_user
+	ask SSH_PORT "SSH port (2222 recommended)" "$def_port" is_ssh_port
+	ask_yes ENABLE_UPGRADES "Enable automatic security updates (unattended-upgrades)" yes
+	local ts_installed=no
+	command -v tailscale >/dev/null 2>&1 && ts_installed=yes
+	ask_yes ENABLE_TAILSCALE "Install / ensure Tailscale is active for private SSH" yes
+	ask_yes LOCK_ROOT "Lock root password (passwd -l root)" yes
+
+	# Ensure admin user exists, is in sudo group, and has authorized_keys BEFORE touching sshd.
+	local user_home auth_keys
+	if ! id "$ADMIN_USER" >/dev/null 2>&1; then
+		step "Creating admin user $ADMIN_USER"
+		adduser --disabled-password --gecos "" "$ADMIN_USER"
+		usermod -aG sudo "$ADMIN_USER"
+	elif ! id -nG "$ADMIN_USER" | grep -qw sudo; then
+		usermod -aG sudo "$ADMIN_USER"
+	fi
+	user_home=$(getent passwd "$ADMIN_USER" | cut -d: -f6)
+	[ -n "$user_home" ] && [ -d "$user_home" ] || die "$EX_ENV" "home directory missing for $ADMIN_USER"
+	auth_keys="$user_home/.ssh/authorized_keys"
+
+	if ! has_valid_keys "$auth_keys"; then
+		if has_valid_keys /root/.ssh/authorized_keys; then
+			step "Copying /root/.ssh/authorized_keys to $ADMIN_USER"
+			install -d -o "$ADMIN_USER" -g "$ADMIN_USER" -m 700 "$user_home/.ssh"
+			install -o "$ADMIN_USER" -g "$ADMIN_USER" -m 600 /root/.ssh/authorized_keys "$auth_keys"
+		elif [ -n "${SSH_PUBKEY:-}" ] || [ "$ASSUME_YES" != 1 ]; then
+			ask SSH_PUBKEY "SSH public key for $ADMIN_USER (required before disabling passwords)" "" is_ssh_pubkey
+			install -d -o "$ADMIN_USER" -g "$ADMIN_USER" -m 700 "$user_home/.ssh"
+			(umask 077; printf '%s\n' "$SSH_PUBKEY" >>"$auth_keys")
+			chown "$ADMIN_USER:$ADMIN_USER" "$auth_keys"
+			chmod 600 "$auth_keys"
+		fi
+	fi
+	has_valid_keys "$auth_keys" ||
+		die "$EX_ENV" "refusing to harden SSH: no valid SSH public key in $auth_keys"
+	ok "Verified SSH authorized_keys and sudo membership for $ADMIN_USER"
+
+	step "Hardening summary"
+	note "Admin user:          $ADMIN_USER (sudo + key verified)"
+	note "SSH hardening:       $harden_conf (port $SSH_PORT, key-only, no root login)"
+	note "Security updates:    $ENABLE_UPGRADES"
+	note "Tailscale:           $ENABLE_TAILSCALE (installed: $ts_installed)"
+	note "Lock root password:  $LOCK_ROOT"
+	if [ "$ASSUME_YES" != 1 ]; then
+		local go
+		ask_yes go "Apply hardening changes" yes
+		[ "$go" = yes ] || { echo "Aborted."; return 0; }
+	fi
+
+	export DEBIAN_FRONTEND=noninteractive
+	local pkgs=(ufw)
+	[ "$ENABLE_UPGRADES" = yes ] && pkgs+=(unattended-upgrades)
+	step "Installing packages (${pkgs[*]})"
+	apt-get -q -o DPkg::Lock::Timeout=600 update >/dev/null
+	apt-get -q -o DPkg::Lock::Timeout=600 install -y --no-install-recommends "${pkgs[@]}" >/dev/null
+
+	if [ "$ENABLE_UPGRADES" = yes ]; then
+		step "Configuring unattended-upgrades"
+		cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+		chmod 644 /etc/apt/apt.conf.d/20auto-upgrades
+		systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
+		ok "Automatic security updates enabled"
+	fi
+
+	step "Setting ufw firewall defaults"
+	local ufw_active=0
+	ufw status | grep -q '^Status: active' && ufw_active=1
+	ufw default deny incoming >/dev/null
+	ufw default allow outgoing >/dev/null
+	local cur_ports p
+	cur_ports=$({ sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'; ss -Hltnp | awk '/"sshd"/ { sub(/.*:/, "", $4); print $4 }'; } | sort -un)
+	for p in ${cur_ports:-22}; do ufw allow "$p/tcp" comment ssh >/dev/null; done
+	ufw allow "$SSH_PORT/tcp" comment ssh-hardened >/dev/null
+	[ ! -d /sys/class/net/tailscale0 ] || ufw allow in on tailscale0 >/dev/null
+	[ "$ufw_active" = 1 ] || ufw --force enable >/dev/null
+	ok "ufw active (default deny incoming, SSH port $SSH_PORT allowed)"
+
+	step "Hardening sshd ($harden_conf)"
+	local keep_22_temp=0
+	if [ "$SSH_PORT" != 22 ] && [ ! -f "$harden_conf" ]; then
+		keep_22_temp=1
+	fi
+	local ssh_bak=""
+	[ -f "$harden_conf" ] && { ssh_bak=$(mktemp /tmp/sshd-harden.bak.XXXXXX); cp -p "$harden_conf" "$ssh_bak"; }
+	register_cleanup "rm -f -- ${ssh_bak:+$(printf %q "$ssh_bak")}"
+
+	_write_sshd_harden() {
+		local include_22=$1
+		install -d -m 755 /etc/ssh/sshd_config.d
+		{
+			echo "# Managed by diana-deploy harden"
+			[ "$include_22" = 1 ] && echo "Port 22"
+			echo "Port $SSH_PORT"
+			echo "AllowUsers $ADMIN_USER"
+			cat <<'SSHCONF'
+PermitRootLogin no
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+MaxAuthTries 3
+LoginGraceTime 20
+MaxSessions 4
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+AllowAgentForwarding no
+AllowTcpForwarding no
+PermitTunnel no
+PermitUserEnvironment no
+LogLevel VERBOSE
+
+# diana-read imports static data through a local tunnel to PostgreSQL
+SSHCONF
+			printf 'Match User %s\n    AllowTcpForwarding local\n    PermitOpen 127.0.0.1:5432\n' "$ADMIN_USER"
+		} >"${harden_conf}.new"
+		chown root:root "${harden_conf}.new"
+		chmod 644 "${harden_conf}.new"
+		mv -f "${harden_conf}.new" "$harden_conf"
+	}
+
+	_reload_sshd() {
+		if systemctl is-active --quiet ssh.socket 2>/dev/null; then
+			systemctl daemon-reload
+			systemctl restart ssh.socket
+		fi
+		systemctl restart ssh 2>/dev/null || systemctl restart sshd
+	}
+
+	_write_sshd_harden "$keep_22_temp"
+	if ! sshd -t; then
+		[ -n "$ssh_bak" ] && [ -f "$ssh_bak" ] && mv -f "$ssh_bak" "$harden_conf" || rm -f "$harden_conf"
+		die "$EX_ERR" "sshd -t failed; restored previous SSH config"
+	fi
+	_reload_sshd
+	rm -f -- "${ssh_bak:-}"
+	ok "sshd hardened and restarted (listening on port $SSH_PORT)"
+
+	if [ "$keep_22_temp" = 1 ] && [ "$ASSUME_YES" != 1 ]; then
+		note "Port 22 is still temporarily open alongside port $SSH_PORT."
+		note "In a SECOND terminal, verify: ssh -p $SSH_PORT $ADMIN_USER@<server-ip>"
+		local drop_22
+		ask_yes drop_22 "Confirmed port $SSH_PORT works; remove port 22 now" no
+		if [ "$drop_22" = yes ]; then
+			_write_sshd_harden 0
+			sshd -t && _reload_sshd
+			ufw delete allow 22/tcp >/dev/null 2>&1 || true
+			ufw delete allow OpenSSH >/dev/null 2>&1 || true
+			ok "Removed port 22 from sshd and ufw"
+		else
+			note "Keeping port 22 open for now. Re-run 'harden' once you verify port $SSH_PORT."
+		fi
+	fi
+
+	if [ "$ENABLE_TAILSCALE" = yes ]; then
+		step "Tailscale"
+		if ! command -v tailscale >/dev/null 2>&1; then
+			curl -fsSL https://tailscale.com/install.sh | sh
+		fi
+		systemctl enable --now tailscaled >/dev/null 2>&1 || true
+		local ts_ip
+		ts_ip=$(tailscale ip -4 2>/dev/null | head -n1 || true)
+		if [ -z "$ts_ip" ]; then
+			note "Bringing up Tailscale (approve this node in the printed URL)..."
+			tailscale up
+			ts_ip=$(tailscale ip -4 2>/dev/null | head -n1 || true)
+		fi
+		if [ -n "$ts_ip" ]; then
+			ufw allow in on tailscale0 >/dev/null
+			ok "Tailscale active ($ts_ip) and allowed on tailscale0"
+			note "Remember to disable key expiry for this node in the Tailscale admin console."
+			local close_pub=${CLOSE_PUBLIC_SSH:-}
+			if [ -z "$close_pub" ] && [ "$ASSUME_YES" != 1 ]; then
+				note "In a SECOND terminal, verify: ssh -p $SSH_PORT $ADMIN_USER@$ts_ip"
+				ask_yes close_pub "Confirmed Tailscale SSH works; close public SSH port $SSH_PORT in ufw" no
+			fi
+			if [ "${close_pub:-no}" = yes ]; then
+				ufw delete allow "$SSH_PORT/tcp" >/dev/null 2>&1 || true
+				ufw delete allow 22/tcp >/dev/null 2>&1 || true
+				ufw delete allow OpenSSH >/dev/null 2>&1 || true
+				ok "Closed public SSH in ufw (SSH reachable over tailscale0 only)"
+			fi
+		else
+			warn "Tailscale has no IPv4 address yet; leaving public SSH port $SSH_PORT open"
+		fi
+	fi
+
+	if [ "$LOCK_ROOT" = yes ]; then
+		passwd -l root >/dev/null 2>&1 && ok "Locked root password" || warn "Could not lock root password"
+	fi
+	if [ -f /etc/motd ] && grep -qi 'cloud-init' /etc/motd 2>/dev/null; then
+		: >/etc/motd
+	fi
+
+	step "Hardening complete"
+	ufw status numbered | sed 's/^/  /'
 }
 
 # --- sync server helpers, units, sudoers & nginx --------------------------
@@ -1930,40 +2211,157 @@ REMOTE
 # --- logs & health check --------------------------------------------------
 
 cmd_logs() {
-	local svc=diana lines=80 follow=1
+	local svc="" lines=80 follow=1 list_only=0
 	while [ $# -gt 0 ]; do
 		case $1 in
-		--lines|-n) lines=${2:-}; [[ $lines =~ ^[0-9]+$ ]] || die "$EX_USAGE" "invalid --lines: $lines"; shift 2 ;;
+		--lines|-n)  lines=${2:-}; [[ $lines =~ ^[0-9]+$ ]] || die "$EX_USAGE" "invalid --lines: $lines"; shift 2 ;;
 		--no-follow) follow=0; shift ;;
-		-*) die "$EX_USAGE" "unknown logs option: $1" ;;
-		*) svc=$1; shift ;;
+		--list|-l)   list_only=1; shift ;;
+		-*)          die "$EX_USAGE" "unknown logs option: $1" ;;
+		*)           svc=$1; shift ;;
 		esac
 	done
 
-	local sudo_pfx="sudo "
-	is_vps_local && [ "$(id -u)" = 0 ] && sudo_pfx=""
+	local local_mode=0
+	is_vps_local && local_mode=1
+	[ "$local_mode" = 0 ] && resolve_host
 
-	local cmd_str
+	_logs_r() {
+		if [ "$local_mode" = 1 ]; then bash -c "$1"
+		else ssh_batch "$TARGET_HOST" "$1"
+		fi
+	}
+
+	local -a diana_logs=() nginx_logs=()
+	local f
+	while IFS= read -r f; do
+		[ -n "$f" ] && diana_logs+=("$f")
+	done < <(_logs_r 'ls -1 /opt/diana/logs/*.log 2>/dev/null | xargs -r -n1 basename | sort' || true)
+	while IFS= read -r f; do
+		[ -n "$f" ] && nginx_logs+=("$f")
+	done < <(_logs_r 'ls -1 /var/log/nginx/*.log 2>/dev/null | xargs -r -n1 basename | sort' || true)
+
+	local -a units=(diana cozynet nginx postgresql diana-backup)
+
+	if [ "$list_only" = 1 ]; then
+		step "Systemd journals"
+		printf '  %s\n' "${units[@]}"
+		step "Diana logs (/opt/diana/logs)"
+		if [ "${#diana_logs[@]}" -gt 0 ]; then
+			printf '  diana:%s\n' "${diana_logs[@]}"
+			echo "  diana:all"
+		else
+			note "(none found)"
+		fi
+		step "Nginx logs (/var/log/nginx)"
+		if [ "${#nginx_logs[@]}" -gt 0 ]; then
+			printf '  nginx:%s\n' "${nginx_logs[@]}"
+			echo "  nginx:all"
+		else
+			note "(none found)"
+		fi
+		return 0
+	fi
+
+	# Interactive picker when no target is provided on a TTY.
+	if [ -z "$svc" ]; then
+		if [ -t 0 ] && [ -t 1 ] && [ "$ASSUME_YES" != 1 ]; then
+			local -a items=()
+			local idx=1
+			step "Available logs (${TARGET_HOST:-local})"
+			echo "  Systemd journals:"
+			for f in "${units[@]}"; do
+				printf '    %2d) %s\n' "$idx" "$f"
+				items+=("$f")
+				idx=$((idx + 1))
+			done
+			if [ "${#diana_logs[@]}" -gt 0 ]; then
+				echo "  Diana (/opt/diana/logs):"
+				for f in "${diana_logs[@]}"; do
+					printf '    %2d) diana:%s\n' "$idx" "$f"
+					items+=("diana:$f")
+					idx=$((idx + 1))
+				done
+				printf '    %2d) diana:all\n' "$idx"
+				items+=("diana:all")
+				idx=$((idx + 1))
+			fi
+			if [ "${#nginx_logs[@]}" -gt 0 ]; then
+				echo "  Nginx (/var/log/nginx):"
+				for f in "${nginx_logs[@]}"; do
+					printf '    %2d) nginx:%s\n' "$idx" "$f"
+					items+=("nginx:$f")
+					idx=$((idx + 1))
+				done
+				printf '    %2d) nginx:all\n' "$idx"
+				items+=("nginx:all")
+				idx=$((idx + 1))
+			fi
+			local pick
+			read -er -p "Choose log [1-$((idx - 1)) or name] (default 1 = diana): " pick
+			pick=$(trim_input "${pick:-1}")
+			if [[ $pick =~ ^[0-9]+$ ]]; then
+				(( pick >= 1 && pick < idx )) || die "$EX_USAGE" "invalid selection: $pick"
+				svc=${items[$((pick - 1))]}
+			else
+				svc=$pick
+			fi
+		else
+			svc=diana
+		fi
+	fi
+
+	local sudo_pfx="sudo "
+	[ "$local_mode" = 1 ] && [ "$(id -u)" = 0 ] && sudo_pfx=""
+	local tail_flags="-n $lines"
+	[ "$follow" = 1 ] && tail_flags="-n $lines -F"
+
+	local cmd_str fname
 	case $svc in
 	diana|cozynet|nginx|postgresql|diana-backup)
 		cmd_str="${sudo_pfx}journalctl -u $svc -n $lines --no-pager$([ "$follow" = 1 ] && echo ' -f')"
 		;;
-	allnet|idac|chuni|ongeki|mai2|cardmaker|aimedb|billing)
-		cmd_str="tail -n $lines$([ "$follow" = 1 ] && echo ' -F') /opt/diana/logs/$svc.log"
-		;;
 	nginx-title)
-		cmd_str="tail -n $lines$([ "$follow" = 1 ] && echo ' -F') /var/log/nginx/diana-title.access.log"
+		cmd_str="${sudo_pfx}tail $tail_flags /var/log/nginx/diana-title.access.log"
+		;;
+	diana:all)
+		cmd_str="${sudo_pfx}tail $tail_flags /opt/diana/logs/*.log"
+		;;
+	nginx:all)
+		cmd_str="${sudo_pfx}tail $tail_flags /var/log/nginx/*.log"
+		;;
+	diana:*)
+		fname=${svc#diana:}
+		[[ $fname == *.log ]] || fname="$fname.log"
+		[[ $fname =~ ^[A-Za-z0-9._-]+\.log$ ]] && [[ $fname != *..* ]] || die "$EX_USAGE" "invalid log filename: $fname"
+		cmd_str="${sudo_pfx}tail $tail_flags /opt/diana/logs/$fname"
+		;;
+	nginx:*)
+		fname=${svc#nginx:}
+		[[ $fname == *.log ]] || fname="$fname.log"
+		[[ $fname =~ ^[A-Za-z0-9._-]+\.log$ ]] && [[ $fname != *..* ]] || die "$EX_USAGE" "invalid log filename: $fname"
+		cmd_str="${sudo_pfx}tail $tail_flags /var/log/nginx/$fname"
 		;;
 	*)
-		die "$EX_USAGE" "unknown log target '$svc'"
+		# Allow shorthand names like `idac`, `core.log`, `cozynet.error.log` by matching discovered logs.
+		fname=$svc
+		[[ $fname == *.log ]] || fname="$fname.log"
+		[[ $fname =~ ^[A-Za-z0-9._-]+\.log$ ]] && [[ $fname != *..* ]] ||
+			die "$EX_USAGE" "unknown log target '$svc' (run: scripts/deploy.sh logs --list)"
+		if printf '%s\n' "${diana_logs[@]}" | grep -qx "$fname"; then
+			cmd_str="${sudo_pfx}tail $tail_flags /opt/diana/logs/$fname"
+		elif printf '%s\n' "${nginx_logs[@]}" | grep -qx "$fname"; then
+			cmd_str="${sudo_pfx}tail $tail_flags /var/log/nginx/$fname"
+		else
+			die "$EX_USAGE" "unknown log target '$svc' (run: scripts/deploy.sh logs --list)"
+		fi
 		;;
 	esac
 
-	if is_vps_local; then
-		exec bash -c "$cmd_str"
+	if [ "$local_mode" = 1 ]; then
+		bash -c "$cmd_str"
 	else
-		resolve_host
-		exec ssh_tty "$TARGET_HOST" "$cmd_str"
+		ssh_tty "$TARGET_HOST" "$cmd_str"
 	fi
 }
 
@@ -2183,7 +2581,8 @@ interactive_menu() {
   8) logs       Tail live service or game logs
   9) backup     Run a verified PostgreSQL backup
  10) install    Fresh Ubuntu/Debian VPS install or update
- 11) uninstall  Uninstall (with optional data preservation)
+ 11) harden     Harden OS, SSH, ufw defaults, unattended-upgrades, and Tailscale
+ 12) uninstall  Uninstall (with optional data preservation)
   q) quit
 MENU
 	local choice
@@ -2210,13 +2609,11 @@ MENU
 		local c; read -er -p "Config action [show/validate/https/cloudflare-ips] (default show): " c
 		cmd_config "$(trim_input "${c:-show}")"
 		;;
-	8|logs)
-		local s; read -er -p "Log target [diana/cozynet/nginx/nginx-title/allnet/idac/chuni/ongeki/mai2] (default diana): " s
-		cmd_logs "$(trim_input "${s:-diana}")"
-		;;
+	8|logs)          cmd_logs ;;
 	9|backup)        cmd_backup ;;
 	10|install)      cmd_install ;;
-	11|uninstall)    cmd_uninstall ;;
+	11|harden)       cmd_harden ;;
+	12|uninstall)    cmd_uninstall ;;
 	q|Q|quit|"")     exit "$EX_OK" ;;
 	*)               die "$EX_USAGE" "unknown selection: $choice" ;;
 	esac
@@ -2244,6 +2641,7 @@ main() {
 
 	case $cmd in
 	install)        cmd_install "$@" ;;
+	harden)         cmd_harden "$@" ;;
 	sync)           cmd_sync "$@" ;;
 	deploy|update)  cmd_deploy "$@" ;;
 	versions)       cmd_versions "$@" ;;

@@ -9,7 +9,7 @@
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	deploy sync health doctor versions rollback service https logs clean
+	deploy sync harden health doctor versions rollback service https logs clean
 
 all: build
 
@@ -46,6 +46,9 @@ deploy:
 
 sync:
 	scripts/deploy.sh sync
+
+harden:
+	scripts/deploy.sh harden
 
 health:
 	scripts/deploy.sh health

@@ -68,8 +68,8 @@ PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/deploy.sh install 
 **Afterwards**
 
 - Update: `git pull && scripts/deploy.sh install --yes`. It keeps config, certificates and data.
+- Harden a fresh VPS (SSH key-only + custom port, `unattended-upgrades`, `ufw` defaults, Tailscale): `scripts/deploy.sh harden` (also offered at the end of `install`).
 - Server ops from your PC: `scripts/deploy.sh` (interactive menu), `health` (full health & drift check), `sync` (sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx), `deploy` (build & deploy), `versions`/`rollback`, `service`, `config https`, `logs`, `uninstall`.
-- The script doesn't touch ssh. Sections 1.2 and 1.4 show how to close it to the public.
 
 The rest of this guide is the same by hand, with builds on your PC.
 
