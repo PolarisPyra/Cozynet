@@ -181,7 +181,7 @@ func TestAllnetInfo(t *testing.T) {
 	a, b = s.AllnetInfo(GameCode, 110, "A69E01A8888")
 	expect(t, "http uri", a+" "+b, "http://example.test:8080/SDDT/110/ example.test:8080/")
 
-	// Global core.yaml use_https + title_hostname + custom native ssl_port.
+	// Global core.yaml use_https leaves O.N.G.E.K.I. on HTTP unless ongeki.yaml opts in.
 	dir := t.TempDir()
 	core := config.NewCore(config.FromMap("core", map[string]any{
 		"server": map[string]any{
@@ -198,9 +198,23 @@ func TestAllnetInfo(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, b = sGlobal.AllnetInfo(GameCode, 145, "A69E01A8888")
-	expect(t, "global https uri", a+" "+b, "https://title.example.com:8443/SDDT/145/ title.example.com:8443/")
+	expect(t, "global use_https keeps ongeki http", a+" "+b, "http://title.example.com:8080/SDDT/145/ title.example.com:8080/")
 	a, b = sGlobal.AllnetInfo(GameCode, 110, "A69E01A8888")
 	expect(t, "global old ver stays http", a+" "+b, "http://title.example.com:8080/SDDT/110/ title.example.com:8080/")
+
+	// Explicit ongeki.yaml use_https with title_hostname + custom native ssl_port.
+	dirOptIn := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dirOptIn, "ongeki.yaml"), []byte("server:\n  use_https: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sOptIn, err := NewOngekiServlet(core, dirOptIn, NewData(&store.Data{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b = sOptIn.AllnetInfo(GameCode, 145, "A69E01A8888")
+	expect(t, "explicit ongeki https uri", a+" "+b, "https://title.example.com:8443/SDDT/145/ title.example.com:8443/")
+	a, b = sOptIn.AllnetInfo(GameCode, 110, "A69E01A8888")
+	expect(t, "explicit old ver stays http", a+" "+b, "http://title.example.com:8080/SDDT/110/ title.example.com:8080/")
 }
 
 func cryptoYAML(extra string) string {

@@ -236,7 +236,9 @@ func (s *OngekiServlet) AllnetInfo(gameCode string, gameVer int, keychip string)
 	if !s.checkMachineVersion(context.Background(), keychip, gameVer, "allnet") {
 		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, gameCode, gameVer))
 	}
-	useHTTPS := gameVer >= 120 && (s.CoreCfg.Server.UseHTTPS() || s.GameCfg.ServerUseHTTPS())
+	// O.N.G.E.K.I. stays on HTTP even when core.yaml enables global server.use_https;
+	// operators can opt it in explicitly with server.use_https: true in ongeki.yaml.
+	useHTTPS := gameVer >= 120 && s.GameCfg.ServerUseHTTPS()
 	return fmt.Sprintf("%s/%s/%d/", s.CoreCfg.TitleOrigin(useHTTPS), gameCode, gameVer),
 		s.CoreCfg.TitleHostPort(useHTTPS) + "/"
 }

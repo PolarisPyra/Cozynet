@@ -9,8 +9,9 @@ server:
   # Use a real domain (e.g. "title.example.com") with a trusted TLS cert for HTTPS titles.
   title_hostname: ""
   port: 80
-  # Set use_https: True to enable HTTPS across all HTTPS-capable Sega titles by default
-  # (or leave False and enable server.use_https per game in idac.yaml / chuni.yaml / mai2.yaml / ongeki.yaml).
+  # Set use_https: True to enable HTTPS across HTTPS-capable Sega titles by default
+  # (O.N.G.E.K.I. stays HTTP unless explicitly enabled in ongeki.yaml; or leave False
+  # and enable server.use_https per game in idac.yaml / chuni.yaml / mai2.yaml / ongeki.yaml).
   use_https: False
   # Native dual-port HTTPS listener alongside port 80 (for setups without an nginx TLS proxy).
   # When nginx terminates TLS on 443, keep ssl_enable: False and set is_using_proxy: True + proxy_port_ssl: 443.

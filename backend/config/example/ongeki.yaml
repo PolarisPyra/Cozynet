@@ -1,7 +1,7 @@
 server:
   enable: True
   loglevel: "info"
-  use_https: False
+  use_https: False # opt-in only; does not inherit core.yaml server.use_https
 
 gachas:
   enabled_gachas:
