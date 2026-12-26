@@ -27,13 +27,21 @@
 set -euo pipefail
 
 [ -t 0 ] && [ -t 1 ] || { echo "Run this from a terminal: it prompts for domain details and sudo." >&2; exit 1; }
+stty icrnl icanon echo 2>/dev/null || true
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 server_host
 
 is_domain_only() {
 	local h=${1,,}
-	! is_ip "$h" && is_server_host "$h" && [[ $h == *.* ]]
+	is_domain "$h" >/dev/null 2>&1
+}
+
+trim_input() {
+	local v=${1%$'\r'}
+	v=${v#"${v%%[![:space:]]*}"}
+	v=${v%"${v##*[![:space:]]}"}
+	printf '%s' "$v"
 }
 
 TITLE_DOMAIN=${TITLE_DOMAIN:-}
@@ -49,18 +57,18 @@ echo
 
 while [ -z "$TITLE_DOMAIN" ] || ! is_domain_only "$TITLE_DOMAIN"; do
 	[ -n "$TITLE_DOMAIN" ] && echo "  Must be a real domain name (not an IP address), e.g. title.example.com."
-	read -r -p "Title domain (e.g. title.yourdomain.tld): " TITLE_DOMAIN
-	TITLE_DOMAIN=${TITLE_DOMAIN,,}
+	read -er -p "Title domain (e.g. title.yourdomain.tld): " TITLE_DOMAIN
+	TITLE_DOMAIN=$(trim_input "${TITLE_DOMAIN,,}")
 done
 
 if [ -z "${MATCHING_DOMAIN+x}" ] || [ -z "$MATCHING_DOMAIN" ]; then
-	read -r -p "Optional separate IDAC matching domain (Enter to share $TITLE_DOMAIN): " MATCHING_DOMAIN
-	MATCHING_DOMAIN=${MATCHING_DOMAIN,,}
+	read -er -p "Optional separate IDAC matching domain (Enter to share $TITLE_DOMAIN): " MATCHING_DOMAIN
+	MATCHING_DOMAIN=$(trim_input "${MATCHING_DOMAIN,,}")
 fi
 while [ -n "$MATCHING_DOMAIN" ] && ! is_domain_only "$MATCHING_DOMAIN"; do
 	echo "  Must be a real domain name (or blank to skip)."
-	read -r -p "Optional separate IDAC matching domain (Enter to skip): " MATCHING_DOMAIN
-	MATCHING_DOMAIN=${MATCHING_DOMAIN,,}
+	read -er -p "Optional separate IDAC matching domain (Enter to skip): " MATCHING_DOMAIN
+	MATCHING_DOMAIN=$(trim_input "${MATCHING_DOMAIN,,}")
 done
 if [ "$MATCHING_DOMAIN" = "$TITLE_DOMAIN" ]; then
 	MATCHING_DOMAIN=""
@@ -68,7 +76,8 @@ fi
 
 while [ -z "$CERTBOT_EMAIL" ] || [[ ! $CERTBOT_EMAIL =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; do
 	[ -n "$CERTBOT_EMAIL" ] && echo "  Enter a valid email address for Let's Encrypt expiry notices."
-	read -r -p "Email for Let's Encrypt: " CERTBOT_EMAIL
+	read -er -p "Email for Let's Encrypt: " CERTBOT_EMAIL
+	CERTBOT_EMAIL=$(trim_input "$CERTBOT_EMAIL")
 done
 
 if [ -z "$CHALLENGE" ]; then
@@ -76,7 +85,8 @@ if [ -z "$CHALLENGE" ]; then
 	echo "Certificate challenge method:"
 	echo "  1) HTTP-01 standalone (recommended: ~5s Diana restart, no API token needed)"
 	echo "  2) Cloudflare DNS-01 (zero downtime, requires Cloudflare DNS-Edit API token)"
-	read -r -p "Choose [1/2] (default 1): " choice
+	read -er -p "Choose [1/2] (default 1): " choice
+	choice=$(trim_input "$choice")
 	case "${choice:-1}" in
 		1|http)       CHALLENGE=http ;;
 		2|cloudflare) CHALLENGE=cloudflare ;;
@@ -89,6 +99,7 @@ CF_TOKEN=""
 if [ "$CHALLENGE" = "cloudflare" ]; then
 	read -r -s -p "Cloudflare API token (Zone:DNS:Edit): " CF_TOKEN
 	echo
+	CF_TOKEN=$(trim_input "$CF_TOKEN")
 	[ -n "$CF_TOKEN" ] || { echo "Cloudflare API token cannot be empty." >&2; exit 1; }
 fi
 
@@ -104,7 +115,8 @@ fi
 echo "  Certbot email:   $CERTBOT_EMAIL"
 echo "  Challenge:       $CHALLENGE"
 echo
-read -r -p "Proceed? [y/N] " confirm
+read -er -p "Proceed? [y/N] " confirm
+confirm=$(trim_input "$confirm")
 [[ ${confirm,,} == y || ${confirm,,} == yes ]] || { echo "Aborted."; exit 0; }
 
 tmp=$(ssh "$HOST" 'mktemp -d /tmp/diana-https-setup.XXXXXX')
