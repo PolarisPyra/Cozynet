@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { StarIcon } from "@phosphor-icons/react"
+import { StarIcon } from "@/components/icons"
 
 import { ChunithmAchievementBadges } from "@/app/features/chunithm/components/achievement-badges"
 import { Skeleton } from "@/components/primitives/skeleton"

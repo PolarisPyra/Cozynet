@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { MicrophoneStageIcon } from "@phosphor-icons/react"
+import { MicrophoneStageIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { useUserboxPending } from "@/app/features/chunithm/components/userbox/userbox-pending-context"

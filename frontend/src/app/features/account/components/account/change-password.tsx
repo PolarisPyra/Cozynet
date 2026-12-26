@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { LockSimpleIcon } from "@phosphor-icons/react"
+import { LockSimpleIcon } from "@/components/icons"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"

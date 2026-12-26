@@ -17,7 +17,7 @@ import {
 	ShieldWarningIcon,
 	TrashIcon,
 	XIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -604,7 +604,7 @@ const AdminUsers = () => {
 														<button
 															type="button"
 															onClick={() => openInspector(user.id, "overview")}
-															className="font-display text-on-surface hover:text-primary max-w-[180px] truncate text-left text-sm leading-none font-semibold transition-colors focus:outline-none"
+															className="font-display text-on-surface hover:text-primary max-w-[180px] truncate text-left text-sm leading-snug font-semibold transition-colors focus:outline-none"
 														>
 															{user.username || (
 																<span className="text-on-surface-variant font-normal">User #{user.id}</span>

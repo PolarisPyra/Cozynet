@@ -1,4 +1,4 @@
-import { FileLockIcon, FileZipIcon, HardDriveIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react"
+import { FileLockIcon, FileZipIcon, HardDriveIcon, type Icon as MaterialIcon } from "@/components/icons"
 
 import { RunStats, ToolMode } from "../types"
 import { VhdNtfsSource } from "./vhd"
@@ -7,7 +7,7 @@ export const MODES = [
 	{ mode: "container", label: "Base", icon: FileZipIcon },
 	{ mode: "option", label: "Option", icon: FileLockIcon },
 	{ mode: "vhd", label: "Merge", icon: HardDriveIcon }
-] as const satisfies ReadonlyArray<{ mode: ToolMode; label: string; icon: PhosphorIcon }>
+] as const satisfies ReadonlyArray<{ mode: ToolMode; label: string; icon: MaterialIcon }>
 
 export function formatBytes(bytes: number) {
 	const units = ["B", "KB", "MB", "GB", "TB"]

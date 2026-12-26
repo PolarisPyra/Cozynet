@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { TrophyIcon } from "@phosphor-icons/react"
+import { TrophyIcon } from "@/components/icons"
 
 import { scoreFilters, usePopnScores } from "@/app/features/popn/hooks"
 import { DensityToggle } from "@/app/shared/components/common/density-toggle"

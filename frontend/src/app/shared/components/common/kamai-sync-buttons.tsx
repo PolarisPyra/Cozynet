@@ -1,4 +1,4 @@
-import { CircleNotchIcon, CloudIcon, DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, CloudIcon, DownloadSimpleIcon, UploadSimpleIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import { cn } from "@/app/shared/utils"

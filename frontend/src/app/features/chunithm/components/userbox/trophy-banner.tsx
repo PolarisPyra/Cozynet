@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { TrophyIcon } from "@phosphor-icons/react"
+import { TrophyIcon } from "@/components/icons"
 
 import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { cn } from "@/app/shared/utils"
@@ -83,7 +83,7 @@ export function TrophyBanner({ label, imagePath, rareType, dimmed = false, class
 			)}
 			<span
 				className={cn(
-					"pointer-events-none absolute inset-x-3 truncate text-center text-[11px] font-bold leading-none select-none",
+					"pointer-events-none absolute inset-x-3 truncate text-center text-[11px] font-bold leading-snug select-none",
 					plateUrl && !plateImgFailed
 						? "text-[#1a1625] [text-shadow:0_0_4px_rgba(255,255,255,0.85)]"
 						: "text-on-surface"

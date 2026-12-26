@@ -1,6 +1,6 @@
 import { memo } from "react"
 
-import { StarIcon } from "@phosphor-icons/react"
+import { StarIcon } from "@/components/icons"
 
 import { ChunithmAchievementBadges } from "@/app/features/chunithm/components/achievement-badges"
 import { CardImage } from "@/app/shared/components/common/card-image"
@@ -103,7 +103,7 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 						{score.skillName && (
 							<span
 								title={score.skillName}
-								className="text-on-surface-variant min-w-0 truncate text-[11px] leading-none"
+								className="text-on-surface-variant min-w-0 truncate text-[11px] leading-snug"
 							>
 								{score.skillName}
 							</span>
@@ -162,7 +162,7 @@ export const ChunithmScoreInfoCard = memo(function ChunithmScoreInfoCard({
 
 			{/* Band 3: Footer (fixed 28px height, left timestamp, right ranks) */}
 			<div className="mt-auto flex h-7 items-center justify-between gap-2 pt-0.5">
-				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-none tabular-nums">
+				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-snug tabular-nums">
 					{playTimestamp ?? ""}
 				</span>
 

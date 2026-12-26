@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { FloppyDiskIcon, GameControllerIcon, MagnifyingGlassIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react"
+import { FloppyDiskIcon, GameControllerIcon, MagnifyingGlassIcon, SlidersHorizontalIcon, XIcon } from "@/components/icons"
 
 import {
 	type AdminUserOptions,

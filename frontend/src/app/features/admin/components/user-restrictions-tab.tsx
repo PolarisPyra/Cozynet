@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { ClockIcon, ProhibitIcon, ShieldCheckIcon, TrashIcon } from "@phosphor-icons/react"
+import { ClockIcon, ProhibitIcon, ShieldCheckIcon, TrashIcon } from "@/components/icons"
 
 import {
 	useAdminUserRestrictions,

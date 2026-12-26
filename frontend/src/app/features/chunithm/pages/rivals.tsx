@@ -1,4 +1,4 @@
-import { GearSixIcon, UsersThreeIcon } from "@phosphor-icons/react"
+import { GearSixIcon, UsersThreeIcon } from "@/components/icons"
 import { Link } from "react-router-dom"
 
 import RivalCard from "@/app/features/chunithm/components/rival-card"

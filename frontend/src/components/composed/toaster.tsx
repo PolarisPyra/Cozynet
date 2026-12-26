@@ -1,4 +1,4 @@
-import { CheckIcon, CircleNotchIcon, InfoIcon, WarningIcon, XIcon } from "@phosphor-icons/react"
+import { CheckIcon, CircleNotchIcon, InfoIcon, WarningIcon, XIcon } from "@/components/icons"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 import { useTheme } from "@/app/shared/components/theme-provider"

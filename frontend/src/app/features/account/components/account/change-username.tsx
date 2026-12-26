@@ -1,7 +1,7 @@
 import { useState } from "react"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react"
+import { CheckIcon, PencilSimpleIcon, XIcon } from "@/components/icons"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"

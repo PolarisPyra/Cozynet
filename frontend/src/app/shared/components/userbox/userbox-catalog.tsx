@@ -7,7 +7,7 @@ import {
 	MagnifyingGlassIcon,
 	SparkleIcon,
 	XIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import { Pagination } from "@/app/shared/components/common/pagination"
 import { SlidingIndicator } from "@/components/primitives/sliding-indicator"

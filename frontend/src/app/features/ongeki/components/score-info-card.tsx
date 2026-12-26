@@ -146,7 +146,7 @@ export function OngekiScoreInfoCard({
 
 			{/* Band 3: Footer */}
 			<div className="mt-auto flex h-7 items-center justify-between gap-2 pt-0.5">
-				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-none tabular-nums">
+				<span className="text-on-surface-variant min-w-0 truncate text-xs leading-snug tabular-nums">
 					{playTimestamp ?? ""}
 				</span>
 

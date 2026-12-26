@@ -1,6 +1,5 @@
 import React, { Suspense } from "react"
 
-import { IconContext } from "@phosphor-icons/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom"
@@ -71,7 +70,8 @@ import { ThemeProvider } from "./app/shared/components/theme-provider"
 import { SidebarPanel, SidebarProvider } from "@/components/composed/sidebar"
 import { AuthProvider } from "./app/shared/context/auth"
 import { ProtectedRoute } from "./app/shared/utils/protected"
-import "@fontsource-variable/figtree"
+import "@fontsource-variable/roboto"
+import "@fontsource-variable/roboto-flex"
 import "@fontsource-variable/jetbrains-mono"
 import "./index.css"
 
@@ -204,27 +204,8 @@ function VisualViewportHeightUpdater() {
 	return null
 }
 
-// Inner shadow along the top edge of every icon stroke, used by the icon rule in index.css.
-const IconInsetFilter = () => (
-	<svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">
-		<filter id="icon-inset" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
-			<feOffset in="SourceAlpha" dy="0.6" result="offset" />
-			<feGaussianBlur in="offset" stdDeviation="0.35" result="blurred" />
-			<feComposite in="SourceAlpha" in2="blurred" operator="out" result="edge" />
-			<feFlood floodColor="#000" floodOpacity="0.28" />
-			<feComposite in2="edge" operator="in" result="shade" />
-			<feMerge>
-				<feMergeNode in="SourceGraphic" />
-				<feMergeNode in="shade" />
-			</feMerge>
-		</filter>
-	</svg>
-)
-
 const app = (
-	<IconContext.Provider value={{ size: 20, weight: "bold" }}>
-		<IconInsetFilter />
-		<QueryClientProvider client={queryClient}>
+	<QueryClientProvider client={queryClient}>
 		<BrowserRouter useTransitions={false}>
 			<AuthProvider>
 				<ThemeProvider>
@@ -249,7 +230,7 @@ const app = (
 										<div className="bg-shell text-on-surface flex h-[var(--visual-viewport-height,100dvh)] overflow-hidden">
 											<SidebarProvider>
 												<SidebarComponent />
-												<SidebarPanel className="bg-surface md:bg-surface-container-lowest md:rounded-[2rem]">
+												<SidebarPanel className="bg-surface md:bg-surface-container-lowest md:rounded-[28px]">
 													<Suspense
 														fallback={
 															<PageLoader />
@@ -333,7 +314,6 @@ const app = (
 			</AuthProvider>
 		</BrowserRouter>
 	</QueryClientProvider>
-	</IconContext.Provider>
 )
 
 const root = createRoot(document.getElementById("root") as HTMLElement)

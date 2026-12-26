@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import { ArrowCounterClockwiseIcon, CheckIcon, SparkleIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, CheckIcon, SparkleIcon } from "@/components/icons"
 
 import type { UserboxMediaVariant } from "@/app/shared/components/userbox/userbox-catalog"
 import { cn } from "@/app/shared/utils"

@@ -3,8 +3,6 @@ import tailwindcss from "@tailwindcss/vite"
 import path from "path"
 import { defineConfig, loadEnv } from "vite"
 
-import { phosphorIcons } from "./vite-phosphor-icons.ts"
-
 // Generate a random hash for cache busting
 const buildHash = Math.floor(Math.random() * 90000) + 10000
 
@@ -86,7 +84,6 @@ export default defineConfig(({ mode }) => {
 		},
 		assetsInclude: ["**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.ttf", "**/*.woff", "**/*.woff2", "**/*.svg"],
 		plugins: [
-			phosphorIcons(path.resolve(import.meta.dirname, "./src")),
 			tailwindcss(),
 			webUpdateNotice({
 				hiddenDefaultNotification: true,

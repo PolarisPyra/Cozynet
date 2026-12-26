@@ -1,4 +1,4 @@
-import { ArrowCounterClockwiseIcon, CheckIcon, CircleNotchIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, CheckIcon, CircleNotchIcon } from "@/components/icons"
 
 interface UserboxSaveDockProps {
 	pendingCount: number

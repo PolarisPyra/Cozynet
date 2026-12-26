@@ -1,6 +1,6 @@
 import { type ReactNode, memo, useEffect } from "react"
 
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react"
+import { CaretLeftIcon, CaretRightIcon } from "@/components/icons"
 
 interface PaginationProps {
 	page: number

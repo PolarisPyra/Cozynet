@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { MagnifyingGlassIcon } from "@phosphor-icons/react"
+import { MagnifyingGlassIcon } from "@/components/icons"
 
 import {
 	Dialog,

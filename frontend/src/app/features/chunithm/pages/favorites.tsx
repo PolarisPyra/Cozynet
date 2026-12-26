@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { GearSixIcon, HeartIcon } from "@phosphor-icons/react"
+import { GearSixIcon, HeartIcon } from "@/components/icons"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 

@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { CheckIcon, MinusIcon } from "@phosphor-icons/react"
+import { CheckIcon, MinusIcon } from "@/components/icons"
 
 import { useControllableState } from "@/components/hooks/use-controllable-state"
 import { cn } from "@/app/shared/utils"

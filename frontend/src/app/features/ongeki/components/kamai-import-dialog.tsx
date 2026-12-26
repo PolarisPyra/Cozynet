@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { CircleNotchIcon, DownloadSimpleIcon, FileArrowUpIcon, FunnelIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, DownloadSimpleIcon, FileArrowUpIcon, FunnelIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { KamaiImportTrigger } from "@/app/shared/components/common/kamai-sync-buttons"

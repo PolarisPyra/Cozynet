@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { ClockIcon, DesktopIcon, GlobeIcon, KeyIcon, PlusIcon, SparkleIcon, TrashIcon } from "@phosphor-icons/react"
+import { ClockIcon, DesktopIcon, GlobeIcon, KeyIcon, PlusIcon, SparkleIcon, TrashIcon } from "@/components/icons"
 
 import {
 	useAdminPresets,

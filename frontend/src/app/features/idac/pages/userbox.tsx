@@ -5,7 +5,7 @@ import {
 	MusicNoteIcon,
 	SparkleIcon,
 	UserCircleIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { toast } from "sonner"
 
 import { IdacImage } from "@/app/features/idac/components/idac-image"

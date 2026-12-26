@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { ArrowsClockwiseIcon, DownloadSimpleIcon, FileArrowUpIcon, ShieldWarningIcon } from "@phosphor-icons/react"
+import { ArrowsClockwiseIcon, DownloadSimpleIcon, FileArrowUpIcon, ShieldWarningIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import {

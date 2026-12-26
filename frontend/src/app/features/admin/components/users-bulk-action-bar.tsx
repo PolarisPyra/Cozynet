@@ -7,7 +7,7 @@ import {
 	SignOutIcon,
 	SparkleIcon,
 	XIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import {
 	type AdminAccessPreset,

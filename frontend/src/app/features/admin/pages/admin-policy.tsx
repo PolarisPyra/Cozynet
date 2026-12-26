@@ -16,7 +16,7 @@ import {
 	SlidersHorizontalIcon,
 	SparkleIcon,
 	TrashIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import {
 	type AdminAccessPreset,
@@ -204,7 +204,7 @@ function PolicyCard({
 					<div className="bg-surface-container-highest text-on-surface flex size-8 shrink-0 items-center justify-center rounded-xl">
 						<SlidersHorizontalIcon className="size-4 shrink-0" />
 					</div>
-					<h2 className="font-display text-on-surface truncate text-sm leading-none font-semibold">
+					<h2 className="font-display text-on-surface truncate text-sm leading-snug font-semibold">
 						{gameMeta.label}
 					</h2>
 				</div>

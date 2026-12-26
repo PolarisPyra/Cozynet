@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 
-import { CaretDownIcon, CheckIcon, FunnelIcon } from "@phosphor-icons/react"
+import { CaretDownIcon, CheckIcon, FunnelIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import {

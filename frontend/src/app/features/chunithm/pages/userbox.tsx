@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react"
 
 import {
-	type Icon as PhosphorIcon,
+	type Icon as MaterialIcon,
 	ImageIcon,
 	MapTrifoldIcon,
 	MicrophoneStageIcon,
@@ -9,7 +9,7 @@ import {
 	SpeakerHighIcon,
 	TrophyIcon,
 	UserCircleIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { toast } from "sonner"
 
 import { AvatarAccessories } from "@/app/features/chunithm/components/userbox/avatar-accessories"
@@ -44,7 +44,7 @@ import { UserboxSaveDock } from "@/app/shared/components/userbox/userbox-save-do
 import { Container } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
 
-const BASE_TABS: Array<{ value: ChunithmUserboxTab; label: string; Icon: PhosphorIcon }> = [
+const BASE_TABS: Array<{ value: ChunithmUserboxTab; label: string; Icon: MaterialIcon }> = [
 	{ value: "avatar", label: "Avatar", Icon: UserCircleIcon },
 	{ value: "nameplate", label: "Nameplate", Icon: ImageIcon },
 	{ value: "trophy", label: "Trophy", Icon: TrophyIcon },

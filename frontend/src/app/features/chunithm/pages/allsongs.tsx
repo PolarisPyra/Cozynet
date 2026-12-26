@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { MusicNoteIcon, StarIcon } from "@phosphor-icons/react"
+import { MusicNoteIcon, StarIcon } from "@/components/icons"
 import { useLocation, useNavigate } from "react-router-dom"
 
 import SongInfoCard from "@/app/features/chunithm/components/song-info-card"

@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { ClockCounterClockwiseIcon, XIcon } from "@phosphor-icons/react"
+import { ClockCounterClockwiseIcon, XIcon } from "@/components/icons"
 
 import { useAdminAuditLog } from "@/app/features/admin/hooks"
 import Header from "@/app/shared/components/common/header"

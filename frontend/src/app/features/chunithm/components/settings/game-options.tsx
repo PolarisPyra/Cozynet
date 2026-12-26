@@ -10,7 +10,7 @@ import {
 	SpeakerHighIcon,
 	SpeakerSlashIcon,
 	UploadSimpleIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { toast } from "sonner"
 import { z } from "zod"
 

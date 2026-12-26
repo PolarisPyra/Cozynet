@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useMemo, useState } from "react"
 
-import { CheckIcon, LockSimpleIcon, LockSimpleOpenIcon, MagnifyingGlassIcon } from "@phosphor-icons/react"
+import { CheckIcon, LockSimpleIcon, LockSimpleOpenIcon, MagnifyingGlassIcon } from "@/components/icons"
 
 import { Pagination } from "@/app/shared/components/common/pagination"
 import { Button } from "@/components/primitives/button"

@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 
-import { ArrowsClockwiseIcon, SparkleIcon, XIcon } from "@phosphor-icons/react"
+import { ArrowsClockwiseIcon, SparkleIcon, XIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { Button } from "@/components/primitives/button"

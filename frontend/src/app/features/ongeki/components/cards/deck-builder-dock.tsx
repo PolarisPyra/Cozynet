@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 
-import { ArrowCounterClockwiseIcon, CaretDownIcon, CircleNotchIcon, FloppyDiskIcon, PlusIcon, XIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, CaretDownIcon, CircleNotchIcon, FloppyDiskIcon, PlusIcon, XIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import { SlidingIndicator } from "@/components/primitives/sliding-indicator"

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 
-import { GameControllerIcon, HashIcon, UserIcon } from "@phosphor-icons/react"
+import { GameControllerIcon, HashIcon, UserIcon } from "@/components/icons"
 
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
 import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"

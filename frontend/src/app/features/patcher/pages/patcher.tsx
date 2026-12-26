@@ -6,7 +6,7 @@ import {
 	InfoIcon,
 	PuzzlePieceIcon,
 	WarningCircleIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 

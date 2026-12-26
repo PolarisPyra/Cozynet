@@ -1,4 +1,4 @@
-import { TrophyIcon } from "@phosphor-icons/react"
+import { TrophyIcon } from "@/components/icons"
 import { useParams } from "react-router-dom"
 
 import { useScoreLeaderboard } from "@/app/features/chunithm/hooks/use-score-leaderboard"

@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { ArrowElbowDownLeftIcon, ArrowRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react"
+import { ArrowElbowDownLeftIcon, ArrowRightIcon, MagnifyingGlassIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import {
@@ -110,9 +110,10 @@ export const Search = ({
 		[onSelect, storageKey]
 	)
 
-	React.useEffect(() => {
-		if (!open) setSearch("")
-	}, [open])
+	const handleOpenChange = React.useCallback((nextOpen: boolean) => {
+		setOpen(nextOpen)
+		if (!nextOpen) setSearch("")
+	}, [])
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
@@ -126,7 +127,10 @@ export const Search = ({
 					return
 				}
 				e.preventDefault()
-				setOpen(prev => !prev)
+				setOpen(prev => {
+					if (prev) setSearch("")
+					return !prev
+				})
 			}
 		}
 		document.addEventListener("keydown", down)
@@ -134,17 +138,16 @@ export const Search = ({
 	}, [])
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen} {...props}>
+		<Dialog open={open} onOpenChange={handleOpenChange} {...props}>
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					className="bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface relative h-10 w-full justify-start gap-2.5 rounded-full pr-16 pl-4 text-sm font-normal"
+					className="bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface relative h-10 w-full justify-start gap-2.5 rounded-full pr-4 pl-4 text-sm font-normal sm:pr-24"
 				>
 					<MagnifyingGlassIcon className="size-[18px] shrink-0" />
-					<span className="truncate">{placeholder}</span>
-					<span className="pointer-events-none absolute right-2.5 hidden items-center gap-1 sm:flex">
-						<CommandMenuKbd>Ctrl</CommandMenuKbd>
-						<CommandMenuKbd>K</CommandMenuKbd>
+					<span className="truncate leading-snug">{placeholder}</span>
+					<span className="pointer-events-none absolute right-2 hidden items-center sm:flex">
+						<CommandMenuKbd className="px-2.5 leading-none">CTRL + K</CommandMenuKbd>
 					</span>
 				</Button>
 			</DialogTrigger>
@@ -205,14 +208,14 @@ export const Search = ({
 				</Command>
 				<div className="bg-surface-container text-on-surface-variant mt-2 flex h-12 items-center justify-between rounded-full px-3 text-xs font-medium">
 					<div className="flex items-center gap-2">
-						<CommandMenuKbd className="text-on-surface h-7 min-w-9 px-2.5">
+						<CommandMenuKbd className="h-7 min-w-10 px-3">
 							<ArrowElbowDownLeftIcon weight="bold" className="size-4" />
 						</CommandMenuKbd>
 						<span>Select</span>
 					</div>
 					<div className="flex items-center gap-2">
 						<span>Close</span>
-						<CommandMenuKbd className="text-on-surface h-7 min-w-10 px-3 text-xs">Esc</CommandMenuKbd>
+						<CommandMenuKbd className="h-7 min-w-10 px-3 text-xs">Esc</CommandMenuKbd>
 					</div>
 				</div>
 			</DialogContent>
@@ -258,7 +261,7 @@ const CommandMenuKbd = ({ className, ...props }: React.ComponentProps<"kbd">) =>
 	return (
 		<kbd
 			className={cn(
-				"bg-surface-container-lowest text-on-surface-variant pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold select-none",
+				"bg-surface-bright text-on-surface border-outline-variant/60 pointer-events-none inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-2 font-mono text-[11px] font-semibold select-none",
 				className
 			)}
 			{...props}

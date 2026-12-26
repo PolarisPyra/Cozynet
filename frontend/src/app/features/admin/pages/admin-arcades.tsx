@@ -10,7 +10,7 @@ import {
 	ShuffleIcon,
 	SlidersHorizontalIcon,
 	XIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"

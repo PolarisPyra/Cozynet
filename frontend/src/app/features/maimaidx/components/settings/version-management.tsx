@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { CheckIcon } from "@phosphor-icons/react"
+import { CheckIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { useMaimaiDxVersion, useMaimaiDxVersions, useUpdateMaimaiDxVersion } from "@/app/features/maimaidx/hooks"

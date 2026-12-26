@@ -1,7 +1,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
-import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react"
+import { CaretDownIcon, CaretUpIcon } from "@/components/icons"
 
 import { useControllableState } from "@/components/hooks/use-controllable-state"
 import { useDismissableLayer } from "@/components/hooks/use-dismissable-layer"
@@ -187,7 +187,7 @@ export function Select({
 }
 
 export function SelectGroup({ className, ...props }: React.ComponentProps<"div">) {
-	return <div role="group" data-slot="select-group" className={cn("space-y-0.5", className)} {...props} />
+	return <div role="group" data-slot="select-group" className={cn("flex flex-col gap-1", className)} {...props} />
 }
 
 export interface SelectValueProps extends React.ComponentProps<"span"> {
@@ -420,7 +420,7 @@ export function SelectContent({
 				onKeyDown={handleKeyDown}
 				onWheel={markScrolling}
 				onScroll={markScrolling}
-				className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 outline-none [scrollbar-width:thin]!"
+				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-2 outline-none [scrollbar-width:thin]!"
 			>
 				{children}
 			</div>

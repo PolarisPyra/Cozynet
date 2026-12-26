@@ -1,4 +1,4 @@
-import { HeartIcon } from "@phosphor-icons/react"
+import { HeartIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import type { DB } from "@/app/shared/types"

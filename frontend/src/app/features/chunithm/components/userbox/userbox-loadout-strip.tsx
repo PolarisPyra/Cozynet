@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { ImageIcon, MapTrifoldIcon, MicrophoneStageIcon, SparkleIcon, SpeakerHighIcon } from "@phosphor-icons/react"
+import { ImageIcon, MapTrifoldIcon, MicrophoneStageIcon, SparkleIcon, SpeakerHighIcon } from "@/components/icons"
 
 import { TrophyBanner } from "@/app/features/chunithm/components/userbox/trophy-banner"
 import { useUserboxPending } from "@/app/features/chunithm/components/userbox/userbox-pending-context"

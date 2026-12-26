@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { UserCircleIcon } from "@phosphor-icons/react"
+import { UserCircleIcon } from "@/components/icons"
 
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
 import { useOngekiProfile, useOngekiRatingColor, useOngekiVersion } from "@/app/features/ongeki/hooks"

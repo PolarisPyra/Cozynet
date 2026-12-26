@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { SlidersHorizontalIcon, TrophyIcon } from "@phosphor-icons/react"
+import { SlidersHorizontalIcon, TrophyIcon } from "@/components/icons"
 
 import LeaderboardCard from "@/app/features/ongeki/components/leaderboard-card"
 import { useLeaderboard, useOngekiVersion } from "@/app/features/ongeki/hooks"

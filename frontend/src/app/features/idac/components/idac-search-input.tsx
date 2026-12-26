@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react"
+import { MagnifyingGlassIcon, XIcon } from "@/components/icons"
 
 import { cn } from "@/app/shared/utils"
 

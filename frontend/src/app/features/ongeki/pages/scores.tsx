@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { MusicNotesSimpleIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import { MusicNotesSimpleIcon, SlidersHorizontalIcon } from "@/components/icons"
 
 import { OngekiKamaiImportDialog } from "@/app/features/ongeki/components/kamai-import-dialog"
 import { OngekiScoreGrid } from "@/app/features/ongeki/components/scores/score-grid"

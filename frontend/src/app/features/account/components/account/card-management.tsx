@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { CreditCardIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react"
+import { CreditCardIcon, PlusIcon, TrashIcon } from "@/components/icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 

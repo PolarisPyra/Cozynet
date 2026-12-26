@@ -1,6 +1,6 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react"
 
-import { ArrowCounterClockwiseIcon, LightningIcon, XIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, LightningIcon, XIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"

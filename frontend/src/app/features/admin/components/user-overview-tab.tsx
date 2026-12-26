@@ -13,7 +13,7 @@ import {
 	PlusIcon,
 	ProhibitIcon,
 	TrashIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { toast } from "sonner"
 
 import {

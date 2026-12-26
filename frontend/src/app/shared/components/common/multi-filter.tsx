@@ -1,4 +1,4 @@
-import { CheckIcon, StarIcon, XIcon } from "@phosphor-icons/react"
+import { CheckIcon, StarIcon, XIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"

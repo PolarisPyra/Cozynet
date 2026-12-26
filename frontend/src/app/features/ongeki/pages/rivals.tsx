@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { SlidersHorizontalIcon, UsersThreeIcon } from "@phosphor-icons/react"
+import { SlidersHorizontalIcon, UsersThreeIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import {

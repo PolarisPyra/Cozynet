@@ -10,7 +10,7 @@ import {
 	TicketIcon,
 	TrophyIcon,
 	UsersThreeIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { Link } from "react-router-dom"
 
 import { IdacImage } from "@/app/features/idac/components/idac-image"

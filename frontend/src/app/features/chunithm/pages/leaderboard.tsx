@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { GearSixIcon, MedalIcon } from "@phosphor-icons/react"
+import { GearSixIcon, MedalIcon } from "@/components/icons"
 import { Link } from "react-router-dom"
 
 import LeaderboardCard from "@/app/features/chunithm/components/leaderboard-card"

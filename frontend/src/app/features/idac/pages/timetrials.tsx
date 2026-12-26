@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 
-import { CarProfileIcon, FlagCheckeredIcon, MedalIcon, RoadHorizonIcon, TimerIcon } from "@phosphor-icons/react"
+import { CarProfileIcon, FlagCheckeredIcon, MedalIcon, RoadHorizonIcon, TimerIcon } from "@/components/icons"
 
 import { IdacImage } from "@/app/features/idac/components/idac-image"
 import { IdacSearchInput } from "@/app/features/idac/components/idac-search-input"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { FloppyDiskIcon } from "@phosphor-icons/react"
+import { FloppyDiskIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { type PopnSettings, usePopnSettings, useUpdatePopnSettings } from "@/app/features/popn/hooks/use-settings"

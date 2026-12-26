@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { MusicNoteIcon } from "@phosphor-icons/react"
+import { MusicNoteIcon } from "@/components/icons"
 import { useLocation, useNavigate } from "react-router-dom"
 
 import { songFilters, usePopnSongs } from "@/app/features/popn/hooks"

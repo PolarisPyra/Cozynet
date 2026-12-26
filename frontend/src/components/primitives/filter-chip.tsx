@@ -1,18 +1,13 @@
 import type * as React from "react"
 
-import { CheckIcon, type IconWeight } from "@phosphor-icons/react"
+import { CheckIcon, type Icon as MaterialIcon } from "@/components/icons"
 
 import { cn } from "@/app/shared/utils"
-
-type PhosphorIconComponent = React.ComponentType<{
-	className?: string
-	weight?: IconWeight
-}>
 
 export interface FilterChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> {
 	selected: boolean
 	onSelectedChange: (selected: boolean) => void
-	icon?: PhosphorIconComponent
+	icon?: MaterialIcon
 	selectedClassName?: string
 	size?: "default" | "lg"
 	children: React.ReactNode

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react"
 
 import { Turnstile, TurnstileInstance } from "@marsidev/react-turnstile"
-import { ArrowLeftIcon } from "@phosphor-icons/react"
+import { ArrowLeftIcon } from "@/components/icons"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 

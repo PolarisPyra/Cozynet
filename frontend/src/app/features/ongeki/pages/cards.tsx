@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { GridFourIcon, MagnifyingGlassIcon, SparkleIcon, StackIcon } from "@phosphor-icons/react"
+import { GridFourIcon, MagnifyingGlassIcon, SparkleIcon, StackIcon } from "@/components/icons"
 
 import { CardGallery } from "@/app/features/ongeki/components/cards/card-gallery"
 import { DeckBuilderDock } from "@/app/features/ongeki/components/cards/deck-builder-dock"

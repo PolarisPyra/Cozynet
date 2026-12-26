@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { ChartBarIcon, GearSixIcon, StarIcon } from "@phosphor-icons/react"
+import { ChartBarIcon, GearSixIcon, StarIcon } from "@/components/icons"
 import { Link } from "react-router-dom"
 
 import { ChunithmAchievementBadges } from "@/app/features/chunithm/components/achievement-badges"

@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { CaretDownIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import { CaretDownIcon, SlidersHorizontalIcon } from "@/components/icons"
 
 import {
 	type AdminRoleDefinition,

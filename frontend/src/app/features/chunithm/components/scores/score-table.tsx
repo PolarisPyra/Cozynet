@@ -1,4 +1,4 @@
-import { StarIcon } from "@phosphor-icons/react"
+import { StarIcon } from "@/components/icons"
 
 import { ChunithmAchievementBadges } from "@/app/features/chunithm/components/achievement-badges"
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"

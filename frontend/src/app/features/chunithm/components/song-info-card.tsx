@@ -1,4 +1,4 @@
-import { StarIcon } from "@phosphor-icons/react"
+import { StarIcon } from "@/components/icons"
 
 import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
 import { CardImage } from "@/app/shared/components/common/card-image"

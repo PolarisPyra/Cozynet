@@ -1,7 +1,7 @@
 import React, { useEffect } from "react"
 
 // lightweight CSS-based toast animation to avoid framer-motion
-import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react"
+import { CheckCircleIcon, XCircleIcon } from "@/components/icons"
 
 interface ToastProps {
 	message: string

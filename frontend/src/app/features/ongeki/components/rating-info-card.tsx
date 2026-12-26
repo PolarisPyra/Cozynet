@@ -138,7 +138,7 @@ export function OngekiRatingInfoCard(props: OngekiRatingInfoCardProps) {
 					<>
 						<div className="min-w-0">
 							<div className="text-on-surface-variant mb-1.5 text-[11px] leading-none font-medium">P-Score</div>
-							<div className="font-display text-on-surface truncate text-[20px] leading-none font-bold tracking-tight tabular-nums">
+							<div className="font-display text-on-surface truncate text-[20px] leading-snug font-bold tracking-tight tabular-nums">
 								{rating.platinumScoreMax != null ? (
 									rating.noteCount != null ? (
 										`${rating.platinumScoreMax.toLocaleString()} / ${(rating.noteCount * 2).toLocaleString()}`

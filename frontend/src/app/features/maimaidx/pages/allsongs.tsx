@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { MusicNotesSimpleIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import { MusicNotesSimpleIcon, SlidersHorizontalIcon } from "@/components/icons"
 import { useSearchParams } from "react-router-dom"
 
 import { MaimaiDxSongInfoCard } from "@/app/features/maimaidx/components/song-info-card"

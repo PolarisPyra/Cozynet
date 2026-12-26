@@ -1,4 +1,4 @@
-import { LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react"
+import { LockSimpleIcon, LockSimpleOpenIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { useLockSongs, useUnlockAllSongs } from "@/app/features/chunithm/hooks"

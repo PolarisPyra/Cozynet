@@ -1,4 +1,4 @@
-import { MonitorIcon } from "@phosphor-icons/react"
+import { MonitorIcon } from "@/components/icons"
 
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"

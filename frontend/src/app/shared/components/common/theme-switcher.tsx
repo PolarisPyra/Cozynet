@@ -1,4 +1,4 @@
-import { CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react"
+import { CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "@/components/icons"
 
 import { ACCENTS, THEMES, useTheme } from "@/app/shared/components/theme-provider"
 import { Button } from "@/components/primitives/button"

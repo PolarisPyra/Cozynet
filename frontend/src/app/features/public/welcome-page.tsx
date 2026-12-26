@@ -4,7 +4,7 @@ import {
 	CardsThreeIcon,
 	CreditCardIcon,
 	PaletteIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom"
 
 import { ModeToggle } from "@/app/shared/components/common/theme-switcher"

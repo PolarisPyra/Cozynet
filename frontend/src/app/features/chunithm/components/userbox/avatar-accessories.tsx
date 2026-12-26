@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { ArrowCounterClockwiseIcon, TShirtIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, TShirtIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { useAvatarPending } from "@/app/features/chunithm/components/userbox/avatar-pending-context"

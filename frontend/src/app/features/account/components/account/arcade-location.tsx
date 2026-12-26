@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { CaretUpDownIcon, WarningCircleIcon } from "@phosphor-icons/react"
+import { CaretUpDownIcon, WarningCircleIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"

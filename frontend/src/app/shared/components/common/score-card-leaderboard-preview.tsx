@@ -1,4 +1,4 @@
-import { CaretRightIcon, TrophyIcon } from "@phosphor-icons/react"
+import { CaretRightIcon, TrophyIcon } from "@/components/icons"
 
 import { Avatar, AvatarFallback } from "@/components/primitives/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/composed/tooltip"

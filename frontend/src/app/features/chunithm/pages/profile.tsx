@@ -1,4 +1,4 @@
-import { UserCircleIcon } from "@phosphor-icons/react"
+import { UserCircleIcon } from "@/components/icons"
 
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
 import { useChunithmProfile, useChunithmRatingColor, useChunithmVersion } from "@/app/features/chunithm/hooks"

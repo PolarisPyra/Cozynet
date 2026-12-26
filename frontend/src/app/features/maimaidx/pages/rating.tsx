@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { ChartBarIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import { ChartBarIcon, SlidersHorizontalIcon } from "@/components/icons"
 
 import { MaimaiRatingDisplay } from "@/app/features/maimaidx/components/rating-display"
 import { MaimaiRatingInfoCard } from "@/app/features/maimaidx/components/rating-info-card"

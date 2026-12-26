@@ -4,9 +4,9 @@ import {
 	FileArrowUpIcon,
 	FileLockIcon,
 	HardDriveIcon,
-	type Icon as PhosphorIcon,
+	type Icon as MaterialIcon,
 	TerminalWindowIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import { Card } from "@/components/primitives/card"
@@ -61,7 +61,7 @@ function FileAction({
 	disabled,
 	onClick
 }: {
-	icon: PhosphorIcon
+	icon: MaterialIcon
 	label: string
 	disabled: boolean
 	onClick: () => void

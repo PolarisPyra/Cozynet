@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react"
+import { ArrowLeftIcon } from "@/components/icons"
 import { Link } from "react-router-dom"
 
 import { Button } from "@/components/primitives/button"

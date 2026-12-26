@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { ImageIcon, LockSimpleOpenIcon, PaperclipIcon, SparkleIcon, StackIcon, TShirtIcon } from "@phosphor-icons/react"
+import { ImageIcon, LockSimpleOpenIcon, PaperclipIcon, SparkleIcon, StackIcon, TShirtIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import {

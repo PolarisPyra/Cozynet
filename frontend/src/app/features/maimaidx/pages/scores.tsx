@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { MusicNotesSimpleIcon } from "@phosphor-icons/react"
+import { MusicNotesSimpleIcon } from "@/components/icons"
 
 import { MaimaiDxScoreInfoCard } from "@/app/features/maimaidx/components/score-info-card"
 import { scoreFilters, useMaimaiDxScores } from "@/app/features/maimaidx/hooks"

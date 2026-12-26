@@ -7,7 +7,7 @@ import {
 	ShieldCheckIcon,
 	SignOutIcon,
 	UserIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import {
 	useAdminUserSummary,

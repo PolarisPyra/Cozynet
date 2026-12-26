@@ -6,7 +6,7 @@ import {
 	MusicNoteIcon,
 	SparkleIcon,
 	TagIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import { IdacImage } from "@/app/features/idac/components/idac-image"
 import { IdacSearchInput } from "@/app/features/idac/components/idac-search-input"

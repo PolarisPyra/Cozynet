@@ -5,7 +5,7 @@ import {
 	ShieldCheckIcon,
 	UserMinusIcon,
 	UsersThreeIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import { cn } from "@/app/shared/utils"
 

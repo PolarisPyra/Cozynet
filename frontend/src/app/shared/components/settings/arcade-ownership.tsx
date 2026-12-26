@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { CaretUpDownIcon } from "@phosphor-icons/react"
+import { CaretUpDownIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"

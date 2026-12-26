@@ -1,6 +1,6 @@
 import { useId, useRef } from "react"
 
-import { ArrowCounterClockwiseIcon, InfoIcon, WarningCircleIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, InfoIcon, WarningCircleIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import { Input } from "@/components/primitives/input"

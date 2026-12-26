@@ -1,7 +1,7 @@
 import { useState, useTransition } from "react"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { ShuffleIcon } from "@phosphor-icons/react"
+import { ShuffleIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"

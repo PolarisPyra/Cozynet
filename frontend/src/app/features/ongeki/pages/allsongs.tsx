@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { GearSixIcon, MusicNoteIcon } from "@phosphor-icons/react"
+import { GearSixIcon, MusicNoteIcon } from "@/components/icons"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import { SongInfoCard } from "@/app/features/ongeki/components/song-info-card"

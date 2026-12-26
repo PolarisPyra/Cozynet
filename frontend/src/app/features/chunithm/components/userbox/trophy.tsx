@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { TrophyBanner } from "@/app/features/chunithm/components/userbox/trophy-banner"

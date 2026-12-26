@@ -1,4 +1,4 @@
-import { ProhibitIcon, TicketIcon } from "@phosphor-icons/react"
+import { ProhibitIcon, TicketIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { useLimitedTickets, useUnlimitedTickets } from "@/app/features/chunithm/hooks"

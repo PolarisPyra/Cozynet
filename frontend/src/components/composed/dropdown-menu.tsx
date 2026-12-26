@@ -1,7 +1,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
-import { CaretRightIcon, CheckIcon } from "@phosphor-icons/react"
+import { CaretRightIcon, CheckIcon } from "@/components/icons"
 
 import { useControllableState } from "@/components/hooks/use-controllable-state"
 import { useDismissableLayer } from "@/components/hooks/use-dismissable-layer"

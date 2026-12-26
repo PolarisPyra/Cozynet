@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { CaretDownIcon } from "@phosphor-icons/react"
+import { CaretDownIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { useChunithmProfile, useCreateTeam, useTeams, useUpdateTeam } from "@/app/features/chunithm/hooks"

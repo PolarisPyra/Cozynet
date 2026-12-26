@@ -6,7 +6,7 @@ import {
 	PlusIcon,
 	RocketLaunchIcon,
 	TrashIcon
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import {
 	type AdminFeedObservation,

@@ -1,4 +1,4 @@
-import { HandshakeIcon, SkullIcon, UserMinusIcon, UserPlusIcon } from "@phosphor-icons/react"
+import { HandshakeIcon, SkullIcon, UserMinusIcon, UserPlusIcon } from "@/components/icons"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/primitives/avatar"
 import { Badge } from "@/components/primitives/badge"

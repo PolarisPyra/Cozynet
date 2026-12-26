@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { CalendarBlankIcon, ClockIcon, GitCommitIcon } from "@phosphor-icons/react"
+import { CalendarBlankIcon, ClockIcon, GitCommitIcon } from "@/components/icons"
 
 import Header from "@/app/shared/components/common/header"
 import { Badge } from "@/components/primitives/badge"

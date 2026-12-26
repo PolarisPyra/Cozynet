@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { TrophyIcon } from "@phosphor-icons/react"
+import { TrophyIcon } from "@/components/icons"
 
 import { ChunithmKamaiImportDialog } from "@/app/features/chunithm/components/kamai-import-dialog"
 import { ChunithmScoreGrid } from "@/app/features/chunithm/components/scores/score-grid"

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { ImageIcon } from "@phosphor-icons/react"
+import { ImageIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import {

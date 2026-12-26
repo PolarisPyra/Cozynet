@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 
-import { CarProfileIcon, CheckCircleIcon, PaletteIcon, WrenchIcon } from "@phosphor-icons/react"
+import { CarProfileIcon, CheckCircleIcon, PaletteIcon, WrenchIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { IdacImage } from "@/app/features/idac/components/idac-image"
