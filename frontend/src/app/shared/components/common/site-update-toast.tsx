@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 
-import { ArrowsClockwiseIcon, SparkleIcon, XIcon } from "@/components/icons"
+import { ArrowsClockwiseIcon, UpdateIcon, XIcon } from "@/components/icons"
 import { toast } from "sonner"
 
 import { Button } from "@/components/primitives/button"
@@ -77,7 +77,7 @@ const showUpdateToast = (version: string) => {
 				>
 					<div className="flex items-start gap-3">
 						<span className="bg-primary-container text-on-primary-container inline-flex size-10 shrink-0 items-center justify-center rounded-full">
-							<SparkleIcon weight="fill" className="size-[18px] shrink-0" />
+							<UpdateIcon className="size-5 shrink-0" />
 						</span>
 
 						<div className="min-w-0 flex-1 pt-0.5">
