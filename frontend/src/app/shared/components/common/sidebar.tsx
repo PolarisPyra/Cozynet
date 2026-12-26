@@ -9,7 +9,6 @@ import {
 	CreditCardIcon,
 	DesktopTowerIcon,
 	FileCodeIcon,
-	GameControllerIcon,
 	GearSixIcon,
 	GlobeIcon,
 	GridFourIcon,
@@ -51,7 +50,6 @@ import {
 	useSidebar
 } from "@/components/composed/sidebar"
 import { Button } from "@/components/primitives/button"
-import { M3CloverShape } from "@/components/primitives/m3-shapes"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { cn } from "@/app/shared/utils"
 import { preloadRoute } from "@/app/shared/utils/route-loaders"
@@ -308,16 +306,9 @@ export const SidebarComponent = React.memo(function SidebarComponent() {
 					onClick={handleNavigate}
 					onMouseEnter={() => preloadRoute("/home")}
 					onFocus={() => preloadRoute("/home")}
-					className="group/brand m3-state-layer m3-spring-fast text-on-surface focus-visible:ring-primary/60 focus-visible:ring-offset-shell inline-flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pr-3.5 pl-1.5 outline-none focus-visible:ring-2 focus-visible:ring-offset-1 active:scale-[0.98]"
+					className="m3-state-layer m3-spring-fast text-on-surface focus-visible:ring-primary/60 focus-visible:ring-offset-shell inline-flex min-w-0 items-center rounded-full px-3.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-offset-1 active:scale-[0.98]"
 				>
-					<span className="relative flex size-8 shrink-0 items-center justify-center">
-						<M3CloverShape className="text-primary-container m3-spring-fast size-8 group-hover/brand:rotate-12" />
-						<GameControllerIcon
-							weight="fill"
-							className="text-on-primary-container pointer-events-none absolute size-4"
-						/>
-					</span>
-					<span className="font-display text-on-surface truncate text-[17px] leading-snug font-bold tracking-tight">
+					<span className="font-display text-on-surface truncate text-[18px] leading-snug font-bold tracking-tight">
 						Cozynet
 					</span>
 				</Link>

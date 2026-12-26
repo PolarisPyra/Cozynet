@@ -1,11 +1,12 @@
-import { useId, useRef } from "react"
+import { useId } from "react"
 
 import { ArrowCounterClockwiseIcon, InfoIcon, WarningCircleIcon } from "@/components/icons"
 
 import { Button } from "@/components/primitives/button"
 import { Input } from "@/components/primitives/input"
-import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
+import { RadioIndicator } from "@/components/primitives/radio-indicator"
 import { Switch } from "@/components/primitives/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/primitives/tabs"
 import { cn } from "@/app/shared/utils"
 
 import type {
@@ -52,20 +53,20 @@ function PatchMetaCallouts({
 	return (
 		<div className="mt-2 flex flex-col gap-1.5">
 			{tooltip && (
-				<p className="text-on-surface-variant flex items-start gap-1.5 text-xs leading-relaxed">
-					<InfoIcon className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+				<div className="bg-tone-info text-on-tone-info inline-flex w-fit max-w-full items-center gap-1.5 rounded-[12px] px-2.5 py-1 text-xs leading-snug font-medium">
+					<InfoIcon weight="bold" className="size-3.5 shrink-0" />
 					<span>{tooltip}</span>
-				</p>
+				</div>
 			)}
 			{danger && (
-				<div className="bg-error-container/80 text-on-error-container inline-flex w-fit max-w-full items-start gap-1.5 rounded-[12px] px-2.5 py-1 text-xs font-medium">
-					<WarningCircleIcon weight="bold" className="mt-0.5 size-3.5 shrink-0" />
+				<div className="bg-tone-warning text-on-tone-warning inline-flex w-fit max-w-full items-center gap-1.5 rounded-[12px] px-2.5 py-1 text-xs leading-snug font-medium">
+					<WarningCircleIcon weight="bold" className="size-3.5 shrink-0" />
 					<span>{danger}</span>
 				</div>
 			)}
 			{invalidError && (
-				<div className="bg-error-container text-on-error-container inline-flex w-fit max-w-full items-start gap-1.5 rounded-[12px] px-2.5 py-1 text-xs font-semibold">
-					<WarningCircleIcon weight="bold" className="mt-0.5 size-3.5 shrink-0" />
+				<div className="bg-error-container text-on-error-container inline-flex w-fit max-w-full items-center gap-1.5 rounded-[12px] px-2.5 py-1 text-xs leading-snug font-semibold">
+					<WarningCircleIcon weight="bold" className="size-3.5 shrink-0" />
 					<span>{invalidError}</span>
 				</div>
 			)}
@@ -75,7 +76,7 @@ function PatchMetaCallouts({
 
 function ModifiedChip() {
 	return (
-		<span className="bg-primary/15 text-primary shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase">
+		<span className="bg-tone-accent text-on-tone-accent inline-flex h-5 shrink-0 items-center justify-center rounded-full px-2 text-[10px] leading-none font-bold tracking-wide uppercase">
 			Modified
 		</span>
 	)
@@ -101,22 +102,29 @@ function StandardPatchCard({
 		<label
 			htmlFor={id}
 			className={cn(
-				"m3-spring-fast flex cursor-pointer items-start justify-between gap-4 rounded-[20px] px-4 py-3.5 select-none",
+				"m3-state-layer m3-effects-fast flex cursor-pointer items-start justify-between gap-4 rounded-[16px] px-4 py-3.5 select-none",
 				enabled
-					? "bg-surface-container-high"
-					: "bg-surface-container hover:bg-surface-container-high/80",
-				modified && "ring-1 ring-primary/40",
-				invalidError && "ring-1 ring-error/60"
+					? "bg-success-container text-on-success-container"
+					: "bg-surface-container-low text-on-surface hover:bg-surface-container-high/70",
+				modified && "ring-primary/50 ring-1",
+				invalidError && "ring-error/70 ring-1"
 			)}
 		>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-wrap items-center gap-2">
-					<span className="text-on-surface text-sm font-semibold leading-snug">{mod.name}</span>
+					<span
+						className={cn(
+							"text-sm leading-snug font-semibold",
+							enabled ? "text-on-success-container" : "text-on-surface"
+						)}
+					>
+						{mod.name}
+					</span>
 					{modified && <ModifiedChip />}
 				</div>
 				<PatchMetaCallouts tooltip={mod.tooltip} danger={mod.danger} invalidError={invalidError} />
 			</div>
-			<div className="pt-0.5">
+			<div className="shrink-0 pt-0.5">
 				<Switch id={id} checked={enabled} onCheckedChange={onChange} />
 			</div>
 		</label>
@@ -137,19 +145,27 @@ function UnionPatchCard({
 	onChange: (index: number) => void
 }) {
 	const invalidError = validation && !validation.valid ? validation.error : undefined
+	const isActive = selectedIndex !== 0
 
 	return (
 		<div
 			className={cn(
-				"m3-spring-fast bg-surface-container flex flex-col gap-3 rounded-[20px] p-4",
-				selectedIndex !== 0 && "bg-surface-container-high",
-				modified && "ring-1 ring-primary/40",
-				invalidError && "ring-1 ring-error/60"
+				"m3-effects-fast flex flex-col gap-3 rounded-[16px] p-4",
+				isActive ? "bg-success-container text-on-success-container" : "bg-surface-container-low text-on-surface",
+				modified && "ring-primary/50 ring-1",
+				invalidError && "ring-error/70 ring-1"
 			)}
 		>
 			<div className="min-w-0">
 				<div className="flex flex-wrap items-center gap-2">
-					<span className="text-on-surface text-sm font-semibold">{mod.name}</span>
+					<span
+						className={cn(
+							"text-sm leading-snug font-semibold",
+							isActive ? "text-on-success-container" : "text-on-surface"
+						)}
+					>
+						{mod.name}
+					</span>
 					{modified && <ModifiedChip />}
 				</div>
 				<PatchMetaCallouts tooltip={mod.tooltip} danger={mod.danger} invalidError={invalidError} />
@@ -162,6 +178,7 @@ function UnionPatchCard({
 			>
 				{mod.patches.map((option, idx) => {
 					const selected = selectedIndex === idx
+					const selectedActive = selected && idx !== 0
 					return (
 						<button
 							key={`${option.name}-${idx}`}
@@ -170,29 +187,33 @@ function UnionPatchCard({
 							aria-checked={selected}
 							onClick={() => onChange(idx)}
 							className={cn(
-								"m3-spring-fast flex cursor-pointer flex-col items-start gap-1 rounded-[16px] px-3.5 py-2.5 text-left outline-none",
-								selected
-									? "bg-secondary-container text-on-secondary-container"
-									: "bg-surface-container-low/80 text-on-surface hover:bg-surface-container-highest"
+								"group/menu-item m3-state-layer m3-effects-fast focus-visible:ring-primary/60 flex cursor-pointer flex-col items-start gap-1.5 rounded-[14px] px-3.5 py-2.5 text-left outline-none focus-visible:ring-2",
+								selectedActive
+									? "bg-tone-success text-on-tone-success"
+									: selected
+										? "bg-secondary-container text-on-secondary-container"
+										: "bg-surface-container text-on-surface hover:bg-surface-container-highest"
 							)}
 						>
 							<div className="flex w-full items-center gap-2.5">
-								<span
-									className={cn(
-										"flex size-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-										selected ? "border-on-secondary-container" : "border-outline"
-									)}
-								>
-									{selected && <span className="bg-on-secondary-container size-2 rounded-full" />}
-								</span>
-								<span className="min-w-0 flex-1 text-xs font-semibold leading-snug">{option.name}</span>
+								<RadioIndicator
+									selected={selected}
+									className={
+										selectedActive
+											? "text-on-tone-success"
+											: selected
+												? "text-on-secondary-container"
+												: undefined
+									}
+								/>
+								<span className="min-w-0 flex-1 text-xs leading-snug font-semibold">{option.name}</span>
 								{idx === 0 && (
 									<span
 										className={cn(
-											"shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+											"inline-flex h-5 shrink-0 items-center justify-center rounded-full px-2 text-[10px] leading-none font-semibold",
 											selected
-												? "bg-on-secondary-container/15 text-on-secondary-container"
-												: "bg-surface-container-high text-on-surface-variant"
+												? "bg-primary-container text-on-primary-container"
+												: "bg-surface-container-highest text-on-surface-variant"
 										)}
 									>
 										Default
@@ -202,15 +223,19 @@ function UnionPatchCard({
 							{option.tooltip && (
 								<span
 									className={cn(
-										"pl-6.5 text-[11px] leading-snug",
-										selected ? "text-on-secondary-container/80" : "text-on-surface-variant"
+										"pl-7 text-[11px] leading-snug",
+										selectedActive
+											? "text-on-tone-success/85"
+											: selected
+												? "text-on-secondary-container/85"
+												: "text-on-surface-variant"
 									)}
 								>
 									{option.tooltip}
 								</span>
 							)}
 							{option.danger && (
-								<span className="bg-error-container text-on-error-container ml-6.5 rounded-md px-2 py-0.5 text-[11px] font-medium">
+								<span className="bg-tone-warning text-on-tone-warning ml-7 rounded-[8px] px-2 py-0.5 text-[11px] leading-snug font-medium">
 									{option.danger}
 								</span>
 							)}
@@ -240,6 +265,7 @@ function NumberPatchCard({
 	const rangeError = validateNumberRange(mod, value)
 	const defaultVal = mod.type === "multiNumber" ? mod.defaultValue : undefined
 	const isAtDefault = defaultVal !== undefined && value.trim() === String(defaultVal)
+	const isActive = (defaultVal !== undefined && !isAtDefault) || modified
 
 	const rangeLabel =
 		mod.min !== undefined && mod.max !== undefined
@@ -253,18 +279,25 @@ function NumberPatchCard({
 	return (
 		<div
 			className={cn(
-				"m3-spring-fast bg-surface-container flex flex-col gap-3 rounded-[20px] p-4 sm:flex-row sm:items-start sm:justify-between",
-				modified && "bg-surface-container-high ring-1 ring-primary/40",
-				(invalidError || rangeError) && "ring-1 ring-error/60"
+				"m3-effects-fast flex flex-col gap-3 rounded-[16px] p-4 sm:flex-row sm:items-start sm:justify-between",
+				isActive ? "bg-success-container text-on-success-container" : "bg-surface-container-low text-on-surface",
+				modified && "ring-primary/50 ring-1",
+				(invalidError || rangeError) && "ring-error/70 ring-1"
 			)}
 		>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-wrap items-center gap-2">
-					<label htmlFor={id} className="text-on-surface text-sm font-semibold">
+					<label
+						htmlFor={id}
+						className={cn(
+							"text-sm leading-snug font-semibold",
+							isActive ? "text-on-success-container" : "text-on-surface"
+						)}
+					>
 						{mod.name}
 					</label>
 					{rangeLabel && (
-						<span className="bg-surface-container-low text-on-surface-variant rounded-full px-2 py-0.5 font-mono text-[11px] font-medium">
+						<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 items-center justify-center rounded-full px-2.5 font-mono text-[11px] leading-none font-medium tabular-nums">
 							{rangeLabel}
 						</span>
 					)}
@@ -283,8 +316,8 @@ function NumberPatchCard({
 						onClick={() => onChange(String(defaultVal))}
 						className="h-9 px-3 text-xs"
 					>
-						<ArrowCounterClockwiseIcon className="size-3.5" />
-						Default ({defaultVal})
+						<ArrowCounterClockwiseIcon className="size-3.5 shrink-0" />
+						<span className="leading-none">Default ({defaultVal})</span>
 					</Button>
 				)}
 				<Input
@@ -295,7 +328,7 @@ function NumberPatchCard({
 					max={mod.max}
 					value={value}
 					onChange={e => onChange(e.target.value)}
-					className="h-9 w-28 rounded-[12px] text-right font-mono text-xs font-semibold"
+					className="h-9 w-28 rounded-[14px] text-right font-mono text-xs font-semibold tabular-nums"
 				/>
 			</div>
 		</div>
@@ -318,7 +351,6 @@ function HexPatchCard({
 	onChange: (mode: "default" | "custom", hex: string) => void
 }) {
 	const id = useId()
-	const tabsRef = useRef<HTMLDivElement>(null)
 	const defaultHex = bytesToHex(mod.off)
 	const defaultAscii = tryDecodeAscii(mod.off)
 	const expectedHexLen = mod.off.length * 2
@@ -326,20 +358,29 @@ function HexPatchCard({
 	const hexValid = mode === "default" || (/^[0-9a-fA-F]+$/.test(cleaned) && cleaned.length === expectedHexLen)
 	const invalidError = validation && !validation.valid ? validation.error : undefined
 
+	const isActive = mode === "custom"
+
 	return (
 		<div
 			className={cn(
-				"m3-spring-fast bg-surface-container flex flex-col gap-3 rounded-[20px] p-4",
-				mode === "custom" && "bg-surface-container-high",
-				modified && "ring-1 ring-primary/40",
-				(invalidError || !hexValid) && "ring-1 ring-error/60"
+				"m3-effects-fast flex flex-col gap-3 rounded-[16px] p-4",
+				isActive ? "bg-success-container text-on-success-container" : "bg-surface-container-low text-on-surface",
+				modified && "ring-primary/50 ring-1",
+				(invalidError || !hexValid) && "ring-error/70 ring-1"
 			)}
 		>
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-wrap items-center gap-2">
-						<span className="text-on-surface text-sm font-semibold">{mod.name}</span>
-						<span className="bg-surface-container-low text-on-surface-variant rounded-full px-2 py-0.5 font-mono text-[11px] font-medium">
+						<span
+							className={cn(
+								"text-sm leading-snug font-semibold",
+								isActive ? "text-on-success-container" : "text-on-surface"
+							)}
+						>
+							{mod.name}
+						</span>
+						<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 items-center justify-center rounded-full px-2.5 font-mono text-[11px] leading-none font-medium tabular-nums">
 							{mod.off.length} bytes
 						</span>
 						{modified && <ModifiedChip />}
@@ -347,57 +388,51 @@ function HexPatchCard({
 					<PatchMetaCallouts tooltip={mod.tooltip} danger={mod.danger} invalidError={invalidError} />
 				</div>
 
-				<div
-					ref={tabsRef}
-					role="tablist"
-					aria-label={`${mod.name} mode`}
-					className="bg-surface-container-low relative inline-flex shrink-0 items-center gap-1 rounded-full p-1"
+				<Tabs
+					value={mode}
+					onValueChange={next => {
+						const nextMode = next === "custom" ? "custom" : "default"
+						onChange(nextMode, nextMode === "custom" && !hex ? defaultHex : hex)
+					}}
+					className="shrink-0 gap-0"
 				>
-					<SlidingIndicator containerRef={tabsRef} activeKey={mode} />
-					{(["default", "custom"] as const).map(tab => {
-						const active = mode === tab
-						return (
-							<button
-								key={tab}
-								type="button"
-								role="tab"
-								aria-selected={active}
-								onClick={() => onChange(tab, tab === "custom" && !hex ? defaultHex : hex)}
-								className={cn(
-									"relative z-10 inline-flex h-7 cursor-pointer items-center rounded-full px-3 text-xs font-semibold capitalize transition-colors select-none outline-none",
-									active ? "text-on-primary" : "text-on-surface-variant hover:text-on-surface"
-								)}
-							>
-								{tab}
-							</button>
-						)
-					})}
-				</div>
+					<TabsList
+						aria-label={`${mod.name} mode`}
+						className="bg-surface-container inline-grid h-9 grid-cols-2"
+					>
+						<TabsTrigger value="default" className="w-full px-3 text-xs">
+							Default
+						</TabsTrigger>
+						<TabsTrigger value="custom" className="w-full px-3 text-xs">
+							Custom
+						</TabsTrigger>
+					</TabsList>
+				</Tabs>
 			</div>
 
 			{mode === "default" ? (
-				<div className="bg-surface-container-low/80 flex flex-wrap items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-xs">
+				<div className="bg-surface-container flex flex-wrap items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-xs">
 					<span className="text-on-surface-variant font-medium">Default bytes</span>
 					<div className="flex flex-wrap items-center gap-2">
 						{defaultAscii && (
-							<span className="bg-surface-container-high text-on-surface rounded-md px-2 py-0.5 font-mono text-[11px]">
+							<span className="bg-surface-container-highest text-on-surface inline-flex h-5 items-center justify-center rounded-full px-2.5 font-mono text-[11px] leading-none">
 								&quot;{defaultAscii}&quot;
 							</span>
 						)}
-						<code className="text-on-surface font-mono text-xs">{defaultHex}</code>
+						<code className="text-on-surface font-mono text-xs tabular-nums">{defaultHex}</code>
 					</div>
 				</div>
 			) : (
 				<div className="space-y-1.5">
 					<div className="flex items-center justify-between gap-2">
-						<label htmlFor={id} className="text-on-surface-variant text-xs font-semibold">
+						<label htmlFor={id} className="text-on-success-container/85 text-xs font-medium">
 							Custom {mod.off.length}-byte hex value
 						</label>
 						<span
 							className={cn(
-								"font-mono text-[11px] font-semibold",
+								"font-mono text-[11px] font-semibold tabular-nums",
 								cleaned.length === expectedHexLen && /^[0-9a-fA-F]*$/.test(cleaned)
-									? "text-primary"
+									? "text-on-success-container/85"
 									: "text-error"
 							)}
 						>
@@ -411,7 +446,7 @@ function HexPatchCard({
 						onChange={e => onChange("custom", e.target.value.toUpperCase())}
 						placeholder={defaultHex}
 						spellCheck={false}
-						className="h-9 rounded-[12px] font-mono text-xs uppercase"
+						className="h-9 rounded-[14px] font-mono text-xs uppercase tabular-nums"
 					/>
 					{!hexValid && (
 						<p className="text-error text-xs font-medium">
@@ -471,7 +506,7 @@ export function PatchCard({ mod, value, validation, modified, onChange }: PatchC
 				<HexPatchCard
 					mod={mod}
 					mode={value.type === "hex" ? value.mode : "default"}
-					hex={value.type === "hex" ? value.hex : bytesToHex(mod.off)}
+					hex={value.type === "hex" ? value.hex : ""}
 					validation={validation}
 					modified={modified}
 					onChange={(mode, hex) => onChange({ type: "hex", mode, hex })}

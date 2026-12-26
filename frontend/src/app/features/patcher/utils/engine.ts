@@ -4,6 +4,7 @@ import type {
 	NumberModDef,
 	PatchModDef,
 	PatchModValue,
+	PatcherContainerDef,
 	PatcherValidationResult,
 	PatcherVersionDef
 } from "../types"
@@ -550,4 +551,64 @@ export function downloadPatchedBinary(bytes: Uint8Array, filename: string): void
 	link.click()
 	document.body.removeChild(link)
 	URL.revokeObjectURL(url)
+}
+
+export interface ContainerSessionState {
+	fileName: string
+	fileSize: number
+	buffer: Uint8Array
+	crackProofError?: string
+	validations: PatcherValidationResult[]
+	selectedPatcherIndex: number | null
+	forcedLoad: boolean
+	values: PatchModValue[]
+	initialValues: PatchModValue[]
+}
+
+export function buildSessionForContainer(
+	container: PatcherContainerDef,
+	fileName: string,
+	buffer: Uint8Array,
+	validations: PatcherValidationResult[],
+	crackProofError?: string
+): ContainerSessionState {
+	if (crackProofError) {
+		return {
+			fileName,
+			fileSize: buffer.length,
+			buffer,
+			crackProofError,
+			validations: [],
+			selectedPatcherIndex: null,
+			forcedLoad: false,
+			values: [],
+			initialValues: []
+		}
+	}
+
+	const matchedIdx = validations.findIndex(v => v.isFullMatch)
+	if (matchedIdx >= 0) {
+		const initial = readPatchValues(container.patchers[matchedIdx], buffer)
+		return {
+			fileName,
+			fileSize: buffer.length,
+			buffer,
+			validations,
+			selectedPatcherIndex: matchedIdx,
+			forcedLoad: false,
+			values: initial.map(v => ({ ...v })),
+			initialValues: initial
+		}
+	}
+
+	return {
+		fileName,
+		fileSize: buffer.length,
+		buffer,
+		validations,
+		selectedPatcherIndex: null,
+		forcedLoad: false,
+		values: [],
+		initialValues: []
+	}
 }

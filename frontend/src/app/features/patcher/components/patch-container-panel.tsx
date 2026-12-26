@@ -3,7 +3,6 @@ import { type ChangeEvent, type DragEvent, useMemo, useRef, useState } from "rea
 import {
 	ArrowCounterClockwiseIcon,
 	CaretDownIcon,
-	CheckCircleIcon,
 	DownloadSimpleIcon,
 	FileCodeIcon,
 	MagnifyingGlassIcon,
@@ -15,31 +14,19 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/primitives/button"
 import { Input } from "@/components/primitives/input"
-import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
+import { Tabs, TabsList, TabsTrigger } from "@/components/primitives/tabs"
 import { cn } from "@/app/shared/utils"
 
-import type { PatchModValue, PatcherContainerDef, PatcherValidationResult } from "../types"
+import type { PatchModValue, PatcherContainerDef } from "../types"
 import {
+	type ContainerSessionState,
 	applyPatchValues,
 	downloadPatchedBinary,
 	formatBytes,
 	isModActive,
-	isModValueModified,
-	readPatchValues
+	isModValueModified
 } from "../utils/engine"
 import { PatchCard } from "./patch-controls"
-
-export interface ContainerSessionState {
-	fileName: string
-	fileSize: number
-	buffer: Uint8Array
-	crackProofError?: string
-	validations: PatcherValidationResult[]
-	selectedPatcherIndex: number | null
-	forcedLoad: boolean
-	values: PatchModValue[]
-	initialValues: PatchModValue[]
-}
 
 type PatchFilter = "all" | "active" | "modified"
 
@@ -63,10 +50,10 @@ export function PatchContainerPanel({
 	onClear
 }: PatchContainerPanelProps) {
 	const fileInputRef = useRef<HTMLInputElement>(null)
-	const filterTabsRef = useRef<HTMLDivElement>(null)
 
 	const [isDragging, setIsDragging] = useState(false)
 	const [expandedVersions, setExpandedVersions] = useState<Set<number>>(() => new Set())
+	const [showVersionsWhenLoaded, setShowVersionsWhenLoaded] = useState(false)
 	const [patchSearch, setPatchSearch] = useState("")
 	const [patchFilter, setPatchFilter] = useState<PatchFilter>("all")
 
@@ -158,332 +145,473 @@ export function PatchContainerPanel({
 	const targetTitle = container.filenames.join(", ")
 	const hasNoFullMatch =
 		session !== null && !session.crackProofError && session.selectedPatcherIndex === null
+	const hasActiveFilters = patchFilter !== "all" || patchSearch.trim().length > 0
 
-	return (
-		<div className="flex w-full flex-col gap-4">
-			{/* Top Section: File Loader + Supported Versions */}
-			<section className="bg-surface-container-low flex w-full flex-col gap-4 rounded-[24px] p-5">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex flex-wrap items-center gap-2">
-						<span className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
-							Target File
-						</span>
-						<span className="bg-surface-container-high text-on-surface rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold">
-							{targetTitle}
-						</span>
+	const versionsList = (
+		<div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+			{container.patchers.map((patcher, idx) => {
+				const expanded = expandedVersions.has(idx)
+				const validation = session && !session.crackProofError ? session.validations[idx] : undefined
+				const isSelected = session?.selectedPatcherIndex === idx
+
+				return (
+					<div
+						key={`${patcher.filename}-${patcher.description}-${idx}`}
+						className={cn(
+							"m3-effects-fast rounded-[22px] p-2",
+							isSelected
+								? "bg-surface-container-high ring-primary/50 ring-1"
+								: "bg-surface-container-low"
+						)}
+					>
+						<div className="flex items-center justify-between gap-2">
+							<button
+								type="button"
+								onClick={() => togglePreview(idx)}
+								aria-expanded={expanded}
+								className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 pl-2.5 text-left outline-none"
+							>
+								<CaretDownIcon
+									weight="bold"
+									className={cn(
+										"text-on-surface-variant size-3.5 shrink-0 transition-transform duration-200",
+										!expanded && "-rotate-90"
+									)}
+								/>
+								<span className="text-on-surface truncate text-xs leading-snug font-semibold">
+									{patcher.description}
+								</span>
+							</button>
+
+							<div className="flex shrink-0 items-center gap-1.5">
+								{validation && (
+									<span
+										className={cn(
+											"inline-flex h-7 items-center justify-center rounded-full px-3 font-mono text-[11px] leading-none font-semibold tabular-nums",
+											validation.isFullMatch
+												? "bg-tone-success text-on-tone-success"
+												: "bg-surface-container-highest text-on-surface-variant"
+										)}
+									>
+										{validation.validCount}/{validation.totalCount} ({validation.matchPercent.toFixed(0)}%)
+									</span>
+								)}
+
+								{hasNoFullMatch && (
+									<Button
+										type="button"
+										variant="tonal"
+										size="sm"
+										onClick={() => onForceLoad(idx)}
+										className="h-7 rounded-full px-3 text-[11px]"
+									>
+										<span className="leading-none">Force Load</span>
+									</Button>
+								)}
+
+								<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-7 shrink-0 items-center justify-center rounded-full px-3.5 font-mono text-[11px] leading-none font-semibold tabular-nums">
+									{patcher.mods.length} {patcher.mods.length === 1 ? "patch" : "patches"}
+								</span>
+							</div>
+						</div>
+
+						<div
+							className={cn(
+								"grid transition-[grid-template-rows] duration-200 ease-out",
+								expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+							)}
+						>
+							<div className="overflow-hidden">
+								<ul className="border-outline-variant/40 mt-2 space-y-1 border-t px-2.5 pt-2.5 pb-1.5 pl-7 text-xs">
+									{patcher.mods.map((mod, mIdx) => (
+										<li
+											key={`${mod.name}-${mIdx}`}
+											className="text-on-surface-variant list-disc leading-snug"
+										>
+											{mod.name}
+										</li>
+									))}
+								</ul>
+							</div>
+						</div>
 					</div>
-					{session && (
-						<div className="flex items-center gap-2">
+				)
+			})}
+		</div>
+	)
+
+	// Stage 1: No active patcher loaded yet -> centered dropzone + supported versions below
+	if (!activePatcher || !session) {
+		return (
+			<div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3.5">
+				<input ref={fileInputRef} type="file" onChange={handleFileChange} className="hidden" />
+
+				<section className="bg-surface-container flex shrink-0 flex-col gap-3.5 rounded-[24px] p-5">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<div className="flex min-w-0 flex-wrap items-center gap-2">
+							<h2 className="font-display text-on-surface text-base leading-tight font-semibold">
+								Target File
+							</h2>
+							<span className="bg-surface-container-highest text-on-surface inline-flex h-6 max-w-full items-center justify-center rounded-full px-2.5 font-mono text-[11px] font-semibold">
+								<span className="truncate leading-snug">{targetTitle}</span>
+							</span>
+						</div>
+						{session && (
+							<div className="flex shrink-0 items-center gap-1.5">
+								<Button
+									type="button"
+									variant="tonal"
+									size="sm"
+									onClick={() => fileInputRef.current?.click()}
+									className="h-8 px-3 text-xs"
+								>
+									<UploadSimpleIcon className="size-3.5 shrink-0" />
+									<span className="leading-none">Replace</span>
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={onClear}
+									className="h-8 px-2.5 text-xs"
+								>
+									<XIcon className="size-3.5 shrink-0" />
+									<span className="leading-none">Clear</span>
+								</Button>
+							</div>
+						)}
+					</div>
+
+					{!session ? (
+						<div
+							role="button"
+							tabIndex={0}
+							onClick={() => fileInputRef.current?.click()}
+							onKeyDown={e => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault()
+									fileInputRef.current?.click()
+								}
+							}}
+							onDragOver={handleDragOver}
+							onDragLeave={handleDragLeave}
+							onDrop={handleDrop}
+							className={cn(
+								"m3-state-layer m3-effects-fast focus-visible:ring-primary/60 flex cursor-pointer flex-col items-center justify-center gap-3.5 rounded-[20px] border-2 border-dashed px-6 py-10 text-center outline-none focus-visible:ring-2",
+								isDragging
+									? "border-primary bg-primary-container text-on-primary-container"
+									: "border-outline-variant/80 bg-surface-container-low hover:border-primary/60 hover:bg-surface-container-high"
+							)}
+						>
+							<div
+								className={cn(
+									"m3-effects-fast flex size-14 items-center justify-center rounded-[18px]",
+									isDragging
+										? "bg-primary text-on-primary"
+										: "bg-primary-container text-on-primary-container"
+								)}
+							>
+								<UploadSimpleIcon className="size-7 shrink-0" />
+							</div>
+							<div className="space-y-1">
+								<p className="font-display text-base leading-snug font-semibold">
+									Drop <span className="font-mono">{targetTitle}</span> here
+								</p>
+								<p
+									className={cn(
+										"text-xs leading-relaxed",
+										isDragging ? "text-on-primary-container/85" : "text-on-surface-variant"
+									)}
+								>
+									Patching runs locally in your browser. Files never leave your device.
+								</p>
+							</div>
 							<Button
 								type="button"
 								variant="tonal"
 								size="sm"
-								onClick={() => fileInputRef.current?.click()}
-								className="h-8 px-3 text-xs"
+								onClick={e => {
+									e.stopPropagation()
+									fileInputRef.current?.click()
+								}}
+								className="h-9 px-4 text-xs"
 							>
-								<UploadSimpleIcon className="size-3.5" />
-								Replace File
+								<UploadSimpleIcon className="size-4 shrink-0" />
+								<span className="leading-none">Choose File</span>
 							</Button>
+						</div>
+					) : (
+						<div
+							onDragOver={handleDragOver}
+							onDragLeave={handleDragLeave}
+							onDrop={handleDrop}
+							className={cn(
+								"m3-effects-fast flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-3.5",
+								isDragging
+									? "bg-primary-container text-on-primary-container ring-primary ring-2"
+									: "bg-surface-container-low"
+							)}
+						>
+							<div className="flex min-w-0 items-center gap-3">
+								<div
+									className={cn(
+										"flex size-10 shrink-0 items-center justify-center rounded-[14px]",
+										session.crackProofError
+											? "bg-error-container text-on-error-container"
+											: "bg-tone-warning text-on-tone-warning"
+									)}
+								>
+									<WarningCircleIcon className="size-5 shrink-0" />
+								</div>
+								<div className="min-w-0">
+									<div className="flex flex-wrap items-baseline gap-2">
+										<span className="text-on-surface truncate font-mono text-sm leading-snug font-bold">
+											{session.fileName}
+										</span>
+										<span className="text-on-surface-variant font-mono text-xs leading-none tabular-nums">
+											{formatBytes(session.fileSize)}
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+					)}
+
+					{session?.crackProofError && (
+						<div className="bg-error-container text-on-error-container flex items-center gap-2.5 rounded-[16px] px-4 py-3 text-xs leading-snug font-medium">
+							<WarningCircleIcon weight="bold" className="size-4 shrink-0" />
+							<span>{session.crackProofError}</span>
+						</div>
+					)}
+
+					{hasNoFullMatch && (
+						<div className="bg-tone-warning text-on-tone-warning flex items-center gap-2.5 rounded-[16px] px-4 py-3 text-xs leading-snug font-medium">
+							<WarningCircleIcon weight="bold" className="size-4 shrink-0" />
+							<span>
+								No version definition was a 100% match for this file. Check the match percentages below and use
+								Force Load if you still want to inspect or patch it.
+							</span>
+						</div>
+					)}
+				</section>
+
+				<section className="bg-surface-container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
+					<div className="border-outline-variant/50 flex shrink-0 items-center justify-between gap-2 border-b px-5 py-3.5">
+						<div className="flex items-center gap-2">
+							<h2 className="font-display text-on-surface text-sm leading-tight font-semibold">
+								Supported Versions
+							</h2>
+							<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 font-mono text-[11px] leading-none font-semibold tabular-nums">
+								{container.patchers.length}
+							</span>
+						</div>
+						<span className="text-on-surface-variant text-[11px]">Click a version to preview patches</span>
+					</div>
+
+					<div className="min-h-0 flex-1 overflow-y-auto p-4">{versionsList}</div>
+				</section>
+			</div>
+		)
+	}
+
+	// Stage 2: Loaded file -> compact header bar + centered scrollable patches list + anchored dock
+	return (
+		<div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3.5">
+			<input ref={fileInputRef} type="file" onChange={handleFileChange} className="hidden" />
+
+			{/* Compact Loaded File Bar (also accepts drag-and-drop to replace) */}
+			<section
+				onDragOver={handleDragOver}
+				onDragLeave={handleDragLeave}
+				onDrop={handleDrop}
+				className={cn(
+					"m3-effects-fast flex shrink-0 flex-col gap-3 rounded-[24px] px-5 py-3.5",
+					isDragging
+						? "bg-primary-container text-on-primary-container ring-primary ring-2"
+						: "bg-surface-container"
+				)}
+			>
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="flex min-w-0 items-center gap-3">
+						<div
+							className={cn(
+								"flex size-10 shrink-0 items-center justify-center rounded-[14px]",
+								activeValidation?.isFullMatch
+									? "bg-tone-success text-on-tone-success"
+									: "bg-tone-warning text-on-tone-warning"
+							)}
+						>
+							{activeValidation?.isFullMatch ? (
+								<FileCodeIcon className="size-5 shrink-0" />
+							) : (
+								<WarningCircleIcon className="size-5 shrink-0" />
+							)}
+						</div>
+
+						<div className="min-w-0">
+							<div className="flex flex-wrap items-baseline gap-2">
+								<span className="text-on-surface truncate font-mono text-sm leading-snug font-bold">
+									{session.fileName}
+								</span>
+								<span className="text-on-surface-variant font-mono text-xs leading-none tabular-nums">
+									{formatBytes(session.fileSize)}
+								</span>
+								{session.forcedLoad && (
+									<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 self-center items-center justify-center rounded-full px-2.5 text-[11px] leading-none font-semibold">
+										Forced Load
+									</span>
+								)}
+							</div>
+							{activeValidation && (
+								<p className="text-on-surface-variant mt-0.5 text-xs leading-snug tabular-nums">
+									<span className="text-on-surface font-semibold">{activePatcher.description}</span>
+									{" · "}
+									{activeValidation.validCount}/{activeValidation.totalCount} patches matched (
+									{activeValidation.matchPercent.toFixed(activeValidation.isFullMatch ? 0 : 1)}%)
+								</p>
+							)}
+						</div>
+					</div>
+
+					<div className="flex shrink-0 flex-wrap items-center gap-1.5">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowVersionsWhenLoaded(prev => !prev)}
+							className="h-8 px-3 text-xs"
+						>
+							<CaretDownIcon
+								weight="bold"
+								className={cn(
+									"size-3.5 shrink-0 transition-transform duration-200",
+									!showVersionsWhenLoaded && "-rotate-90"
+								)}
+							/>
+							<span className="leading-none">Versions ({container.patchers.length})</span>
+						</Button>
+						<Button
+							type="button"
+							variant="tonal"
+							size="sm"
+							onClick={() => fileInputRef.current?.click()}
+							className="h-8 px-3 text-xs"
+						>
+							<UploadSimpleIcon className="size-3.5 shrink-0" />
+							<span className="leading-none">Replace</span>
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onClear}
+							className="h-8 px-2.5 text-xs"
+						>
+							<XIcon className="size-3.5 shrink-0" />
+							<span className="leading-none">Clear</span>
+						</Button>
+					</div>
+				</div>
+
+				{showVersionsWhenLoaded && (
+					<div className="border-outline-variant/50 max-h-56 overflow-y-auto border-t pt-3">
+						{versionsList}
+					</div>
+				)}
+			</section>
+
+			{/* Centered Patches List + Anchored Action Dock */}
+			<section className="bg-surface-container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
+				<div className="border-outline-variant/50 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+					<div className="flex flex-wrap items-center gap-2">
+						<h2 className="font-display text-on-surface text-base leading-tight font-semibold">Patches</h2>
+						<span
+							className={cn(
+								"inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] leading-none font-semibold tabular-nums",
+								stats.activeCount > 0
+									? "bg-tone-success text-on-tone-success"
+									: "bg-surface-container-highest text-on-surface-variant"
+							)}
+						>
+							{stats.activeCount} / {activePatcher.mods.length} active
+						</span>
+						{stats.modifiedCount > 0 && (
+							<span className="bg-tone-accent text-on-tone-accent inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] leading-none font-semibold tabular-nums">
+								{stats.modifiedCount} unsaved
+							</span>
+						)}
+					</div>
+
+					<div className="flex flex-wrap items-center gap-2">
+						<Tabs
+							value={patchFilter}
+							onValueChange={next => setPatchFilter(next as PatchFilter)}
+							className="shrink-0 gap-0"
+						>
+							<TabsList
+								aria-label="Filter patches"
+								className="bg-surface-container-low inline-grid h-9 grid-cols-3"
+							>
+								<TabsTrigger value="all" className="w-full px-3 text-xs">
+									All
+								</TabsTrigger>
+								<TabsTrigger value="active" className="w-full px-3 text-xs">
+									Active
+								</TabsTrigger>
+								<TabsTrigger value="modified" className="w-full px-3 text-xs">
+									Modified
+								</TabsTrigger>
+							</TabsList>
+						</Tabs>
+
+						{activePatcher.mods.length > 5 && (
+							<div className="relative w-full sm:w-52">
+								<MagnifyingGlassIcon className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-4 shrink-0 -translate-y-1/2" />
+								<Input
+									type="search"
+									value={patchSearch}
+									onChange={e => setPatchSearch(e.target.value)}
+									placeholder="Filter patches..."
+									className="h-9 rounded-full pl-9 text-xs"
+								/>
+							</div>
+						)}
+
+						{hasActiveFilters && (
 							<Button
 								type="button"
 								variant="ghost"
 								size="sm"
-								onClick={onClear}
-								className="h-8 px-2.5 text-xs"
+								onClick={() => {
+									setPatchFilter("all")
+									setPatchSearch("")
+								}}
+								className="h-9 px-3 text-xs"
 							>
-								<XIcon className="size-3.5" />
-								Clear
+								<span className="leading-none">Clear</span>
 							</Button>
-						</div>
-					)}
+						)}
+					</div>
 				</div>
 
-				<input
-					ref={fileInputRef}
-					type="file"
-					onChange={handleFileChange}
-					className="hidden"
-				/>
-
-				{!session ? (
-					<div
-						role="button"
-						tabIndex={0}
-						onClick={() => fileInputRef.current?.click()}
-						onKeyDown={e => {
-							if (e.key === "Enter" || e.key === " ") {
-								e.preventDefault()
-								fileInputRef.current?.click()
-							}
-						}}
-						onDragOver={handleDragOver}
-						onDragLeave={handleDragLeave}
-						onDrop={handleDrop}
-						className={cn(
-							"m3-spring-fast flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[20px] border-2 border-dashed px-6 py-10 text-center outline-none",
-							isDragging
-								? "border-primary bg-primary-container/25 scale-[1.005]"
-								: "border-outline-variant/60 bg-surface-container hover:border-primary/50 hover:bg-surface-container-high/80"
-						)}
-					>
-						<div
-							className={cn(
-								"m3-spring-fast flex size-12 items-center justify-center rounded-[16px]",
-								isDragging
-									? "bg-primary text-on-primary"
-									: "bg-primary-container text-on-primary-container"
-							)}
-						>
-							<UploadSimpleIcon className="size-6" />
-						</div>
-						<div className="space-y-1">
-							<p className="font-display text-on-surface text-sm font-bold">
-								Drop <span className="font-mono">{targetTitle}</span> here or click to browse
-							</p>
-							<p className="text-on-surface-variant text-xs">
-								Patching runs locally in your browser. Files are never uploaded to a server.
-							</p>
-						</div>
-					</div>
-				) : (
-					<div
-						onDragOver={handleDragOver}
-						onDragLeave={handleDragLeave}
-						onDrop={handleDrop}
-						className={cn(
-							"m3-spring-fast bg-surface-container flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3.5",
-							isDragging && "ring-2 ring-primary bg-primary-container/20"
-						)}
-					>
-						<div className="flex min-w-0 items-center gap-3">
-							<div
-								className={cn(
-									"flex size-10 shrink-0 items-center justify-center rounded-[14px]",
-									session.crackProofError || hasNoFullMatch
-										? "bg-error-container text-on-error-container"
-										: "bg-secondary-container text-on-secondary-container"
-								)}
-							>
-								{session.crackProofError || hasNoFullMatch ? (
-									<WarningCircleIcon className="size-5" />
-								) : (
-									<FileCodeIcon className="size-5" />
-								)}
-							</div>
-							<div className="min-w-0">
-								<div className="flex flex-wrap items-center gap-2">
-									<span className="text-on-surface truncate font-mono text-sm font-bold">
-										{session.fileName}
-									</span>
-									<span className="text-on-surface-variant font-mono text-xs">
-										{formatBytes(session.fileSize)}
-									</span>
-								</div>
-								{activePatcher && activeValidation && (
-									<p className="text-on-surface-variant mt-0.5 text-xs">
-										Loaded version <span className="text-on-surface font-semibold">{activePatcher.description}</span>
-										{" · "}
-										{activeValidation.validCount}/{activeValidation.totalCount} patches matched (
-										{activeValidation.matchPercent.toFixed(activeValidation.isFullMatch ? 0 : 1)}%)
-										{session.forcedLoad && " (forced)"}
-									</p>
-								)}
-							</div>
-						</div>
-
-						{activePatcher && activeValidation && (
-							<span
-								className={cn(
-									"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-									activeValidation.isFullMatch
-										? "bg-secondary-container text-on-secondary-container"
-										: "bg-error-container text-on-error-container"
-								)}
-							>
-								{activeValidation.isFullMatch ? (
-									<CheckCircleIcon weight="bold" className="size-4" />
-								) : (
-									<WarningCircleIcon weight="bold" className="size-4" />
-								)}
-								{activeValidation.isFullMatch ? "Verified 100% match" : "Partial match"}
-							</span>
-						)}
-					</div>
-				)}
-
-				{session?.crackProofError && (
-					<div className="bg-error-container text-on-error-container flex items-start gap-2.5 rounded-[18px] px-4 py-3 text-sm font-medium">
-						<WarningCircleIcon weight="bold" className="mt-0.5 size-5 shrink-0" />
-						<span>{session.crackProofError}</span>
-					</div>
-				)}
-
-				{hasNoFullMatch && (
-					<div className="bg-error-container text-on-error-container flex items-start gap-2.5 rounded-[18px] px-4 py-3 text-sm font-medium">
-						<WarningCircleIcon weight="bold" className="mt-0.5 size-5 shrink-0" />
-						<span>
-							No version definition was a 100% match for this file. Check the match percentages below and use Force
-							Load if you still want to inspect or patch it.
-						</span>
-					</div>
-				)}
-
-				{/* Supported Versions list */}
-				<div className="space-y-2">
-					<div className="flex items-center justify-between gap-2 px-0.5">
-						<span className="text-on-surface-variant text-[11px] font-bold tracking-wider uppercase">
-							Supported Versions ({container.patchers.length})
-						</span>
-						<span className="text-on-surface-variant text-[11px]">Click a version to preview patches</span>
-					</div>
-
-					<div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-						{container.patchers.map((patcher, idx) => {
-							const expanded = expandedVersions.has(idx)
-							const validation = session && !session.crackProofError ? session.validations[idx] : undefined
-							const isSelected = session?.selectedPatcherIndex === idx
-
-							return (
-								<div
-									key={`${patcher.filename}-${patcher.description}-${idx}`}
-									className={cn(
-										"m3-spring-fast bg-surface-container rounded-[18px] p-3",
-										isSelected && "ring-1 ring-primary/45"
-									)}
-								>
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<button
-											type="button"
-											onClick={() => togglePreview(idx)}
-											className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left outline-none"
-										>
-											<CaretDownIcon
-												weight="bold"
-												className={cn(
-													"text-on-surface-variant size-3.5 shrink-0 transition-transform duration-200",
-													!expanded && "-rotate-90"
-												)}
-											/>
-											<span className="text-on-surface truncate text-xs font-bold">{patcher.description}</span>
-											<span className="bg-surface-container-low text-on-surface-variant shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">
-												{patcher.mods.length} {patcher.mods.length === 1 ? "patch" : "patches"}
-											</span>
-										</button>
-
-										<div className="flex shrink-0 items-center gap-2">
-											{validation && (
-												<span
-													className={cn(
-														"rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold",
-														validation.isFullMatch
-															? "bg-secondary-container text-on-secondary-container"
-															: "bg-surface-container-high text-on-surface-variant"
-													)}
-												>
-													{validation.validCount}/{validation.totalCount} ({validation.matchPercent.toFixed(0)}%)
-												</span>
-											)}
-
-											{hasNoFullMatch && (
-												<Button
-													type="button"
-													variant="tonal"
-													size="sm"
-													onClick={() => onForceLoad(idx)}
-													className="h-7 px-2.5 text-[11px]"
-												>
-													Force Load
-												</Button>
-											)}
-										</div>
-									</div>
-
-									{expanded && (
-										<ul className="border-outline-variant/30 mt-2.5 space-y-1 border-t pt-2.5 pl-5 text-xs">
-											{patcher.mods.map((mod, mIdx) => (
-												<li key={`${mod.name}-${mIdx}`} className="text-on-surface-variant list-disc leading-snug">
-													{mod.name}
-												</li>
-											))}
-										</ul>
-									)}
-								</div>
-							)
-						})}
-					</div>
-				</div>
-			</section>
-
-			{/* Bottom Section: Active Patch Controls */}
-			{activePatcher && session && (
-				<section className="bg-surface-container-low flex w-full flex-col gap-4 rounded-[24px] p-5">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div className="flex flex-wrap items-center gap-2">
-							<span className="text-on-surface-variant px-0.5 text-[11px] font-bold tracking-wider uppercase">
-								Patches
-							</span>
-							<span className="bg-surface-container text-on-surface-variant rounded-full px-2.5 py-0.5 text-xs font-semibold">
-								{stats.activeCount} active
-							</span>
-							{stats.modifiedCount > 0 && (
-								<span className="bg-primary/15 text-primary rounded-full px-2.5 py-0.5 text-xs font-semibold">
-									{stats.modifiedCount} unsaved {stats.modifiedCount === 1 ? "change" : "changes"}
-								</span>
-							)}
-						</div>
-
-						<div className="flex flex-wrap items-center gap-2.5">
-							<div
-								ref={filterTabsRef}
-								role="tablist"
-								aria-label="Filter patches"
-								className="bg-surface-container relative inline-flex items-center gap-1 rounded-full p-1"
-							>
-								<SlidingIndicator containerRef={filterTabsRef} activeKey={patchFilter} />
-								{(
-									[
-										{ id: "all", label: `All (${activePatcher.mods.length})` },
-										{ id: "active", label: `Active (${stats.activeCount})` },
-										{ id: "modified", label: `Modified (${stats.modifiedCount})` }
-									] as const
-								).map(tab => {
-									const active = patchFilter === tab.id
-									return (
-										<button
-											key={tab.id}
-											type="button"
-											role="tab"
-											aria-selected={active}
-											onClick={() => setPatchFilter(tab.id)}
-											className={cn(
-												"relative z-10 inline-flex h-7 cursor-pointer items-center rounded-full px-3 text-xs font-semibold transition-colors select-none outline-none",
-												active ? "text-on-primary" : "text-on-surface-variant hover:text-on-surface"
-											)}
-										>
-											{tab.label}
-										</button>
-									)
-								})}
-							</div>
-
-							{activePatcher.mods.length > 5 && (
-								<div className="relative w-full sm:w-56">
-									<MagnifyingGlassIcon className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-									<Input
-										type="search"
-										value={patchSearch}
-										onChange={e => setPatchSearch(e.target.value)}
-										placeholder="Filter patches..."
-										className="h-9 rounded-full pl-9 text-xs"
-									/>
-								</div>
-							)}
-						</div>
-					</div>
-
+				<div className="min-h-0 flex-1 overflow-y-auto p-4">
 					{filteredModIndices.length === 0 ? (
-						<div className="bg-surface-container text-on-surface-variant rounded-[20px] px-4 py-8 text-center text-sm">
-							No patches match your current filter.
+						<div className="bg-surface-container-low flex h-full min-h-44 flex-col items-center justify-center gap-3 rounded-[20px] px-6 py-10 text-center">
+							<p className="text-on-surface-variant text-sm">No patches match your current filter.</p>
+							{hasActiveFilters && (
+								<Button
+									type="button"
+									variant="tonal"
+									size="sm"
+									onClick={() => {
+										setPatchFilter("all")
+										setPatchSearch("")
+									}}
+									className="h-8 px-3 text-xs"
+								>
+									<span className="leading-none">Clear filters</span>
+								</Button>
+							)}
 						</div>
 					) : (
 						<div className="flex flex-col gap-2.5">
@@ -505,81 +633,40 @@ export function PatchContainerPanel({
 							})}
 						</div>
 					)}
+				</div>
 
-					{/* Action Dock */}
-					<div className="bg-surface-container sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-4 py-3 shadow-md">
-						<div className="min-w-0 text-xs">
-							<span className="text-on-surface font-mono font-semibold">{activePatcher.filename}</span>
-							<span className="text-on-surface-variant ml-2">
-								{stats.modifiedCount > 0
-									? `${stats.modifiedCount} unsaved ${stats.modifiedCount === 1 ? "change" : "changes"}`
-									: "Ready to download"}
-							</span>
-						</div>
-
-						<div className="flex flex-wrap items-center gap-2">
-							{stats.modifiedCount > 0 && (
-								<Button type="button" variant="tonal" size="sm" onClick={onRevert} className="h-9 px-3.5 text-xs">
-									<ArrowCounterClockwiseIcon className="size-4" />
-									Revert
-								</Button>
-							)}
-							<Button type="button" size="sm" onClick={handleSave} className="h-9 px-4 text-xs">
-								<DownloadSimpleIcon className="size-4" />
-								Save Patched File
-							</Button>
-						</div>
+				<div className="bg-surface-container-high border-outline-variant/50 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
+					<div className="flex min-w-0 items-center gap-2.5 text-xs">
+						<span className="text-on-surface truncate font-mono leading-snug font-semibold">
+							{activePatcher.filename}
+						</span>
+						<span className="text-on-surface-variant shrink-0 tabular-nums">
+							{stats.modifiedCount > 0
+								? `${stats.modifiedCount} unsaved ${stats.modifiedCount === 1 ? "change" : "changes"}`
+								: "Ready to download"}
+						</span>
 					</div>
-				</section>
-			)}
+
+					<div className="flex shrink-0 flex-wrap items-center gap-2">
+						{stats.modifiedCount > 0 && (
+							<Button
+								type="button"
+								variant="tonal"
+								size="sm"
+								onClick={onRevert}
+								className="h-9 px-3.5 text-xs"
+							>
+								<ArrowCounterClockwiseIcon className="size-4 shrink-0" />
+								<span className="leading-none">Revert</span>
+							</Button>
+						)}
+						<Button type="button" size="sm" onClick={handleSave} className="h-9 px-4 text-xs">
+							<DownloadSimpleIcon className="size-4 shrink-0" />
+							<span className="leading-none">Save Patched File</span>
+						</Button>
+					</div>
+				</div>
+			</section>
 		</div>
 	)
-}
-
-export function buildSessionForContainer(
-	container: PatcherContainerDef,
-	fileName: string,
-	buffer: Uint8Array,
-	validations: PatcherValidationResult[],
-	crackProofError?: string
-): ContainerSessionState {
-	if (crackProofError) {
-		return {
-			fileName,
-			fileSize: buffer.length,
-			buffer,
-			crackProofError,
-			validations: [],
-			selectedPatcherIndex: null,
-			forcedLoad: false,
-			values: [],
-			initialValues: []
-		}
-	}
-
-	const matchedIdx = validations.findIndex(v => v.isFullMatch)
-	if (matchedIdx >= 0) {
-		const initial = readPatchValues(container.patchers[matchedIdx], buffer)
-		return {
-			fileName,
-			fileSize: buffer.length,
-			buffer,
-			validations,
-			selectedPatcherIndex: matchedIdx,
-			forcedLoad: false,
-			values: initial.map(v => ({ ...v })),
-			initialValues: initial
-		}
-	}
-
-	return {
-		fileName,
-		fileSize: buffer.length,
-		buffer,
-		validations,
-		selectedPatcherIndex: null,
-		forcedLoad: false,
-		values: [],
-		initialValues: []
-	}
 }

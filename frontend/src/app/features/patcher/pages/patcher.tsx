@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import {
 	ArrowLeftIcon,
 	FileCodeIcon,
 	InfoIcon,
+	MagnifyingGlassIcon,
 	PuzzlePieceIcon,
 	WarningCircleIcon
 } from "@/components/icons"
@@ -12,19 +13,25 @@ import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
-import { Button } from "@/components/primitives/button"
-import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
-import { Container, EmptyState } from "@/app/shared/pages/layout/layout"
+import { Pagination } from "@/app/shared/components/common/pagination"
+import { usePagination } from "@/app/shared/hooks/use-pagination"
+import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
+import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Tabs, TabsList, TabsTrigger } from "@/components/primitives/tabs"
 
-import {
-	type ContainerSessionState,
-	PatchContainerPanel,
-	buildSessionForContainer
-} from "../components/patch-container-panel"
+import { PatchContainerPanel } from "../components/patch-container-panel"
 import { PATCHER_CATALOG, loadPatcherDefinition } from "../data/catalog"
 import type { PatchModValue, PatcherCatalogEntry, PatcherCategory, PatcherGameDefinition } from "../types"
-import { checkUnpackedExecutable, readPatchValues, validatePatcher } from "../utils/engine"
+import {
+	type ContainerSessionState,
+	buildSessionForContainer,
+	checkUnpackedExecutable,
+	readPatchValues,
+	validatePatcher
+} from "../utils/engine"
 
 type CategoryFilter = "all" | PatcherCategory
 
@@ -32,14 +39,10 @@ function CatalogCard({ entry }: { entry: PatcherCatalogEntry }) {
 	return (
 		<Link
 			to={`/tools/patcher/${entry.id}`}
-			className="group m3-spring-fast bg-surface-container-low hover:bg-surface-container flex flex-col overflow-hidden rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-primary"
+			className="group m3-state-layer m3-spring-fast bg-surface-container hover:bg-surface-container-high focus-visible:ring-primary flex h-full min-h-0 flex-col justify-between gap-3 overflow-hidden rounded-[24px] p-4 outline-none focus-visible:ring-2"
 		>
-			<div className="relative flex h-36 w-full items-center justify-center px-3 pt-4 pb-2">
-				<span className="bg-surface-container-high/85 text-on-surface-variant group-hover:bg-surface-container-highest absolute top-3 left-3 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors">
-					{entry.patchCount} {entry.patchCount === 1 ? "patch" : "patches"}
-				</span>
-
-				<div className="bg-surface-container-lowest/90 ring-on-surface/10 flex size-[92px] items-center justify-center overflow-hidden rounded-[24px] shadow-md ring-1 dark:ring-white/15">
+			<div className="flex min-w-0 items-start gap-3">
+				<div className="bg-surface-container-low border-outline-variant/60 shadow-m3-1 flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[16px] border">
 					{entry.image ? (
 						<img
 							src={entry.image}
@@ -48,31 +51,35 @@ function CatalogCard({ entry }: { entry: PatcherCatalogEntry }) {
 							className="h-full w-full object-cover"
 						/>
 					) : (
-						<PuzzlePieceIcon className="text-on-surface-variant size-10" />
+						<PuzzlePieceIcon className="text-on-surface-variant size-7 shrink-0" />
 					)}
 				</div>
-			</div>
 
-			<div className="flex min-w-0 flex-1 flex-col justify-between gap-3 px-3 pt-1 pb-4">
-				<div className="px-2.5">
-					<h2 className="font-display text-on-surface text-[15px] font-bold leading-snug tracking-tight">
-						{entry.title}
-					</h2>
-					<p className="text-on-surface-variant mt-0.5 text-xs">
+				<div className="min-w-0 flex-1">
+					<div className="flex items-start justify-between gap-2">
+						<h2 className="font-display text-on-surface truncate text-sm leading-snug font-semibold tracking-tight">
+							{entry.title}
+						</h2>
+						<span className="bg-secondary-container text-on-secondary-container inline-flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-[11px] leading-none font-semibold tabular-nums">
+							{entry.patchCount} {entry.patchCount === 1 ? "patch" : "patches"}
+						</span>
+					</div>
+
+					<p className="text-on-surface-variant mt-1 text-xs tabular-nums">
 						{entry.versionCount} {entry.versionCount === 1 ? "version" : "versions"} supported
 					</p>
 				</div>
+			</div>
 
-				<div className="flex flex-wrap gap-1.5">
-					{entry.filenames.map(fname => (
-						<span
-							key={fname}
-							className="bg-surface-container-high/85 text-on-surface-variant group-hover:bg-surface-container-highest rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors"
-						>
-							{fname}
-						</span>
-					))}
-				</div>
+			<div className="flex min-w-0 flex-wrap gap-1.5">
+				{entry.filenames.map(fname => (
+					<span
+						key={fname}
+						className="bg-surface-container-highest text-on-surface-variant inline-flex h-6 max-w-full items-center justify-center rounded-full px-2.5 font-mono text-[11px] font-medium"
+					>
+						<span className="truncate leading-snug">{fname}</span>
+					</span>
+				))}
 			</div>
 		</Link>
 	)
@@ -81,7 +88,7 @@ function CatalogCard({ entry }: { entry: PatcherCatalogEntry }) {
 function PatcherCatalogView() {
 	const navigate = useNavigate()
 	const [category, setCategory] = useState<CategoryFilter>("all")
-	const tabsRef = useRef<HTMLDivElement>(null)
+	const [query, setQuery] = useState("")
 
 	const searchItems = useMemo(
 		() =>
@@ -92,26 +99,32 @@ function PatcherCatalogView() {
 		[]
 	)
 
-	const counts = useMemo(() => {
-		let chunithm = 0
-		let other = 0
-		for (const item of PATCHER_CATALOG) {
-			if (item.category === "chunithm") chunithm++
-			else other++
-		}
-		return { all: PATCHER_CATALOG.length, chunithm, other }
-	}, [])
-
 	const filtered = useMemo(() => {
-		if (category === "all") return PATCHER_CATALOG
-		return PATCHER_CATALOG.filter(item => item.category === category)
-	}, [category])
+		const q = query.trim().toLowerCase()
+		return PATCHER_CATALOG.filter(item => {
+			if (category !== "all" && item.category !== category) return false
+			if (!q) return true
+			const haystack = `${item.title} ${item.filenames.join(" ")}`.toLowerCase()
+			return haystack.includes(q)
+		})
+	}, [category, query])
 
-	const chunithmItems = useMemo(() => filtered.filter(i => i.category === "chunithm"), [filtered])
-	const otherItems = useMemo(() => filtered.filter(i => i.category === "other"), [filtered])
+	const { containerRef, pageSize, gridStyle } = useViewportGrid({
+		minWidth: 270,
+		minHeight: 168,
+		gap: 14,
+		minCols: 2,
+		maxCols: 5,
+		minRows: 2,
+		maxRows: 5,
+		fallback: 12
+	})
+
+	const { page, setPage, totalPages, paged } = usePagination(filtered, pageSize, [category, query])
+	const hasActiveFilters = category !== "all" || query.trim().length > 0
 
 	return (
-		<Container className="flex flex-col lg:overflow-hidden">
+		<Container>
 			<Header
 				title="Web Patcher"
 				searchProps={{
@@ -126,100 +139,100 @@ function PatcherCatalogView() {
 				}}
 			/>
 
-			<div className="flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 sm:px-6 lg:px-8">
-				<div className="flex flex-wrap items-center gap-3">
-					<div
-						ref={tabsRef}
-						role="tablist"
-						aria-label="Patcher category"
-						className="bg-surface-container-low relative inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1"
+			<Body size="wide" className="gap-3.5">
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+					<Tabs
+						value={category}
+						onValueChange={next => setCategory(next as CategoryFilter)}
+						className="shrink-0 gap-0"
 					>
-						<SlidingIndicator containerRef={tabsRef} activeKey={category} />
-						{(
-							[
-								{ id: "all", label: `All (${counts.all})` },
-								{ id: "chunithm", label: `CHUNITHM (${counts.chunithm})` },
-								{ id: "other", label: `Other Games & Tools (${counts.other})` }
-							] as const
-						).map(tab => {
-							const active = category === tab.id
-							return (
-								<button
-									key={tab.id}
-									type="button"
-									role="tab"
-									aria-selected={active}
-									onClick={() => setCategory(tab.id)}
-									className={cn(
-										"relative z-10 inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-semibold transition-colors select-none outline-none",
-										active ? "text-on-primary" : "text-on-surface-variant hover:text-on-surface"
-									)}
-								>
-									{tab.label}
-								</button>
-							)
-						})}
+						<TabsList
+							aria-label="Patcher category"
+							className="bg-surface-container inline-grid h-9 grid-cols-3"
+						>
+							<TabsTrigger value="all" className="w-full px-3.5 text-xs">
+								All
+							</TabsTrigger>
+							<TabsTrigger value="chunithm" className="w-full px-3.5 text-xs">
+								CHUNITHM
+							</TabsTrigger>
+							<TabsTrigger value="other" className="w-full px-3.5 text-xs">
+								Other
+							</TabsTrigger>
+						</TabsList>
+					</Tabs>
+
+					<div className="flex flex-wrap items-center gap-2">
+						<div className="relative w-full sm:w-60">
+							<MagnifyingGlassIcon className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-4 shrink-0 -translate-y-1/2" />
+							<Input
+								type="search"
+								value={query}
+								onChange={e => setQuery(e.target.value)}
+								placeholder="Filter games or binaries..."
+								className="h-9 rounded-full pl-9 text-xs"
+							/>
+						</div>
+
+						{hasActiveFilters && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => {
+									setCategory("all")
+									setQuery("")
+								}}
+								className="h-9 px-3 text-xs"
+							>
+								<span className="leading-none">Clear</span>
+							</Button>
+						)}
 					</div>
 				</div>
 
-				{filtered.length === 0 ? (
-					<EmptyState
-						icon={<PuzzlePieceIcon />}
-						title="No patchers found"
-						description="No patchers match this category."
-						action={
-							<Button type="button" variant="tonal" onClick={() => setCategory("all")}>
-								Reset filters
-							</Button>
-						}
-					/>
-				) : (
-					<div className="flex flex-col gap-6 pb-4">
-						{chunithmItems.length > 0 && (
-							<section className="space-y-3">
-								<div className="flex items-center gap-2 px-0.5">
-									<h2 className="text-on-surface-variant text-[11px] font-bold tracking-wider uppercase">
-										CHUNITHM
-									</h2>
-									<span className="bg-surface-container-high text-on-surface-variant rounded-full px-2 py-0.5 text-[11px] font-semibold">
-										{chunithmItems.length}
-									</span>
-								</div>
-								<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-									{chunithmItems.map(entry => (
-										<CatalogCard key={entry.id} entry={entry} />
-									))}
-								</div>
-							</section>
-						)}
+				<div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
+					{filtered.length === 0 ? (
+						<EmptyState
+							icon={<PuzzlePieceIcon />}
+							title="No patchers found"
+							description="Try clearing your category or search filter."
+							action={
+								<Button
+									type="button"
+									variant="tonal"
+									onClick={() => {
+										setCategory("all")
+										setQuery("")
+									}}
+								>
+									<span className="leading-none">Reset filters</span>
+								</Button>
+							}
+							className="flex-1"
+						/>
+					) : (
+						<div
+							className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+							style={gridStyle}
+						>
+							{paged.map(entry => (
+								<CatalogCard key={entry.id} entry={entry} />
+							))}
+						</div>
+					)}
+				</div>
 
-						{otherItems.length > 0 && (
-							<section className="space-y-3">
-								<div className="flex items-center gap-2 px-0.5">
-									<h2 className="text-on-surface-variant text-[11px] font-bold tracking-wider uppercase">
-										Other Games &amp; Tools
-									</h2>
-									<span className="bg-surface-container-high text-on-surface-variant rounded-full px-2 py-0.5 text-[11px] font-semibold">
-										{otherItems.length}
-									</span>
-								</div>
-								<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-									{otherItems.map(entry => (
-										<CatalogCard key={entry.id} entry={entry} />
-									))}
-								</div>
-							</section>
-						)}
-					</div>
-				)}
-			</div>
+				<div className="shrink-0">
+					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+				</div>
+			</Body>
 		</Container>
 	)
 }
 
 function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 	const navigate = useNavigate()
-	const tabsRef = useRef<HTMLDivElement>(null)
 
 	const [definition, setDefinition] = useState<PatcherGameDefinition | null>(null)
 	const [isLoading, setIsLoading] = useState(true)
@@ -228,10 +241,6 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 
 	useEffect(() => {
 		let cancelled = false
-		setIsLoading(true)
-		setDefinition(null)
-		setActiveContainerIdx(0)
-		setSessions({})
 
 		loadPatcherDefinition(gameId)
 			.then(def => {
@@ -364,18 +373,17 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 		setSessions(prev => ({ ...prev, [containerIndex]: null }))
 	}, [])
 
+	const backAction = (
+		<Button type="button" variant="tonal" size="sm" onClick={() => navigate("/tools/patcher")} className="h-9 text-xs">
+			<ArrowLeftIcon className="size-4 shrink-0" />
+			<span className="leading-none">All Patchers</span>
+		</Button>
+	)
+
 	if (isLoading) {
 		return (
-			<Container className="flex flex-col lg:overflow-hidden">
-				<Header
-					title="Web Patcher"
-					actions={
-						<Button type="button" variant="tonal" size="sm" onClick={() => navigate("/tools/patcher")}>
-							<ArrowLeftIcon className="size-4" />
-							All Patchers
-						</Button>
-					}
-				/>
+			<Container>
+				<Header title="Web Patcher" actions={backAction} />
 				<PageLoader />
 			</Container>
 		)
@@ -383,17 +391,9 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 
 	if (!definition) {
 		return (
-			<Container className="flex flex-col lg:overflow-hidden">
-				<Header
-					title="Web Patcher"
-					actions={
-						<Button type="button" variant="tonal" size="sm" onClick={() => navigate("/tools/patcher")}>
-							<ArrowLeftIcon className="size-4" />
-							All Patchers
-						</Button>
-					}
-				/>
-				<div className="flex flex-1 items-center justify-center p-6">
+			<Container>
+				<Header title="Web Patcher" actions={backAction} />
+				<Body size="wide">
 					<EmptyState
 						icon={<PuzzlePieceIcon />}
 						title="Patcher not found"
@@ -403,8 +403,9 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 								<Link to="/tools/patcher">Back to Patcher Catalog</Link>
 							</Button>
 						}
+						className="flex-1"
 					/>
-				</div>
+				</Body>
 			</Container>
 		)
 	}
@@ -412,38 +413,35 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 	const activeContainer = definition.containers[activeContainerIdx] ?? definition.containers[0]
 
 	return (
-		<Container className="flex flex-col lg:overflow-hidden">
-			<Header
-				title={definition.title}
-				actions={
-					<Button type="button" variant="tonal" size="sm" onClick={() => navigate("/tools/patcher")}>
-						<ArrowLeftIcon className="size-4" />
-						All Patchers
-					</Button>
-				}
-			/>
+		<Container>
+			<Header title={definition.title} actions={backAction} />
 
-			<div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6 lg:px-8">
+			<Body size="wide" className="gap-3.5">
 				{/* Optional game notes / warnings */}
 				{definition.notes && definition.notes.length > 0 && (
-					<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+					<div
+						className={cn(
+							"mx-auto grid w-full max-w-4xl shrink-0 grid-cols-1 gap-3",
+							definition.notes.length > 1 && "lg:grid-cols-2"
+						)}
+					>
 						{definition.notes.map(note => (
 							<div
 								key={note.title}
 								className={cn(
-									"flex items-start gap-3 rounded-[20px] px-4 py-3.5 text-xs leading-relaxed",
+									"flex items-center gap-3 rounded-[20px] px-4 py-3 text-xs leading-snug",
 									note.tone === "warning"
-										? "bg-error-container/85 text-on-error-container"
-										: "bg-secondary-container/70 text-on-secondary-container"
+										? "bg-tone-warning text-on-tone-warning"
+										: "bg-secondary-container text-on-secondary-container"
 								)}
 							>
 								{note.tone === "warning" ? (
-									<WarningCircleIcon weight="bold" className="mt-0.5 size-4 shrink-0" />
+									<WarningCircleIcon weight="bold" className="size-4 shrink-0" />
 								) : (
-									<InfoIcon weight="bold" className="mt-0.5 size-4 shrink-0" />
+									<InfoIcon weight="bold" className="size-4 shrink-0" />
 								)}
-								<div>
-									<div className="font-display text-xs font-bold">{note.title}</div>
+								<div className="min-w-0">
+									<div className="font-display text-xs leading-tight font-semibold">{note.title}</div>
 									<p className="mt-0.5 opacity-90">{note.body}</p>
 								</div>
 							</div>
@@ -453,48 +451,48 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 
 				{/* Target Binary Switcher when game has multiple files */}
 				{definition.containers.length > 1 && (
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div
-							ref={tabsRef}
-							role="tablist"
-							aria-label="Target binary"
-							className="bg-surface-container-low relative inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1"
+					<div className="mx-auto flex w-full max-w-4xl shrink-0 flex-wrap items-center justify-center gap-3">
+						<Tabs
+							value={String(activeContainerIdx)}
+							onValueChange={next => setActiveContainerIdx(Number(next))}
+							className="max-w-full shrink-0 gap-0"
 						>
-							<SlidingIndicator containerRef={tabsRef} activeKey={activeContainerIdx} />
-							{definition.containers.map((cont, idx) => {
-								const active = activeContainerIdx === idx
-								const hasLoaded = Boolean(sessions[idx]?.selectedPatcherIndex !== null && sessions[idx])
-								return (
-									<button
-										key={`${cont.filenames.join(",")}-${idx}`}
-										type="button"
-										role="tab"
-										aria-selected={active}
-										onClick={() => setActiveContainerIdx(idx)}
-										className={cn(
-											"relative z-10 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 font-mono text-xs font-semibold transition-colors select-none outline-none",
-											active ? "text-on-primary" : "text-on-surface-variant hover:text-on-surface"
-										)}
-									>
-										<FileCodeIcon className="size-3.5" />
-										<span>{cont.filenames.join(", ")}</span>
-										{hasLoaded && (
-											<span
-												className={cn(
-													"size-1.5 rounded-full",
-													active ? "bg-on-primary" : "bg-primary"
-												)}
-											/>
-										)}
-									</button>
-								)
-							})}
-						</div>
+							<TabsList
+								aria-label="Target binary"
+								className="bg-surface-container inline-grid h-9 max-w-full overflow-x-auto"
+								style={{
+									gridTemplateColumns: `repeat(${definition.containers.length}, minmax(0, 1fr))`
+								}}
+							>
+								{definition.containers.map((cont, idx) => {
+									const hasLoaded = Boolean(sessions[idx] && sessions[idx]?.selectedPatcherIndex !== null)
+									return (
+										<TabsTrigger
+											key={`${cont.filenames.join(",")}-${idx}`}
+											value={String(idx)}
+											className="w-full gap-1.5 px-3.5 font-mono text-xs"
+										>
+											<FileCodeIcon className="size-3.5 shrink-0" />
+											<span className="truncate leading-snug">{cont.filenames.join(", ")}</span>
+											{hasLoaded && (
+												<span
+													className={cn(
+														"size-1.5 shrink-0 rounded-full",
+														activeContainerIdx === idx ? "bg-on-primary" : "bg-primary"
+													)}
+												/>
+											)}
+										</TabsTrigger>
+									)
+								})}
+							</TabsList>
+						</Tabs>
 					</div>
 				)}
 
 				{activeContainer && (
 					<PatchContainerPanel
+						key={`${definition.id}-${activeContainerIdx}`}
 						container={activeContainer}
 						session={sessions[activeContainerIdx] ?? null}
 						onLoadFile={file => void handleLoadFile(activeContainerIdx, file)}
@@ -504,7 +502,7 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 						onClear={() => handleClear(activeContainerIdx)}
 					/>
 				)}
-			</div>
+			</Body>
 		</Container>
 	)
 }
@@ -512,7 +510,7 @@ function PatcherWorkspaceView({ gameId }: { gameId: string }) {
 export default function PatcherPage() {
 	const { gameId } = useParams<{ gameId?: string }>()
 	if (gameId) {
-		return <PatcherWorkspaceView gameId={gameId} />
+		return <PatcherWorkspaceView key={gameId} gameId={gameId} />
 	}
 	return <PatcherCatalogView />
 }
