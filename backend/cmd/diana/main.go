@@ -96,7 +96,7 @@ func run() int {
 	}
 
 	var servers []*http.Server
-	done := make(chan error, 4)
+	done := make(chan error, 5)
 	var startErr error
 	listen := func(addr string, h http.Handler, tlsCfg *tls.Config, startup func()) {
 		ln, err := net.Listen("tcp", addr)
@@ -129,6 +129,25 @@ func run() int {
 		}
 	}
 	listen(net.JoinHostPort(host, strconv.Itoa(mainPort)), mainApp.Router, mainTLS, nil)
+
+	if startErr == nil && !useSSL && cfg.Server.SSLEnable() {
+		sslPort := cfg.Server.SSLPort()
+		if sslPort <= 0 {
+			coreLog.Errorf("Invalid server.ssl_port %d", sslPort)
+			startErr = fmt.Errorf("invalid server.ssl_port %d", sslPort)
+		} else if sslPort == mainPort {
+			coreLog.Errorf("server.ssl_port (%d) cannot match server.port (%d)", sslPort, mainPort)
+			startErr = fmt.Errorf("server.ssl_port matches server.port")
+		} else if titleTLS, err := server.MainTLSConfig(cfg.Server.SSLCert(), cfg.Server.SSLKey()); err != nil {
+			coreLog.Errorf("Failed to load title SSL certificate: %v", err)
+			startErr = err
+		} else {
+			addr := net.JoinHostPort(host, strconv.Itoa(sslPort))
+			listen(addr, mainApp.Router, titleTLS, func() {
+				coreLog.Infof("HTTPS title server listening on %s", addr)
+			})
+		}
+	}
 
 	if startErr == nil && cfg.Billing.Standalone() {
 		app, _ := server.NewBillingApp(env, coreLog)

@@ -56,6 +56,9 @@ func (c *Config) Loglevel() logging.Level {
 	return logging.ParseLevel(c.T.Str("info", "server", "loglevel"))
 }
 
+// UseHTTPS is server.use_https.
+func (c *Config) UseHTTPS() bool { return c.T.Bool(false, "server", "use_https") }
+
 var defaultVersions = map[string]any{
 	"0": map[string]any{"ongeki": "1.30.01", "chuni": "2.00.00", "maimai": "1.20.00"},
 	"1": map[string]any{"ongeki": "1.35.03", "chuni": "2.10.00", "maimai": "1.30.00"},
@@ -115,7 +118,8 @@ func (s *Servlet) Setup() error { return nil }
 
 // AllnetInfo is BaseServlet.get_allnet_info.
 func (s *Servlet) AllnetInfo(gameCode string, gameVer int, _ string) (string, string) {
-	return title.DefaultAllnetInfo(s.env.Core, gameCode, gameVer)
+	useHTTPS := s.env.Core.Server.UseHTTPS() || s.cfg.UseHTTPS()
+	return fmt.Sprintf("%s/%s/%d/", s.env.Core.TitleOrigin(useHTTPS), gameCode, gameVer), ""
 }
 
 // Routes is get_routes.
@@ -220,12 +224,7 @@ func parseIntVer(v string) string {
 
 // HandleGetGameConnectApiRequest returns the title URIs of the three games.
 func (b *Base) HandleGetGameConnectApiRequest(_ context.Context, _ *jsonx.Obj) any {
-	var uri string
-	if !b.Core.Server.IsUsingProxy() && b.Core.TitlePort() != 80 {
-		uri = fmt.Sprintf("http://%s:%d", b.Core.Server.Hostname(), b.Core.TitlePort())
-	} else {
-		uri = fmt.Sprintf("http://%s", b.Core.Server.Hostname())
-	}
+	uri := b.Core.TitleOrigin(b.Core.Server.UseHTTPS() || b.Cfg.UseHTTPS())
 	gv := b.Cfg.Version(b.Version)
 	return jsonx.O(
 		"length", 3,

@@ -14,9 +14,10 @@ browsers ──► Cloudflare ──► VPS :443 nginx ──┬─► static fi
 you      ──► Tailscale ──► ssh :2222                 (ssh is not public)
 ```
 
-> **Never put the game ports behind Cloudflare, nginx or TLS termination.** The games
-> speak plain HTTP on 80 and their own TLS on 8443, and a proxy breaks them. Only the
-> web UI goes through Cloudflare.
+> **Never put the game ports behind Cloudflare's proxy.** ALL.Net (`80`), billing (`8443`),
+> AimeDB (`22345`), and IDAC echo (`20001-20002/udp`) must connect directly to the VPS.
+> Only the web UI goes through Cloudflare. For **HTTPS title servers** on port 443, use a
+> dedicated **DNS-only (unproxied)** subdomain (see section 4.8).
 
 Placeholders used below:
 
@@ -595,8 +596,90 @@ In Cloudflare DNS, add these, both **Proxied** (orange cloud):
 | A | `@` | `YOUR_IP` |
 | A | `www` | `YOUR_IP` |
 
-Delete any AAAA records that point elsewhere. These records are only for the web UI. Games
-use the IP directly, so don't create a proxied name for them.
+Delete any AAAA records that point elsewhere. These records are only for the web UI.
+
+### 4.8 HTTPS Title Servers (Recommended for IDAC, CHUNITHM, maimai DX, O.N.G.E.K.I.)
+
+Newer Sega titles (especially Initial D THE ARCADE 3.x) expect a real domain with a publicly
+trusted HTTPS certificate on port 443 for title and matching endpoints.
+
+#### Option A: Shared port 443 via nginx SNI + Let's Encrypt (recommended when Cozynet is on the same VPS)
+
+1. In Cloudflare DNS, add a **DNS-only (grey cloud, NOT proxied)** `A` record pointing to `YOUR_IP`:
+   - `title.example.com` -> `YOUR_IP` (DNS only)
+   - Optionally `matching.example.com` -> `YOUR_IP` (DNS only) if you want a separate IDAC matching domain.
+
+2. Issue a Let's Encrypt certificate using DNS-01 (zero downtime; Diana stays on port 80):
+
+   ```sh
+   sudo apt install -y certbot python3-certbot-dns-cloudflare
+   # Put `dns_cloudflare_api_token = <Zone:DNS:Edit token>` in /etc/letsencrypt/cloudflare.ini (chmod 600)
+   sudo certbot certonly --dns-cloudflare \
+     --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini \
+     -d title.example.com
+   ```
+
+3. Install the title server nginx vhost (`backend/deploy/nginx/diana-title.conf`):
+
+   ```sh
+   sed 's/title\.example\.com/YOUR_TITLE_DOMAIN/g' ~/diana-deploy/nginx/diana-title.conf \
+     | sudo tee /etc/nginx/sites-available/diana-title.conf >/dev/null
+   sudo ln -sf /etc/nginx/sites-available/diana-title.conf /etc/nginx/sites-enabled/diana-title.conf
+   ```
+
+4. Keep the Cozynet website restricted to Cloudflare IPs inside nginx before opening port 443
+   publicly in `ufw`: uncomment `include /etc/nginx/snippets/cloudflare-only.conf;` in both
+   `server {}` blocks of `/etc/nginx/sites-available/cozynet.conf`, then run:
+
+   ```sh
+   sudo /usr/local/sbin/update-cloudflare-ips.sh
+   ```
+
+   Because `/etc/nginx/sites-enabled/diana-title.conf` exists, `update-cloudflare-ips.sh`
+   refreshes `/etc/nginx/snippets/cloudflare-only.conf`, reloads nginx, and opens `443/tcp`
+   in `ufw` for cabinets while nginx continues rejecting direct non-Cloudflare hits to `example.com`.
+
+5. Update `/opt/diana/config/core.yaml` and restart Diana:
+
+   ```yaml
+   server:
+     hostname: "title.example.com"     # or keep hostname and set title_hostname: "title.example.com"
+     use_https: True                   # enables HTTPS across all HTTPS-capable Sega titles
+     is_using_proxy: True
+     proxy_port: 80
+     proxy_port_ssl: 443
+   ```
+
+   If using a separate matching domain for Initial D, also set `server.matching_domain: "matching.example.com"`
+   in `/opt/diana/config/idac.yaml` (keeping `server.matching_host: "YOUR_IP"` for P2P room IPv4).
+
+   ```sh
+   sudo systemctl restart diana
+   curl -fsS https://title.example.com/   # should print "Service OK" with a valid Let's Encrypt cert
+   ```
+
+   Then point each cabinet's `segatools.ini` (`[dns] default=`) at `title.example.com`.
+
+#### Option B: Native dual-port TLS in Diana (no nginx on port 443, or dedicated SSL port)
+
+Diana can also serve HTTPS directly alongside port 80 HTTP (for ALL.Net) with automatic
+certificate reload when Let's Encrypt renews:
+
+```yaml
+server:
+  hostname: "title.example.com"
+  port: 80
+  use_https: True
+  ssl_enable: True
+  ssl_port: 443                        # or another port (e.g. 8444) if nginx owns 443
+  ssl_cert: "/etc/letsencrypt/live/title.example.com/fullchain.pem"
+  ssl_key: "/etc/letsencrypt/live/title.example.com/privkey.pem"
+  is_using_proxy: False
+```
+
+Make sure the `diana` user can read the cert/key files (or copy them into `/opt/diana/cert/`
+in a Certbot deploy hook with `root:diana` mode `640`), open `ssl_port/tcp` in `ufw`, and
+restart Diana.
 
 ---
 

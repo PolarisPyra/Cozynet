@@ -203,9 +203,12 @@ func (s *Season2) HandleAliveGetRequest(context.Context, *jsonx.Obj, *jsonx.Obj)
 // 22 keychain, 24 title, 25 full tune ticket, 26 paper cup, 27 BGM,
 // 28 drifting text, 31 start menu background, 32 car color, 33 aura level,
 // 34 full tune ticket fragment, 35 underneon lights, 36 team logo, 37 team token.
-func (s *Season2) HandleBootGetconfigdataRequest(_ context.Context, _, headers *jsonx.Obj) any {
-	host := s.env.Core.Server.Hostname()
-	api := baseURL(s.env.Core) + "/" + strconv.Itoa(deviceVersion(headers)) + "/"
+func (s *Season2) HandleBootGetconfigdataRequest(ctx context.Context, _, headers *jsonx.Obj) any {
+	host := s.env.Core.Server.TitleHostname()
+	ver := deviceVersion(headers)
+	keychip := keychipFromContext(ctx)
+	api := apiBaseURL(s.env.Core, s.cfg, ver, keychip)
+	matching := matchingBaseURL(s.env.Core, s.cfg, ver, keychip)
 
 	vscount := []any{}
 	// https://info-initialdac.sega.jp/1898/
@@ -243,7 +246,7 @@ func (s *Season2) HandleBootGetconfigdataRequest(_ context.Context, _, headers *
 		"server_maintenance_end_hour", 0,
 		"server_maintenance_end_minutes", 0,
 		"domain_api_game", api,
-		"domain_matching", api+"initiald-matching/",
+		"domain_matching", matching,
 		"domain_echo1", host+":"+strconv.Itoa(s.cfg.Echo1()),
 		"domain_echo2", host+":"+strconv.Itoa(s.cfg.Echo2()),
 		"domain_ping", host,

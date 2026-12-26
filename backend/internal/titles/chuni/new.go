@@ -54,6 +54,19 @@ func (n *ChuniNew) HandleGetGameSettingApiRequest(ctx context.Context, data *jso
 		dataVersion = rowGet(setting, "dataVersion")
 	}
 
+	matchingURI := n.GameCfg.Matching.MatchingURI()
+	if matchingURI == "" {
+		matchingURI = "http://yukiotoko.chara.lol:9004/"
+	}
+	holePunchURI := n.GameCfg.Matching.UDPHolePunchURI()
+	if holePunchURI == "" {
+		holePunchURI = "http://yukiotoko.chara.lol:50201/"
+	}
+	reflectorURI := n.GameCfg.Matching.ReflectorURI()
+	if reflectorURI == "" {
+		reflectorURI = "http://yukiotoko.chara.lol:50201/"
+	}
+
 	return jsonx.O(
 		"gameSetting", jsonx.O(
 			"isMaintenance", false,
@@ -70,10 +83,10 @@ func (n *ChuniNew) HandleGetGameSettingApiRequest(ctx context.Context, data *jso
 			"matchErrorLimit", n.GameCfg.Matching.MatchErrorLimit(),
 			"romVersion", romVersion,
 			"dataVersion", dataVersion,
-			"matchingUri", "http://yukiotoko.chara.lol:9004/",
-			"matchingUriX", "http://yukiotoko.chara.lol:9004/",
-			"udpHolePunchUri", "http://yukiotoko.chara.lol:50201/",
-			"reflectorUri", "http://yukiotoko.chara.lol:50201/",
+			"matchingUri", matchingURI,
+			"matchingUriX", matchingURI,
+			"udpHolePunchUri", holePunchURI,
+			"reflectorUri", reflectorURI,
 		),
 		"isDumpUpload", false,
 		"isAou", false,
@@ -527,7 +540,7 @@ func (n *ChuniNew) HandleEndMatchingApiRequest(ctx context.Context, data *jsonx.
 		"matchingResult", 1,
 		"matchingMemberInfoList", membersRaw,
 		"matchingMemberRoleList", roles,
-		"reflectorUri", n.CoreCfg.Server.Hostname(),
+		"reflectorUri", n.CoreCfg.Server.TitleHostname(),
 	)
 }
 

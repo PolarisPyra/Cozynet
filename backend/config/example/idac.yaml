@@ -1,7 +1,9 @@
 server:
   enable: True
   loglevel: "info"
-  matching_host: "127.0.0.1"   # address the cabinets reach this server at
+  use_https: False             # serve title & matching API URLs over HTTPS (recommended with a real domain & TLS cert)
+  matching_domain: ""          # optional separate domain (or URL) for domain_matching; defaults to server.title_hostname / hostname
+  matching_host: "127.0.0.1"   # IPv4 address returned for P2P room matching (initiald-matching/status)
   port_matching: 20000
   port_echo1: 20001            # UDP, answered by Diana
   port_echo2: 20002            # UDP, answered by Diana

@@ -88,6 +88,9 @@ if [ -d /etc/nginx ]; then
 		bak=$(mktemp /tmp/cozynet.conf.bak.XXXXXX)
 		cp -p /etc/nginx/sites-available/cozynet.conf "$bak"
 		sed "s/example\.com/${domain}/g" "$tmp/cozynet.conf" > /etc/nginx/sites-available/cozynet.conf.new
+		if [ -e /etc/nginx/sites-enabled/diana-title.conf ] && [ -f /etc/nginx/snippets/cloudflare-only.conf ]; then
+			sed -i "s|^[[:space:]]*#[[:space:]]*include /etc/nginx/snippets/cloudflare-only\.conf;|    include /etc/nginx/snippets/cloudflare-only.conf;|" /etc/nginx/sites-available/cozynet.conf.new
+		fi
 		chown root:root /etc/nginx/sites-available/cozynet.conf.new
 		chmod 644 /etc/nginx/sites-available/cozynet.conf.new
 		mv /etc/nginx/sites-available/cozynet.conf.new /etc/nginx/sites-available/cozynet.conf

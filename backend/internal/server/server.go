@@ -5,6 +5,9 @@ package server
 import (
 	"crypto/tls"
 	"net/http"
+	"os"
+	"sync"
+	"time"
 
 	"github.com/PolarisPyra/Cozynet/backend/internal/allnet"
 	"github.com/PolarisPyra/Cozynet/backend/internal/chimedb"
@@ -135,16 +138,76 @@ func NewAllnetApp(env *title.Env, titles *title.Registry, log *logging.Logger) (
 	return &App{Router: rt, Startup: a.Startup}, a
 }
 
-// MainTLSConfig configures TLS 1.2+ with modern default ciphers for the main
-// HTTP server (--ssl).
+// certReloader caches an X.509 keypair and reloads it from disk whenever
+// either file's modification time changes (e.g. after Certbot renewal).
+type certReloader struct {
+	certFile, keyFile string
+	mu                sync.RWMutex
+	cert              *tls.Certificate
+	certMod, keyMod   time.Time
+}
+
+func newCertReloader(certFile, keyFile string) (*certReloader, error) {
+	r := &certReloader{certFile: certFile, keyFile: keyFile}
+	if err := r.reload(); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func (r *certReloader) reload() error {
+	certStat, err := os.Stat(r.certFile)
+	if err != nil {
+		return err
+	}
+	keyStat, err := os.Stat(r.keyFile)
+	if err != nil {
+		return err
+	}
+	cert, err := tls.LoadX509KeyPair(r.certFile, r.keyFile)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.cert = &cert
+	r.certMod = certStat.ModTime()
+	r.keyMod = keyStat.ModTime()
+	r.mu.Unlock()
+	return nil
+}
+
+func (r *certReloader) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	certStat, cerr := os.Stat(r.certFile)
+	keyStat, kerr := os.Stat(r.keyFile)
+	r.mu.RLock()
+	cur := r.cert
+	unchanged := cerr == nil && kerr == nil && certStat.ModTime().Equal(r.certMod) && keyStat.ModTime().Equal(r.keyMod)
+	r.mu.RUnlock()
+	if unchanged || cerr != nil || kerr != nil {
+		return cur, nil
+	}
+	if err := r.reload(); err != nil {
+		// Keep serving the last good certificate if renewal is mid-write.
+		return cur, nil
+	}
+	r.mu.RLock()
+	cur = r.cert
+	r.mu.RUnlock()
+	return cur, nil
+}
+
+// MainTLSConfig configures TLS 1.2+ with modern default ciphers for the HTTPS
+// title server (both --ssl and dual-port server.ssl_enable). It forces HTTP/1.1
+// ALPN for broad arcade client compatibility and auto-reloads renewed certs.
 func MainTLSConfig(certFile, keyFile string) (*tls.Config, error) {
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+	reloader, err := newCertReloader(certFile, keyFile)
 	if err != nil {
 		return nil, err
 	}
 	return &tls.Config{
-		Certificates: []tls.Certificate{cert},
-		MinVersion:   tls.VersionTLS12,
+		GetCertificate: reloader.getCertificate,
+		MinVersion:     tls.VersionTLS12,
+		NextProtos:     []string{"http/1.1"},
 	}, nil
 }
 

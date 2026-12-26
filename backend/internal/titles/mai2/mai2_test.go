@@ -537,3 +537,66 @@ func TestReader(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestAllnetInfoHTTPS(t *testing.T) {
+	makeServlet := func(t *testing.T, coreServer map[string]any, mai2YAML string) *Servlet {
+		t.Helper()
+		dir := t.TempDir()
+		if mai2YAML != "" {
+			if err := os.WriteFile(filepath.Join(dir, ConfigName), []byte(mai2YAML), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		coreServer["log_dir"] = dir
+		core := config.NewCore(config.FromMap("core", map[string]any{"server": coreServer}))
+		s, err := NewServlet(&title.Env{Core: core, CfgDir: dir, Data: &store.Data{Log: logging.Nop()}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	t.Run("global core use_https with proxied 443", func(t *testing.T) {
+		s := makeServlet(t, map[string]any{
+			"hostname":       "allnet.example.com",
+			"title_hostname": "title.example.com",
+			"port":           8080,
+			"use_https":      true,
+			"is_using_proxy": true,
+			"proxy_port_ssl": 443,
+		}, "")
+
+		// Legacy maimai FiNALE stays HTTP.
+		uri, host := s.AllnetInfo(GameCodeFinale, 197, "A63E01A0000")
+		if uri != "http://title.example.com/SDEY/197/" || host != "title.example.com" {
+			t.Errorf("SDEY 197 = (%q, %q)", uri, host)
+		}
+		// DX game codes use HTTPS.
+		for _, tc := range []struct {
+			code string
+			ver  int
+			want string
+		}{
+			{GameCodeDX, 165, "https://title.example.com/SDEZ/165/"},
+			{GameCodeDXInt, 165, "https://title.example.com/SDGA/165/"},
+			{GameCodeDXCN, 150, "https://title.example.com/SDGB/150/"},
+		} {
+			uri, host := s.AllnetInfo(tc.code, tc.ver, "A63E01A0000")
+			if uri != tc.want || host != "title.example.com" {
+				t.Errorf("%s %d = (%q, %q)", tc.code, tc.ver, uri, host)
+			}
+		}
+	})
+
+	t.Run("per-title mai2.yaml use_https", func(t *testing.T) {
+		s := makeServlet(t, map[string]any{
+			"hostname": "title.example.com",
+			"port":     8080,
+			"ssl_port": 8443,
+		}, "server:\n  use_https: true\n")
+		uri, host := s.AllnetInfo(GameCodeDX, 165, "A63E01A0000")
+		if uri != "https://title.example.com:8443/SDEZ/165/" || host != "title.example.com:8443" {
+			t.Errorf("SDEZ 165 = (%q, %q)", uri, host)
+		}
+	})
+}

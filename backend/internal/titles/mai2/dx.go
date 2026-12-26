@@ -26,11 +26,7 @@ func NewDX(core *config.Core, cfg *Config, data *Data, log *logging.Logger) *DX 
 	d.Version = VerMaimaiDX
 	// The game appends MaimaiServlet itself, so the DX old server stops at
 	// the version.
-	if !core.Server.IsUsingProxy() && core.TitlePort() != 80 {
-		d.OldServer = fmt.Sprintf("http://%s:%d/SDEY/197/", core.Server.Hostname(), core.TitlePort())
-	} else {
-		d.OldServer = fmt.Sprintf("http://%s/SDEY/197/", core.Server.Hostname())
-	}
+	d.OldServer = fmt.Sprintf("%s/SDEY/197/", core.TitleOrigin(false))
 	d.SetSelf(d)
 	return d
 }

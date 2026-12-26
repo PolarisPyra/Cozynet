@@ -1,7 +1,9 @@
 package config
 
 import (
+	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
 )
@@ -70,9 +72,22 @@ type ServerConfig struct{ t *Tree }
 
 func (c ServerConfig) ListenAddress() string { return c.t.Str("127.0.0.1", "server", "listen_address") }
 func (c ServerConfig) Hostname() string      { return c.t.Str("localhost", "server", "hostname") }
-func (c ServerConfig) Port() int             { return c.t.Int(80, "server", "port") }
-func (c ServerConfig) SSLKey() string        { return c.t.Str("cert/title.key", "server", "ssl_key") }
-func (c ServerConfig) SSLCert() string       { return c.t.Str("cert/title.pem", "server", "ssl_cert") }
+
+// TitleHostname is server.title_hostname, falling back to server.hostname.
+// Lets operators point title/matching URLs at a dedicated domain while
+// keeping server.hostname unchanged if needed.
+func (c ServerConfig) TitleHostname() string {
+	if h := strings.TrimSpace(c.t.Str("", "server", "title_hostname")); h != "" {
+		return h
+	}
+	return c.Hostname()
+}
+func (c ServerConfig) Port() int       { return c.t.Int(80, "server", "port") }
+func (c ServerConfig) UseHTTPS() bool  { return c.t.Bool(false, "server", "use_https") }
+func (c ServerConfig) SSLEnable() bool { return c.t.Bool(false, "server", "ssl_enable") }
+func (c ServerConfig) SSLPort() int    { return c.t.Int(443, "server", "ssl_port") }
+func (c ServerConfig) SSLKey() string  { return c.t.Str("cert/title.key", "server", "ssl_key") }
+func (c ServerConfig) SSLCert() string { return c.t.Str("cert/title.pem", "server", "ssl_cert") }
 func (c ServerConfig) AllowUserRegistration() bool {
 	return c.t.Bool(true, "server", "allow_user_registration")
 }
@@ -215,16 +230,59 @@ func (c EamuseConfig) GlobalInfinitePaseli() bool {
 
 // TitlePort is Utils.get_title_port.
 func (c *Core) TitlePort() int {
-	if c.Server.IsUsingProxy() && c.Server.ProxyPort() != 0 {
-		return c.Server.ProxyPort()
+	if c.Server.IsUsingProxy() {
+		if p := c.Server.ProxyPort(); p != 0 {
+			return p
+		}
+		return 80
 	}
 	return c.Server.Port()
 }
 
 // TitlePortSSL is Utils.get_title_port_ssl.
 func (c *Core) TitlePortSSL() int {
-	if c.Server.IsUsingProxy() && c.Server.ProxyPortSSL() != 0 {
-		return c.Server.ProxyPortSSL()
+	if c.Server.IsUsingProxy() {
+		if p := c.Server.ProxyPortSSL(); p != 0 {
+			return p
+		}
+		return 443
+	}
+	if p := c.Server.SSLPort(); p != 0 {
+		return p
 	}
 	return 443
+}
+
+// FormatHostPort formats host with the active HTTP or HTTPS title port,
+// omitting the default port (80 for HTTP, 443 for HTTPS).
+func (c *Core) FormatHostPort(host string, https bool) string {
+	if https {
+		if p := c.TitlePortSSL(); p != 0 && p != 443 {
+			return fmt.Sprintf("%s:%d", host, p)
+		}
+		return host
+	}
+	if p := c.TitlePort(); p != 0 && p != 80 {
+		return fmt.Sprintf("%s:%d", host, p)
+	}
+	return host
+}
+
+// FormatOrigin returns "http(s)://<host>[:port]" using the active title port.
+func (c *Core) FormatOrigin(host string, https bool) string {
+	if https {
+		return "https://" + c.FormatHostPort(host, true)
+	}
+	return "http://" + c.FormatHostPort(host, false)
+}
+
+// TitleHostPort returns "<title_hostname>[:port]" for the active HTTP or HTTPS
+// title server, omitting default ports 80 and 443.
+func (c *Core) TitleHostPort(https bool) string {
+	return c.FormatHostPort(c.Server.TitleHostname(), https)
+}
+
+// TitleOrigin returns "http(s)://<title_hostname>[:port]" for title URLs.
+func (c *Core) TitleOrigin(https bool) string {
+	return c.FormatOrigin(c.Server.TitleHostname(), https)
 }

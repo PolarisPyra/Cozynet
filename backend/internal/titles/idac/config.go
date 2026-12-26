@@ -2,6 +2,7 @@ package idac
 
 import (
 	"path/filepath"
+	"strings"
 
 	"github.com/PolarisPyra/Cozynet/backend/internal/config"
 	"github.com/PolarisPyra/Cozynet/backend/internal/logging"
@@ -68,6 +69,16 @@ func (c *Config) Enable() bool { return c.T.Bool(true, "server", "enable") }
 // Loglevel is server.loglevel.
 func (c *Config) Loglevel() logging.Level {
 	return logging.ParseLevel(c.T.Str("info", "server", "loglevel"))
+}
+
+// UseHTTPS is server.use_https.
+func (c *Config) UseHTTPS() bool { return c.T.Bool(false, "server", "use_https") }
+
+// MatchingDomain is server.matching_domain: optional domain (or full URL)
+// returned as domain_matching in boot/getconfigdata. When empty, Diana uses
+// server.title_hostname / server.hostname.
+func (c *Config) MatchingDomain() string {
+	return strings.TrimSpace(c.T.Str("", "server", "matching_domain"))
 }
 
 // MatchingHost is server.matching_host.

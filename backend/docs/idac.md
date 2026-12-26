@@ -25,9 +25,10 @@ of the 3.x part is covered by tests that send requests in the client's layout.
 `scripts/install.sh` and `scripts/setup-game.sh` in the repo root do this for you (`docs/deployment.md`, quick setup).
 By hand:
 
-1. Copy `config/example/idac.yaml` and set `matching_host` to the address cabinets reach the server at.
-2. Open UDP `port_echo1` and `port_echo2`. `server.listen_address` must not be 127.0.0.1.
-3. Register the keychip with the country the game is set to. An export client gets no server address when
+1. Copy `config/example/idac.yaml` and set `matching_host` to the server's public IPv4 (used for P2P room matching).
+2. For proper HTTPS title and matching domains (recommended so the 3.x client connects over TLS to a real domain), set `server.use_https: True` in `core.yaml` (or `idac.yaml`) with a publicly trusted TLS certificate on port 443 (`docs/deployment.md` section 4.8). Set `server.matching_domain` in `idac.yaml` if you want a separate subdomain for `domain_matching`.
+3. Open UDP `port_echo1` and `port_echo2`. `server.listen_address` must not be 127.0.0.1.
+4. Register the keychip with the country the game is set to. An export client gets no server address when
    ALL.Net answers JPN, which is also the answer for an unregistered keychip.
 
 ## Time release data

@@ -112,8 +112,5 @@ func (r *Registry) Get(code string) (Servlet, bool) {
 
 // DefaultAllnetInfo is BaseServlet.get_allnet_info.
 func DefaultAllnetInfo(core *config.Core, gameCode string, gameVer int) (string, string) {
-	if !core.Server.IsUsingProxy() && core.TitlePort() != 80 {
-		return fmt.Sprintf("http://%s:%d/%s/%d/", core.Server.Hostname(), core.TitlePort(), gameCode, gameVer), ""
-	}
-	return fmt.Sprintf("http://%s/%s/%d/", core.Server.Hostname(), gameCode, gameVer), ""
+	return fmt.Sprintf("%s/%s/%d/", core.TitleOrigin(false), gameCode, gameVer), ""
 }

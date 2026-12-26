@@ -61,6 +61,12 @@ is_server_ip() {
 is_domain() {
 	[[ $1 =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || { echo "give a domain like example.com, in lower case and without https://"; return 1; }
 }
+is_server_host() {
+	is_server_ip "$1" >/dev/null 2>&1 || is_domain "$1" >/dev/null 2>&1 || {
+		echo "give a public IPv4 address or a lowercase domain name like title.example.com"
+		return 1
+	}
+}
 is_country() { [[ $1 =~ ^(JPN|USA|HKG|SGP|KOR|TWN|CHN|AUS)$ ]] || { echo "one of JPN USA HKG SGP KOR TWN CHN AUS"; return 1; }; }
 is_label() { [[ $1 =~ ^[A-Za-z0-9\ ._\'-]{1,60}$ ]] || { echo "1 to 60 letters, digits, spaces or . _ ' -"; return 1; }; }
 # The pattern Diana accepts, with or without the hyphen.

@@ -182,7 +182,7 @@ func (b *Base) HandleServicesGet(ctx context.Context, req *eaapi.Node) (*eaapi.N
 		return eaapi.V("item", "name", name, "url", url)
 	}
 	machine := b.Data.Arcade.GetBemaniMachine(ctx, b.Proto.PCBID)
-	host := b.Core.Server.Hostname()
+	host := b.Core.Server.TitleHostname()
 	url := fmt.Sprintf("http://%s:%d/", host, b.Core.TitlePort())
 	if b.Core.Eamuse.UseHTTPS() {
 		url = fmt.Sprintf("https://%s:%d/", host, b.Core.TitlePortSSL())

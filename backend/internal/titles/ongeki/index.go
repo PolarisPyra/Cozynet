@@ -236,21 +236,9 @@ func (s *OngekiServlet) AllnetInfo(gameCode string, gameVer int, keychip string)
 	if !s.checkMachineVersion(context.Background(), keychip, gameVer, "allnet") {
 		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, gameCode, gameVer))
 	}
-	proto := "http"
-	if s.GameCfg.ServerUseHTTPS() && gameVer >= 120 {
-		proto = "https"
-	}
-	tPort := ""
-	if proto == "https" {
-		if p := s.CoreCfg.TitlePortSSL(); p != 443 {
-			tPort = fmt.Sprintf(":%d", p)
-		}
-	} else if p := s.CoreCfg.TitlePort(); p != 80 {
-		tPort = fmt.Sprintf(":%d", p)
-	}
-	host := s.CoreCfg.Server.Hostname()
-	return fmt.Sprintf("%s://%s%s/%s/%d/", proto, host, tPort, gameCode, gameVer),
-		fmt.Sprintf("%s%s/", host, tPort)
+	useHTTPS := gameVer >= 120 && (s.CoreCfg.Server.UseHTTPS() || s.GameCfg.ServerUseHTTPS())
+	return fmt.Sprintf("%s/%s/%d/", s.CoreCfg.TitleOrigin(useHTTPS), gameCode, gameVer),
+		s.CoreCfg.TitleHostPort(useHTTPS) + "/"
 }
 
 func (s *OngekiServlet) resolveInternalVersion(ctx context.Context, version int) int {

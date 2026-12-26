@@ -12,7 +12,7 @@ TARGET ?= both
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	rollback status watch setup setup-server setup-ci clean
+	rollback status watch setup setup-server setup-ci setup-https-title clean
 
 all: build
 
@@ -64,6 +64,9 @@ setup-server:
 
 setup-ci:
 	scripts/setup-ci.sh
+
+setup-https-title:
+	scripts/setup-https-title.sh
 
 clean:
 	$(MAKE) -C backend clean

@@ -118,3 +118,38 @@ func TestDefaultsFallbacksAndErrors(t *testing.T) {
 		t.Fatalf("GET: %d", rec.Code)
 	}
 }
+
+func TestHTTPS(t *testing.T) {
+	dir := t.TempDir()
+	yaml := "server:\n  use_https: true\nversion:\n  1:\n    ongeki: 1.45.01\n    chuni: 2.25.00\n    maimai: 1.45.00\n"
+	if err := os.WriteFile(filepath.Join(dir, ConfigName), []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	core := config.NewCore(config.FromMap("core", map[string]any{
+		"server": map[string]any{
+			"hostname":       "allnet.example.com",
+			"title_hostname": "title.example.com",
+			"port":           8080,
+			"is_using_proxy": true,
+			"proxy_port_ssl": 443,
+			"log_dir":        dir,
+		},
+	}))
+	s, err := New(&title.Env{Core: core, CfgDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri, host := s.AllnetInfo(GameCode, 135, "A69E01A8888")
+	if uri != "https://title.example.com/SDED/135/" || host != "" {
+		t.Fatalf("AllnetInfo = (%q, %q)", uri, host)
+	}
+	rt := router.New(nil)
+	for _, r := range s.Routes() {
+		rt.Add(r)
+	}
+	code, body := call(t, rt, "/SDED/135/GetGameConnectApi", z("{}"))
+	want := `{"length":3,"gameConnectList":[{"modelKind":0,"type":1,"titleUri":"https://title.example.com/SDHD/225/ChuniServlet/"},{"modelKind":1,"type":1,"titleUri":"https://title.example.com/SDEZ/145/Maimai2Servlet/"},{"modelKind":2,"type":1,"titleUri":"https://title.example.com/SDDT/145/"}]}`
+	if code != 200 || string(body) != want {
+		t.Fatalf("connect: %d %s", code, body)
+	}
+}

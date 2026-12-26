@@ -50,11 +50,7 @@ func NewBase(core *config.Core, cfg *Config, data *Data, log *logging.Logger) *B
 		Version:        VerMaimai,
 		DateTimeFormat: "%Y-%m-%d %H:%M:%S",
 	}
-	if !core.Server.IsUsingProxy() && core.TitlePort() != 80 {
-		b.OldServer = fmt.Sprintf("http://%s:%d/SDEY/197/MaimaiServlet/", core.Server.Hostname(), core.TitlePort())
-	} else {
-		b.OldServer = fmt.Sprintf("http://%s/SDEY/197/MaimaiServlet/", core.Server.Hostname())
-	}
+	b.OldServer = fmt.Sprintf("%s/SDEY/197/MaimaiServlet/", core.TitleOrigin(false))
 	b.self = b
 	return b
 }

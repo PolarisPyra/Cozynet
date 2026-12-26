@@ -62,6 +62,9 @@ func (c ChuniServerConfig) Loglevel() logging.Level {
 // NewsMsg is server.news_msg (default "").
 func (c ChuniServerConfig) NewsMsg() string { return c.t.Str("", "server", "news_msg") }
 
+// UseHTTPS is server.use_https (default false).
+func (c ChuniServerConfig) UseHTTPS() bool { return c.t.Bool(false, "server", "use_https") }
+
 // ChuniTeamConfig is the team section.
 type ChuniTeamConfig struct{ t *config.Tree }
 
@@ -127,3 +130,14 @@ func (c ChuniMatchingConfig) MatchTimeLimit() any { return c.t.Get(60, "matching
 func (c ChuniMatchingConfig) MatchErrorLimit() any {
 	return c.t.Get(9999, "matching", "match_error_limit")
 }
+
+// MatchingURI is matching.matching_uri (optional override for matchingUri/matchingUriX).
+func (c ChuniMatchingConfig) MatchingURI() string { return c.t.Str("", "matching", "matching_uri") }
+
+// UDPHolePunchURI is matching.udp_hole_punch_uri (optional override).
+func (c ChuniMatchingConfig) UDPHolePunchURI() string {
+	return c.t.Str("", "matching", "udp_hole_punch_uri")
+}
+
+// ReflectorURI is matching.reflector_uri (optional override).
+func (c ChuniMatchingConfig) ReflectorURI() string { return c.t.Str("", "matching", "reflector_uri") }

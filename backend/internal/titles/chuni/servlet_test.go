@@ -720,3 +720,65 @@ func TestMatePlusLoginChallenge(t *testing.T) {
 		t.Errorf("UpsertClientUploadApi: %s", got)
 	}
 }
+
+func TestAllnetInfoHTTPS(t *testing.T) {
+	makeServlet := func(t *testing.T, coreServer map[string]any, chuniYAML string) *ChuniServlet {
+		t.Helper()
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, chuniconst.ConfigName), []byte(chuniYAML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		coreServer["log_dir"] = dir
+		core := config.NewCore(config.FromMap("core", map[string]any{"server": coreServer}))
+		s, err := NewChuniServlet(core, dir, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	t.Run("global core use_https with proxied 443", func(t *testing.T) {
+		s := makeServlet(t, map[string]any{
+			"hostname":       "allnet.example.com",
+			"title_hostname": "title.example.com",
+			"port":           8080,
+			"use_https":      true,
+			"is_using_proxy": true,
+			"proxy_port":     80,
+			"proxy_port_ssl": 443,
+		}, "server:\n  enable: true\n")
+
+		// Pre-Crystal Plus stays HTTP.
+		uri, host := s.AllnetInfo(chuniconst.GameCode, 140, "A69E01A8888")
+		if uri != "http://title.example.com/SDBT/140/A69E01A8888/" || host != "title.example.com" {
+			t.Errorf("SDBT 140 = (%q, %q)", uri, host)
+		}
+		// Crystal Plus (145+), NEW (SDHD), International (SDGS) use HTTPS.
+		for _, tc := range []struct {
+			code string
+			ver  int
+			want string
+		}{
+			{chuniconst.GameCode, 145, "https://title.example.com/SDBT/145/A69E01A8888/"},
+			{chuniconst.GameCodeNew, 250, "https://title.example.com/SDHD/250/A69E01A8888/"},
+			{chuniconst.GameCodeInt, 160, "https://title.example.com/SDGS/160/A69E01A8888/"},
+		} {
+			uri, host := s.AllnetInfo(tc.code, tc.ver, "A69E01A8888")
+			if uri != tc.want || host != "title.example.com" {
+				t.Errorf("%s %d = (%q, %q), want (%q, title.example.com)", tc.code, tc.ver, uri, host, tc.want)
+			}
+		}
+	})
+
+	t.Run("per-title chuni.yaml use_https with custom native ssl_port", func(t *testing.T) {
+		s := makeServlet(t, map[string]any{
+			"hostname": "title.example.com",
+			"port":     8080,
+			"ssl_port": 8443,
+		}, "server:\n  enable: true\n  use_https: true\n")
+		uri, host := s.AllnetInfo(chuniconst.GameCodeNew, 255, "A69E01A8888")
+		if uri != "https://title.example.com:8443/SDHD/255/A69E01A8888/" || host != "title.example.com:8443" {
+			t.Errorf("SDHD 255 = (%q, %q)", uri, host)
+		}
+	})
+}

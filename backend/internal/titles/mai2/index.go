@@ -211,11 +211,9 @@ func (s *Servlet) AllnetInfo(gameCode string, gameVer int, keychip string) (stri
 	if !s.checkMachineVersion(context.Background(), gameCode, keychip, gameVer, "allnet") {
 		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, gameCode, gameVer))
 	}
-	host := s.Core.Server.Hostname()
-	if !s.Core.Server.IsUsingProxy() && s.Core.TitlePort() != 80 {
-		return fmt.Sprintf("http://%s:%d/%s/%d/", host, s.Core.TitlePort(), gameCode, gameVer), host
-	}
-	return fmt.Sprintf("http://%s/%s/%d/", host, gameCode, gameVer), host
+	supportsHTTPS := gameCode == GameCodeDX || gameCode == GameCodeDXInt || gameCode == GameCodeDXCN
+	useHTTPS := supportsHTTPS && (s.Core.Server.UseHTTPS() || s.GameCfg.ServerUseHTTPS())
+	return fmt.Sprintf("%s/%s/%d/", s.Core.TitleOrigin(useHTTPS), gameCode, gameVer), s.Core.TitleHostPort(useHTTPS)
 }
 
 func (s *Servlet) resolveDXInternalVersion(ctx context.Context, gameCode string, version int) int {

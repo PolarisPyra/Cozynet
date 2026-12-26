@@ -481,3 +481,96 @@ func TestVersionAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestHTTPSAndDomains(t *testing.T) {
+	newConfiguredServlet := func(t *testing.T, coreMap map[string]any, idacYAML string) *Servlet {
+		t.Helper()
+		dir := t.TempDir()
+		if idacYAML != "" {
+			if err := os.WriteFile(filepath.Join(dir, ConfigName), []byte(idacYAML), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if coreMap["log_dir"] == nil {
+			coreMap["log_dir"] = dir
+		}
+		cfg := config.NewCore(config.FromMap("core", map[string]any{"server": coreMap}))
+		d := &db.DB{Log: logging.Nop()}
+		env := &title.Env{Core: cfg, CfgDir: dir, Data: store.New(d, cfg)}
+		s, err := New(env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	t.Run("proxied 443 with separate matching_domain and keychip preserved", func(t *testing.T) {
+		s := newConfiguredServlet(t, map[string]any{
+			"hostname":       "allnet.example.com",
+			"title_hostname": "title.example.com",
+			"port":           80,
+			"is_using_proxy": true,
+			"proxy_port_ssl": 443,
+		}, "server:\n  use_https: true\n  matching_domain: matching.example.com\n")
+
+		uri, host := s.AllnetInfo(GameCode, 341, "A69E01A8888")
+		if uri != "" || host != "https://title.example.com/341/A69E01A8888/" {
+			t.Fatalf("AllnetInfo = (%q, %q)", uri, host)
+		}
+
+		r := httptest.NewRequest(http.MethodPost, "/150/A69E01A8888/initiald/boot/getconfigdata", strings.NewReader("{}"))
+		r.SetPathValue("version", "150")
+		r.SetPathValue("keychip", "A69E01A8888")
+		r.SetPathValue("category", "boot")
+		r.SetPathValue("endpoint", "getconfigdata")
+		r.Header.Set("application", `session="0", device_version="1.50.00", asset_version="1", a_store="1", a_country="JPN"`)
+		w := httptest.NewRecorder()
+		s.render(w, r)
+
+		o, err := jsonx.DecodeObj(w.Body.Bytes())
+		if err != nil {
+			t.Fatalf("decode: %v: %s", err, w.Body)
+		}
+		if got := o.Str("domain_api_game"); got != "https://title.example.com/150/A69E01A8888/" {
+			t.Errorf("domain_api_game = %q", got)
+		}
+		if got := o.Str("domain_matching"); got != "https://matching.example.com/150/A69E01A8888/initiald-matching/" {
+			t.Errorf("domain_matching = %q", got)
+		}
+		for k, want := range map[string]string{
+			"domain_echo1": "title.example.com:20001",
+			"domain_echo2": "title.example.com:20002",
+			"domain_ping":  "title.example.com",
+		} {
+			if got := o.Str(k); got != want {
+				t.Errorf("%s = %q, want %q", k, got, want)
+			}
+		}
+	})
+
+	t.Run("global core.yaml use_https with custom native ssl_port", func(t *testing.T) {
+		s := newConfiguredServlet(t, map[string]any{
+			"hostname":  "title.example.com",
+			"port":      8080,
+			"use_https": true,
+			"ssl_port":  8443,
+		}, "")
+		_, host := s.AllnetInfo(GameCode, 341, "A69E01A8888")
+		if host != "https://title.example.com:8443/341/A69E01A8888/" {
+			t.Fatalf("AllnetInfo host = %q", host)
+		}
+		if got := matchingBaseURL(s.env.Core, s.cfg, 341, "A69E01A8888"); got != "https://title.example.com:8443/341/A69E01A8888/initiald-matching/" {
+			t.Fatalf("matchingBaseURL = %q", got)
+		}
+	})
+
+	t.Run("explicit full URL in matching_domain", func(t *testing.T) {
+		s := newConfiguredServlet(t, map[string]any{
+			"hostname":  "title.example.com",
+			"use_https": true,
+		}, "server:\n  matching_domain: https://match.example.com/custom/initiald-matching/\n")
+		if got := matchingBaseURL(s.env.Core, s.cfg, 341, "A69E01A8888"); got != "https://match.example.com/custom/initiald-matching/" {
+			t.Fatalf("matchingBaseURL = %q", got)
+		}
+	})
+}

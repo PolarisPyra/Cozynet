@@ -66,8 +66,8 @@ dir=$(dirname "$ini")
 note "using $ini"
 
 have=$(ini_get "$ini" dns default)
-is_server_ip "$have" >/dev/null || have=
-ask SERVER_IP "Address of your server" "$have" is_server_ip
+is_server_host "$have" >/dev/null || have=
+ask SERVER_IP "Address or domain of your server" "$have" is_server_host
 have=$(ini_get "$ini" keychip id)
 is_keychip "$have" >/dev/null || have=
 ask KEYCHIP "Keychip id (from scripts/add-cabinet.sh on the server)" "$have" is_keychip
@@ -120,6 +120,10 @@ step "Reaching $SERVER_IP"
 bad=0
 code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "http://$SERVER_IP/" || true)
 if [ "$code" = 200 ]; then note "game server (TCP 80): ok"; else warn "game server (TCP 80): no answer"; bad=1; fi
+if is_domain "$SERVER_IP" >/dev/null 2>&1; then
+	hcode=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "https://$SERVER_IP/" || true)
+	if [ "$hcode" = 200 ]; then note "title HTTPS (TCP 443): ok"; else warn "title HTTPS (TCP 443): got ${hcode:-no answer}"; fi
+fi
 for p in "8443 billing" "22345 cards"; do
 	if timeout 10 bash -c ": </dev/tcp/$SERVER_IP/${p% *}" 2>/dev/null; then note "${p#* } (TCP ${p% *}): ok"; else warn "${p#* } (TCP ${p% *}): closed"; bad=1; fi
 done

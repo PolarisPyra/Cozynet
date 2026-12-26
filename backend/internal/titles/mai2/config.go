@@ -26,6 +26,9 @@ func (c *Config) ServerLoglevel() logging.Level {
 	return logging.ParseLevel(c.T.Str("info", "server", "loglevel"))
 }
 
+// ServerUseHTTPS is server.use_https.
+func (c *Config) ServerUseHTTPS() bool { return c.T.Bool(false, "server", "use_https") }
+
 // DeliverEnable is deliver.enable.
 func (c *Config) DeliverEnable() bool { return c.T.Bool(false, "deliver", "enable") }
 

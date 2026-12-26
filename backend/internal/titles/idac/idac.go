@@ -73,15 +73,13 @@ func (s *Servlet) Routes() []router.Route {
 	}
 }
 
-// AllnetInfo is get_allnet_info; the client needs the http:// or it uses https.
+// AllnetInfo is get_allnet_info; the client checks for http:// or https://
+// and defaults to https:// if no scheme is given.
 func (s *Servlet) AllnetInfo(_ string, gameVer int, keychip string) (string, string) {
 	if !s.checkMachineVersion(context.Background(), keychip, gameVer, "allnet") {
 		panic(fmt.Errorf("serial %s is not allowed for %s v%d", keychip, GameCode, gameVer))
 	}
-	if keychip != "" {
-		return "", fmt.Sprintf("%s/%d/%s/", baseURL(s.env.Core), gameVer, keychip)
-	}
-	return "", fmt.Sprintf("%s/%d/", baseURL(s.env.Core), gameVer)
+	return "", apiBaseURL(s.env.Core, s.cfg, gameVer, keychip)
 }
 
 func (s *Servlet) resolveInternalVersion(ctx context.Context, version int) int {
@@ -125,12 +123,55 @@ func (s *Servlet) checkMachineVersion(ctx context.Context, keychip string, versi
 	return true
 }
 
-func baseURL(core *config.Core) string {
-	u := "http://" + core.Server.Hostname()
-	if p := core.TitlePort(); p != 0 && !core.Server.IsUsingProxy() {
-		u += ":" + strconv.Itoa(p)
+type keychipCtxKey struct{}
+
+func withKeychip(ctx context.Context, keychip string) context.Context {
+	if keychip == "" {
+		return ctx
 	}
-	return u
+	return context.WithValue(ctx, keychipCtxKey{}, keychip)
+}
+
+func keychipFromContext(ctx context.Context) string {
+	if v, ok := ctx.Value(keychipCtxKey{}).(string); ok {
+		return v
+	}
+	return ""
+}
+
+func useHTTPS(core *config.Core, cfg *Config) bool {
+	return core.Server.UseHTTPS() || (cfg != nil && cfg.UseHTTPS())
+}
+
+func baseURL(core *config.Core, cfg *Config) string {
+	return core.TitleOrigin(useHTTPS(core, cfg))
+}
+
+func apiBaseURL(core *config.Core, cfg *Config, ver int, keychip string) string {
+	if keychip != "" {
+		return fmt.Sprintf("%s/%d/%s/", baseURL(core, cfg), ver, keychip)
+	}
+	return fmt.Sprintf("%s/%d/", baseURL(core, cfg), ver)
+}
+
+func matchingBaseURL(core *config.Core, cfg *Config, ver int, keychip string) string {
+	suffix := fmt.Sprintf("/%d/initiald-matching/", ver)
+	if keychip != "" {
+		suffix = fmt.Sprintf("/%d/%s/initiald-matching/", ver, keychip)
+	}
+	if cfg != nil {
+		if md := cfg.MatchingDomain(); md != "" {
+			if strings.HasPrefix(md, "http://") || strings.HasPrefix(md, "https://") {
+				trimmed := strings.TrimRight(md, "/")
+				if strings.HasSuffix(trimmed, "/initiald-matching") {
+					return trimmed + "/"
+				}
+				return trimmed + suffix
+			}
+			return core.FormatOrigin(md, useHTTPS(core, cfg)) + suffix
+		}
+	}
+	return baseURL(core, cfg) + suffix
 }
 
 // Setup starts the UDP echo servers the client measures its connection with.
@@ -228,7 +269,7 @@ func (s *Servlet) render(w http.ResponseWriter, r *http.Request) {
 		s.log.Debugf("Headers: %s", jsonx.Dumps(headers))
 		s.log.Debugf("%s", jsonx.Dumps(data))
 	}
-	resp := s.handle(r.Context(), version, category, endpoint, data, headers)
+	resp := s.handle(withKeychip(r.Context(), keychip), version, category, endpoint, data, headers)
 	if s.log.Enabled(logging.Debug) {
 		s.log.Debugf("Response %s", jsonx.Dumps(resp))
 	}

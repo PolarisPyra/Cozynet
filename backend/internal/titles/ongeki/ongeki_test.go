@@ -180,6 +180,27 @@ func TestAllnetInfo(t *testing.T) {
 	expect(t, "https uri", a+" "+b, "https://example.test/SDDT/145/ example.test/")
 	a, b = s.AllnetInfo(GameCode, 110, "A69E01A8888")
 	expect(t, "http uri", a+" "+b, "http://example.test:8080/SDDT/110/ example.test:8080/")
+
+	// Global core.yaml use_https + title_hostname + custom native ssl_port.
+	dir := t.TempDir()
+	core := config.NewCore(config.FromMap("core", map[string]any{
+		"server": map[string]any{
+			"hostname":       "allnet.example.com",
+			"title_hostname": "title.example.com",
+			"port":           8080,
+			"use_https":      true,
+			"ssl_port":       8443,
+			"log_dir":        dir,
+		},
+	}))
+	sGlobal, err := NewOngekiServlet(core, dir, NewData(&store.Data{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b = sGlobal.AllnetInfo(GameCode, 145, "A69E01A8888")
+	expect(t, "global https uri", a+" "+b, "https://title.example.com:8443/SDDT/145/ title.example.com:8443/")
+	a, b = sGlobal.AllnetInfo(GameCode, 110, "A69E01A8888")
+	expect(t, "global old ver stays http", a+" "+b, "http://title.example.com:8080/SDDT/110/ title.example.com:8080/")
 }
 
 func cryptoYAML(extra string) string {

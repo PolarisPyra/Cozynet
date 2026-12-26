@@ -264,11 +264,12 @@ func (s *ChuniServlet) AllnetInfo(gameCode string, gameVer int, keychip string) 
 		panic(fmt.Errorf("Invalid version for SDHD: %d", gameVer))
 	}
 	titlePath := fmt.Sprintf("%s/%d/%s/", gameCode, gameVer, keychip)
-	host := s.CoreCfg.Server.Hostname()
-	if !s.CoreCfg.Server.IsUsingProxy() && s.CoreCfg.TitlePort() != 80 {
-		return fmt.Sprintf("http://%s:%d/%s", host, s.CoreCfg.TitlePort(), titlePath), host
-	}
-	return fmt.Sprintf("http://%s/%s", host, titlePath), host
+	supportsHTTPS := (gameCode == chuniconst.GameCode && gameVer >= 145) ||
+		gameCode == chuniconst.GameCodeNew ||
+		gameCode == chuniconst.GameCodeInt ||
+		gameCode == chuniconst.GameCodeCn
+	useHTTPS := supportsHTTPS && (s.CoreCfg.Server.UseHTTPS() || s.GameCfg.Server.UseHTTPS())
+	return fmt.Sprintf("%s/%s", s.CoreCfg.TitleOrigin(useHTTPS), titlePath), s.CoreCfg.TitleHostPort(useHTTPS)
 }
 
 // Routes is get_routes.
