@@ -385,7 +385,7 @@ sudo ufw allow 20001:20002/udp comment diana-idac-echo   # only for Initial D
 
 `scripts/deploy.sh sync` (`make sync`) installs and updates `/usr/local/sbin/diana-deploy`
 along with the systemd units, nginx configs, and `/etc/sudoers.d/diana-deploy`, so backup
-and release commands are never loaded from CI release tarballs.
+and release commands are never loaded from uploaded release tarballs.
 
 Backups are kept for 14 days on the same disk. To also copy them off the server, put
 `BACKUP_REMOTE=user@host:/path` in `/etc/diana/backup.env` (see
@@ -417,25 +417,25 @@ Cozynet. The repo README has the details.
 
 ### 3.8 Updating Diana
 
-Updates go through GitHub Actions on every push to `main` (or manually via `scripts/deploy.sh deploy`).
-Set up the server side once as described in [ci-cd.md](ci-cd.md):
+Updates are built and deployed from your workstation with `scripts/deploy.sh`.
+Set up the server side once (and rerun whenever `scripts/deploy.sh` changes):
 
 ```sh
-scripts/deploy.sh sync     # (PC) installs /usr/local/sbin/diana-deploy, units, sudoers, and nginx configs
+scripts/deploy.sh sync            # (PC) installs /usr/local/sbin/diana-deploy, units, sudoers, and nginx configs
+scripts/deploy.sh deploy backend  # (PC) builds, uploads, migrates, and restarts Diana
 ```
 
-To inspect releases or roll back: `scripts/deploy.sh versions`, `scripts/deploy.sh rollback [backend|frontend|both]`,
-or Actions → CI → Run workflow (`rollback` / `status`).
+To inspect releases or roll back: `scripts/deploy.sh versions` and `scripts/deploy.sh rollback [backend|frontend|both]`.
 
 A deploy does the following, through `/usr/local/sbin/diana-deploy release backend` (`scripts/deploy.sh`):
-- unpacks the Linux binaries built by CI into `/opt/diana/releases/<utc-time>-<sha>`
+- cross-compiles and unpacks the Linux binaries into `/opt/diana/releases/<utc-time>-<sha>`
 - runs `diana-backup.service` (`/usr/local/sbin/diana-deploy backup`), and stops if the backup fails
 - switches the `bin` and `data` symlinks and runs `diana-db migrate` as `diana`
 - restarts Diana and waits for a 200 on `http://127.0.0.1/`
 - if migrate or the health check fails, puts the previous release back
 - keeps the last 5 releases
 
-If GitHub Actions is down and a fix can't wait, do it by hand: `make build` as in 3.1, upload as in 3.3, then on the server:
+To deploy by hand without `scripts/deploy.sh`: `make build` as in 3.1, upload as in 3.3, then on the server:
 
 ```sh
 # after unpacking into $R and switching the symlinks (3.3):
@@ -553,11 +553,11 @@ echo '0 4 1 * * root /usr/local/sbin/diana-deploy --local config cloudflare-ips'
 
 ### 4.6 Deploy
 
-Releases are built and shipped by GitHub Actions (or manually via `scripts/deploy.sh deploy`). Once
+Releases are built and shipped locally via `scripts/deploy.sh deploy`. Once
 both Diana and the Cozynet folders above exist:
 
 1. **(PC)** Put the values that get compiled into the browser bundle in
-   `frontend/.env.production.local` (gitignored) and set them as GitHub repo variables for CI:
+   `frontend/.env.production.local` (gitignored):
 
    ```
    # the public address of the folder that holds <game>/assets (cdn.paths in core.yaml)
@@ -565,9 +565,9 @@ both Diana and the Cozynet folders above exist:
    TURNSTILE_SITE_KEY=...
    ```
 
-2. **(PC)** `scripts/deploy.sh sync`, as described in [ci-cd.md](ci-cd.md). It installs `/usr/local/sbin/diana-deploy`,
+2. **(PC)** Run `scripts/deploy.sh sync`. It installs `/usr/local/sbin/diana-deploy`,
    systemd units, sudoers, and nginx configs on the server.
-3. Deploy: push to `main` (CI deploys automatically) or run `scripts/deploy.sh deploy`.
+3. Deploy: run `scripts/deploy.sh deploy frontend` (or `scripts/deploy.sh deploy both`).
 
 Each deploy unpacks into `/opt/cozynet/releases/<utc-time>-<sha>`, points `current` at it,
 restarts `cozynet` and checks `/api/`. If the check fails it points `current` back. The last 5
@@ -706,8 +706,8 @@ And:
 | Diana logs | `journalctl -u diana -f` and `/opt/diana/logs/` |
 | Cozynet logs | `journalctl -u cozynet -f`, `/var/log/nginx/cozynet.*.log` |
 | Restart | `sudo systemctl restart diana` / `cozynet` |
-| Update Diana or Cozynet | push to `main` ([ci-cd.md](ci-cd.md)) |
-| Watch CI, roll back or check status | `scripts/deploy.sh health` / `versions` / `rollback`, or Actions → CI → Run workflow |
+| Update Diana or Cozynet | `scripts/deploy.sh deploy [backend\|frontend\|both]` |
+| Check health, versions, or roll back | `scripts/deploy.sh health` / `versions` / `rollback` |
 | Game yaml changed | edit in `/opt/diana/config`, then restart diana |
 | Backups | `systemctl list-timers diana-backup.timer` |
 

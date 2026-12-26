@@ -1,19 +1,17 @@
 # Diana
 
 Go/PostgreSQL port of ARTEMiS. It runs on a VPS (`git config cozynet.host` is its ssh name).
-This is `backend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `../docs/deployment.md`;
-CI/CD is in `../docs/ci-cd.md`.
+This is `backend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `../docs/deployment.md`.
 
 ## Deploying
 
-Trunk-based development: pushing to `main` automatically runs CI checks and deploys `backend/`
-whenever `backend/` changes (`../.github/workflows/ci.yml`).
-CI builds the release tarball once in `backend-check` and `deploy-backend` ships it.
+Deployments are run locally from the repo root via `../scripts/deploy.sh deploy backend` (or `both`).
+The script cross-compiles the Linux release tarball locally, uploads it over SSH, and invokes the
+installed server script atomically.
 
 - The server side is `../scripts/deploy.sh`, installed as `/usr/local/sbin/diana-deploy`.
   - A sudoers rule in `/etc/sudoers.d/diana-deploy` lets the ssh user run `release backend *` and `release frontend *` without a password.
-  - After editing `../scripts/deploy.sh`, the user has to rerun `../scripts/deploy.sh sync`. CI can't update it;
-    it checks the installed copy's sha256 and fails the deploy if it differs.
+  - After editing `../scripts/deploy.sh`, rerun `../scripts/deploy.sh sync`; deploys check the installed copy's sha256 and fail if it differs.
   - Claude has no sudo on the server.
 - What `diana-deploy release backend install` does:
   - copies the tarball into a root-only staging directory and validates every entry (no links, no `..`)
@@ -22,10 +20,10 @@ CI builds the release tarball once in `backend-check` and `deploy-backend` ships
   - switches `/opt/diana/{bin,data}` and runs `diana-db migrate` as `diana`
   - restarts Diana and waits for a 200 on `http://127.0.0.1/`
   - if migrate or the health check fails, switches back and deletes the failed release
-- CI keeps 5 releases.
+- Keeps the last 5 releases.
 - Config is in `/opt/diana/config` and certs in `/opt/diana/cert` (root:diana 750, unreadable without sudo).
 - Migrations are embedded in the binary (`internal/db/migrations`).
-- The web UI is `../frontend`. When both change, CI deploys the backend first. The Go module is `github.com/PolarisPyra/Cozynet/backend`.
+- The web UI is `../frontend`. When deploying both, `scripts/deploy.sh` deploys the backend first. The Go module is `github.com/PolarisPyra/Cozynet/backend`.
 
 ## Notes
 

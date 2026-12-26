@@ -1,15 +1,14 @@
 # Diana monorepo: backend/ (Go game server) and frontend/ (Cozynet web UI and API).
 # Each half also works on its own: make -C backend ..., cd frontend && pnpm ...
 #
-# Releases are built and shipped automatically by GitHub Actions (.github/workflows/ci.yml)
-# on every push to main (trunk-based development).
+# Releases are built and deployed locally via scripts/deploy.sh (make deploy).
 
 # Several targets prompt or must run in order; never run recipes in parallel,
 # even with make -j (or an alias like make='make -j16').
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	deploy sync harden health doctor versions rollback service https logs clean
+	deploy announce sync harden health doctor versions rollback service https logs clean
 
 all: build
 
@@ -43,6 +42,9 @@ check-frontend:
 # Master deploy & ops CLI (interactive menu when run with no args, or pass ARGS=...).
 deploy:
 	scripts/deploy.sh $(ARGS)
+
+announce:
+	scripts/deploy.sh announce $(ARGS)
 
 sync:
 	scripts/deploy.sh sync

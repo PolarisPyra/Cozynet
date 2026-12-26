@@ -12,7 +12,7 @@ browser ─► Cloudflare (proxy, TLS) ─► nginx :443 (Origin CA cert)
 - Releases live in `/opt/cozynet/releases/<utc-time>-<sha>`. `/opt/cozynet/current` is a symlink to the live one.
 - The systemd unit `cozynet.service` runs as the `cozynet` user, with secrets in `/etc/cozynet/cozynet.env`.
 - nginx only accepts 443, and ufw only lets Cloudflare's IP ranges reach it. Port 80 belongs to Diana.
-- Releases are built by GitHub Actions, uploaded, switched atomically and health-checked by `/usr/local/sbin/diana-deploy release frontend` (installed from `scripts/deploy.sh`). If the health check fails, it switches back on its own.
+- Releases are built locally by `scripts/deploy.sh deploy frontend`, uploaded, switched atomically and health-checked by `/usr/local/sbin/diana-deploy release frontend`. If the health check fails, it switches back on its own.
 
 ## Before you start
 
@@ -25,7 +25,7 @@ Diana on the VPS must already hold the production data and be the game server ca
 ```sh
 sudo apt update
 sudo apt install -y nginx nodejs
-node --version   # must be 24 (the release's argon2 build matches CI's Node 24)
+node --version   # must match the Node 24 version used to build the release (native argon2 binary)
 
 # nginx's default site listens on :80, which Diana owns
 sudo rm -f /etc/nginx/sites-enabled/default
@@ -130,13 +130,13 @@ echo '0 4 1 * * root /usr/local/sbin/diana-deploy --local config cloudflare-ips'
 
 ## Deploying
 
-Releases come only from GitHub Actions; see `docs/ci-cd.md` at the repo root.
+Releases are built and shipped locally from your workstation with `scripts/deploy.sh`.
 
-1. Create `frontend/.env.production.local` (gitignored) with `CDN_URL` and `TURNSTILE_SITE_KEY`, which get compiled into the browser bundle (and set them as GitHub repo variables for CI).
-2. Once, from the repo root on your machine: `scripts/deploy.sh sync` (or `make sync`). It installs `/usr/local/sbin/diana-deploy`, systemd units, sudoers, and nginx configs on the server (asks for your sudo password once).
-3. Push to `main` (CI deploys automatically). `scripts/deploy.sh rollback frontend` goes back one release; `scripts/deploy.sh versions frontend` shows what's live.
+1. Create `frontend/.env.production.local` (gitignored) with `CDN_URL` and `TURNSTILE_SITE_KEY`, which get compiled into the browser bundle.
+2. Once (and after any edit to `scripts/deploy.sh`), from the repo root on your machine: `scripts/deploy.sh sync` (or `make sync`). It installs `/usr/local/sbin/diana-deploy`, systemd units, sudoers, and nginx configs on the server (asks for your sudo password once).
+3. Run `scripts/deploy.sh deploy frontend` (or `both`). `scripts/deploy.sh rollback frontend` goes back one release; `scripts/deploy.sh versions frontend` shows what's live.
 
-CI builds `dist/`, `build/server.js` and the production `node_modules` once, uploads the tarball, and the helper unpacks it to a new release, switches `current`, restarts the service and checks `/api/`. It keeps the last 5 releases.
+`scripts/deploy.sh` builds `dist/`, `build/server.js` and the production `node_modules` locally, uploads the tarball, and the server script unpacks it to a new release, switches `current`, restarts the service and checks `/api/`. It keeps the last 5 releases.
 
 Logs: `sudo journalctl -u cozynet -f`
 

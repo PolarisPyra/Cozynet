@@ -18,20 +18,22 @@
 #   install [--yes]                            Fresh Ubuntu/Debian VPS install or in-place update
 #   harden [--yes]                             Harden OS, SSH, ufw defaults, unattended-upgrades, and Tailscale
 #   sync                                       Sync /usr/local/sbin/diana-deploy, units, sudoers, and nginx to VPS
-#   deploy [backend|frontend|both]             Build, upload, and atomically deploy (alias: update)
+#   deploy [backend|frontend|both] [--no-announce]
+#                                              Build, upload, atomically deploy, and publish release (alias: update)
+#   announce [tag] [--dry-run] [--force]       Create GitHub release (YY.M.N) and post to Discord (or re-post tag)
 #   versions [backend|frontend|both]           Show installed and active releases
 #   rollback [backend|frontend|both]           Roll back to the previous release with health check
 #   service <start|stop|restart|reload|status> [diana|cozynet|nginx|postgresql|all]
 #                                              Manage systemd services
-#   config <show|validate|https|cloudflare-ips>
-#                                              Inspect/validate config, manage HTTPS title certs or Cloudflare IPs
+#   config <show|validate|https|cloudflare-ips|discord>
+#                                              Inspect/validate config, manage HTTPS certs, Cloudflare IPs, or Discord webhook
 #   logs [target] [--list] [--lines N] [--no-follow]
 #                                              Inspect logs (interactive picker if omitted; supports systemd units,
 #                                              any /opt/diana/logs/*.log, and any /var/log/nginx/*.log)
 #   health                                     Full health & drift check (alias: doctor)
 #   backup                                     Run verified pg_dump backup (used by diana-backup.service)
 #   release <backend|frontend> <install <tgz> <id> [keep]|rollback|status>
-#                                              Atomic root release engine (used by CI and deploy)
+#                                              Atomic root release engine (used by deploy/rollback/versions)
 #   uninstall [--keep-data] [--yes]            Uninstall Diana/Cozynet (with optional data preservation)
 #   help                                       Show this help
 #
@@ -1477,7 +1479,7 @@ install -o root -g root -m 755 "$tmp/deploy.sh" /usr/local/sbin/diana-deploy
 rm -f /usr/local/sbin/diana-release /usr/local/sbin/cozynet-release \
       /usr/local/sbin/diana-backup /usr/local/sbin/update-cloudflare-ips.sh
 
-# 2. Least-privilege sudoers rule (CI release subcommands only)
+# 2. Least-privilege sudoers rule (release subcommands only)
 printf "%s ALL=(root) NOPASSWD: /usr/local/sbin/diana-deploy release backend *, /usr/local/sbin/diana-deploy release frontend *\n" "$user" \
 	> /etc/sudoers.d/diana-deploy.new
 chmod 440 /etc/sudoers.d/diana-deploy.new
@@ -1641,9 +1643,17 @@ _ensure_remote_synced() {
 }
 
 cmd_deploy() {
-	local target=${1:-both}
-	[[ $target == both || $target == backend || $target == frontend ]] ||
-		die "$EX_USAGE" "usage: deploy.sh deploy [backend|frontend|both]"
+	local target="" announce=1
+	while [ $# -gt 0 ]; do
+		case $1 in
+		backend|frontend|both)
+			[ -z "$target" ] || die "$EX_USAGE" "usage: deploy.sh deploy [backend|frontend|both] [--no-announce]"
+			target=$1; shift ;;
+		--no-announce) announce=0; shift ;;
+		*) die "$EX_USAGE" "usage: deploy.sh deploy [backend|frontend|both] [--no-announce]" ;;
+		esac
+	done
+	target=${target:-both}
 
 	local repo sha rel stage
 	repo=$(repo_root)
@@ -1718,6 +1728,296 @@ cmd_deploy() {
 		ssh_run -T "$TARGET_HOST" "sudo -n $INSTALLED_BIN release frontend install $(printf %q "$rtmp") $(printf %q "$rel") 5"
 	fi
 	ok "Deployment complete ($rel)"
+	if [ "$announce" = 1 ]; then
+		_post_deploy_announce
+	fi
+}
+
+# --- GitHub release & Discord webhook announcement ------------------------
+
+_discord_webhook_file() {
+	printf '%s/cozynet/discord-webhook' "${XDG_CONFIG_HOME:-$HOME/.config}"
+}
+
+is_discord_webhook() {
+	[[ $1 =~ ^https://(ptb\.|canary\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9._-]+(/github)?$ ]] || {
+		echo "must be a valid Discord webhook URL (https://discord.com/api/webhooks/...)"
+		return 1
+	}
+}
+
+_resolve_discord_webhook() {
+	local url=${DISCORD_RELEASE_WEBHOOK_URL:-}
+	if [ -z "$url" ]; then
+		local f
+		f=$(_discord_webhook_file)
+		if [ -f "$f" ]; then
+			url=$(tr -d '\r\n' < "$f")
+		fi
+	fi
+	if [ -z "$url" ]; then
+		url=$(git config --local cozynet.discordWebhook 2>/dev/null || true)
+	fi
+	printf '%s' "${url%/github}"
+}
+
+_mask_discord_webhook() {
+	local u=${1%/github}
+	printf '%s/...' "${u%/*}"
+}
+
+_config_discord() {
+	local clear=0 webhook=""
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--clear) clear=1; shift ;;
+		-*) die "$EX_USAGE" "usage: deploy.sh config discord [<webhook-url>|--clear]" ;;
+		*)
+			[ -z "$webhook" ] || die "$EX_USAGE" "usage: deploy.sh config discord [<webhook-url>|--clear]"
+			webhook=$(trim_input "$1"); shift ;;
+		esac
+	done
+
+	local f
+	f=$(_discord_webhook_file)
+	if [ "$clear" = 1 ]; then
+		rm -f "$f"
+		git config --local --unset cozynet.discordWebhook 2>/dev/null || true
+		ok "Cleared saved Discord release webhook"
+		return 0
+	fi
+
+	if [ -z "$webhook" ]; then
+		local existing
+		existing=$(_resolve_discord_webhook)
+		if [ -n "$existing" ]; then
+			info "Discord webhook: $(_mask_discord_webhook "$existing") ($f)"
+		else
+			info "Discord webhook: not configured"
+			note "Set with: scripts/deploy.sh config discord <webhook-url>"
+		fi
+		return 0
+	fi
+
+	local why
+	why=$(is_discord_webhook "$webhook") || die "$EX_USAGE" "${why:-invalid Discord webhook URL}"
+	webhook=${webhook%/github}
+
+	install -d -m 700 "$(dirname "$f")"
+	(umask 077 && printf '%s\n' "$webhook" > "$f")
+	chmod 600 "$f"
+	ok "Saved Discord webhook ($(_mask_discord_webhook "$webhook")) to $f"
+}
+
+_github_repo_slug() {
+	local remote slug
+	remote=$(git remote get-url origin 2>/dev/null || true)
+	slug=$(printf '%s' "$remote" | sed -E 's#^(git@github\.com:|https?://github\.com/)##; s#\.git$##')
+	if [[ $slug =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+		printf '%s' "$slug"
+	else
+		printf 'PolarisPyra/Cozynet'
+	fi
+}
+
+_commit_ships() {
+	local commit=$1 path
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		case $path in
+		*.md) continue ;;
+		frontend/deploy/*|frontend/docs/*|frontend/scripts/*) continue ;;
+		backend/deploy/*|backend/docs/*|backend/scripts/*) continue ;;
+		frontend/*|backend/*) return 0 ;;
+		esac
+	done < <(git show --format= --name-only "$commit")
+	return 1
+}
+
+_post_discord_webhook() {
+	local webhook=${1%/github} text=$2
+	is_discord_webhook "$webhook" >/dev/null || die "$EX_USAGE" "invalid Discord webhook URL"
+	command -v jq >/dev/null 2>&1 || die "$EX_ENV" "jq is required to post Discord announcements"
+	command -v curl >/dev/null 2>&1 || die "$EX_ENV" "curl is required to post Discord announcements"
+
+	local payload
+	payload=$(mktemp /tmp/diana-discord.XXXXXX)
+	chmod 600 "$payload"
+	register_cleanup "rm -f -- $(printf %q "$payload")"
+	jq -n --arg text "$text" '{content: $text, allowed_mentions: {parse: []}}' > "$payload"
+
+	# Pass the webhook URL via stdin curl config so the secret never appears in argv.
+	printf 'url = "%s"\n' "$webhook" |
+		curl -fsS --max-time 30 -K - -H 'Content-Type: application/json' --data-binary "@$payload" >/dev/null
+}
+
+cmd_announce() {
+	local tag="" dry_run=0 since="" sha_ref="HEAD" notes_arg="" force=0
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--dry-run) dry_run=1; shift ;;
+		--force)   force=1; shift ;;
+		--since)   since=${2:-}; [ -n "$since" ] || die "$EX_USAGE" "--since requires a ref"; shift 2 ;;
+		--sha)     sha_ref=${2:-}; [ -n "$sha_ref" ] || die "$EX_USAGE" "--sha requires a ref"; shift 2 ;;
+		--notes)   notes_arg=${2:-}; [ -n "$notes_arg" ] || die "$EX_USAGE" "--notes requires a file"; shift 2 ;;
+		-*)        die "$EX_USAGE" "usage: deploy.sh announce [tag] [--dry-run] [--since REF] [--sha REF] [--notes FILE] [--force]" ;;
+		*)
+			[ -z "$tag" ] || die "$EX_USAGE" "unexpected argument: $1"
+			tag=$1; shift ;;
+		esac
+	done
+
+	local repo repo_slug webhook
+	repo=$(repo_root)
+	cd "$repo"
+	repo_slug=$(_github_repo_slug)
+	webhook=$(_resolve_discord_webhook)
+
+	if [ "$dry_run" = 0 ] && [ -z "$webhook" ]; then
+		die "$EX_ENV" "Discord webhook not configured; run: scripts/deploy.sh config discord <webhook-url> (or set DISCORD_RELEASE_WEBHOOK_URL)"
+	fi
+
+	# Re-announce an existing GitHub release tag.
+	if [ -n "$tag" ]; then
+		command -v gh >/dev/null 2>&1 || die "$EX_ENV" "gh CLI is required to look up releases"
+		local url
+		url=$(gh release view "$tag" --repo "$repo_slug" --json url --jq .url) ||
+			die "$EX_ERR" "GitHub release '$tag' not found in $repo_slug"
+		local msg="New release: Cozynet $tag is out. $url"
+		if [ "$dry_run" = 1 ]; then
+			step "Dry run (existing tag $tag)"
+			printf '%s\n' "$msg"
+			return 0
+		fi
+		step "Announcing Cozynet $tag on Discord"
+		_post_discord_webhook "$webhook" "$msg"
+		ok "Announced Cozynet $tag on Discord ($url)"
+		return 0
+	fi
+
+	git fetch -q --tags origin || warn "Could not fetch tags from origin; using local tags"
+
+	local sha
+	sha=$(git rev-parse "${sha_ref}^{commit}" 2>/dev/null) || die "$EX_USAGE" "invalid commit ref: $sha_ref"
+
+	if [ "$dry_run" = 0 ]; then
+		command -v gh >/dev/null 2>&1 || die "$EX_ENV" "gh CLI is required to publish GitHub releases"
+		git fetch -q origin main 2>/dev/null || true
+		if ! git branch -r --contains "$sha" 2>/dev/null | grep -q .; then
+			die "$EX_ENV" "commit ${sha:0:7} is not pushed to origin yet; run 'git push' first, then 'scripts/deploy.sh announce'"
+		fi
+	fi
+
+	local tags previous
+	tags=$(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)
+	if [ -n "$since" ]; then
+		previous=$since
+	else
+		previous=$(printf '%s\n' "$tags" | tail -n 1)
+	fi
+	[ -n "$previous" ] || die "$EX_ENV" "no previous YY.M.N tag found; pass --since <commit> for the first release"
+
+	if git merge-base --is-ancestor "$sha" "$previous" 2>/dev/null; then
+		info "${sha:0:7} is already in $previous; nothing new to release."
+		return 0
+	fi
+
+	local month last_n next_n version
+	month=$(date -u +%y.%-m.)
+	last_n=$(printf '%s\n' "$tags" | awk -v p="$month" 'index($0, p) == 1 { split($0, a, "."); if (a[3] + 0 > max) { max = a[3] + 0; found = 1 } } END { if (found) print max }')
+	if [ -n "$last_n" ]; then
+		next_n=$((last_n + 1))
+	else
+		next_n=0
+	fi
+	version="${month}${next_n}"
+
+	local notes_file
+	notes_file=$(mktemp /tmp/diana-notes.XXXXXX)
+	register_cleanup "rm -f -- $(printf %q "$notes_file")"
+
+	if [ -n "$notes_arg" ]; then
+		[ -f "$notes_arg" ] || die "$EX_USAGE" "notes file not found: $notes_arg"
+		cat "$notes_arg" > "$notes_file"
+	else
+		local commits=() c ships_any=0
+		while IFS= read -r c; do
+			[ -n "$c" ] && commits+=("$c")
+		done < <(git rev-list --reverse --no-merges "${previous}..${sha}")
+
+		[ "${#commits[@]}" -gt 0 ] || {
+			info "No non-merge commits between $previous and ${sha:0:7}; nothing to release."
+			return 0
+		}
+
+		for c in "${commits[@]}"; do
+			if _commit_ships "$c"; then
+				ships_any=1
+				break
+			fi
+		done
+		if [ "$ships_any" = 0 ] && [ "$force" = 0 ]; then
+			info "Nothing player-facing changed since $previous; commits wait for the next release (pass --force to override)."
+			return 0
+		fi
+
+		{
+			printf "## What's Changed\n"
+			local subj
+			for c in "${commits[@]}"; do
+				subj=$(git show -s --format=%s "$c")
+				subj=${subj// \[skip ci\]/}
+				printf '* %s in https://github.com/%s/commit/%s\n' "$subj" "$repo_slug" "$c"
+			done
+		} > "$notes_file"
+	fi
+
+	printf '\n\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$repo_slug" "$previous" "$version" >> "$notes_file"
+
+	if [ "$dry_run" = 1 ]; then
+		step "Dry run: Cozynet $version"
+		cat "$notes_file"
+		printf '\nDiscord post:\n  New release: Cozynet %s is out. https://github.com/%s/releases/tag/%s\n' "$version" "$repo_slug" "$version"
+		return 0
+	fi
+
+	step "Publishing GitHub release Cozynet $version"
+	git push -q origin "${sha}:refs/tags/${version}"
+	gh release create "$version" --repo "$repo_slug" --verify-tag --latest \
+		--title "Cozynet $version" --notes-file "$notes_file"
+	local url
+	url=$(gh release view "$version" --repo "$repo_slug" --json url --jq .url)
+
+	step "Announcing Cozynet $version on Discord"
+	_post_discord_webhook "$webhook" "New release: Cozynet $version is out. $url"
+	ok "Published Cozynet $version and announced on Discord ($url)"
+}
+
+_post_deploy_announce() {
+	local webhook
+	webhook=$(_resolve_discord_webhook)
+	if [ -z "$webhook" ]; then
+		info "Discord webhook not configured; skipping release announcement (set with: scripts/deploy.sh config discord <webhook-url>)"
+		return 0
+	fi
+	if ! command -v gh >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+		warn "gh and jq are required for release announcements; skipping (run: scripts/deploy.sh announce)"
+		return 0
+	fi
+	if ! git diff --quiet -- frontend backend || ! git diff --cached --quiet -- frontend backend; then
+		warn "Working tree has uncommitted changes in frontend/ or backend/; skipping auto-release. Commit, push, and run: scripts/deploy.sh announce"
+		return 0
+	fi
+	git fetch -q origin main 2>/dev/null || true
+	local sha
+	sha=$(git rev-parse HEAD 2>/dev/null || true)
+	if [ -z "$sha" ] || ! git branch -r --contains "$sha" 2>/dev/null | grep -q .; then
+		warn "Current commit (${sha:0:7}) is not pushed to origin yet; skipping auto-release. Run: git push && scripts/deploy.sh announce"
+		return 0
+	fi
+	if ! ( cmd_announce ); then
+		warn "Deploy succeeded, but publishing/announcing the release failed. Retry with: scripts/deploy.sh announce"
+	fi
 }
 
 # --- versions & rollback --------------------------------------------------
@@ -2138,8 +2438,9 @@ cmd_config() {
 	case $sub in
 	https)          _config_https_remote "$@"; return ;;
 	cloudflare-ips) cmd_cloudflare_ips "$@"; return ;;
+	discord)        _config_discord "$@"; return ;;
 	show|validate)  ;;
-	*) die "$EX_USAGE" "usage: deploy.sh config <show|validate|https|cloudflare-ips>" ;;
+	*) die "$EX_USAGE" "usage: deploy.sh config <show|validate|https|cloudflare-ips|discord>" ;;
 	esac
 
 	local inspect_script
@@ -2573,16 +2874,17 @@ interactive_menu() {
 	cat <<'MENU'
   1) health     Check SSH, binary drift, services, TLS, and game ports
   2) sync       Sync master binary, units, sudoers, and nginx to VPS
-  3) deploy     Build and atomically deploy backend/frontend
-  4) versions   Show installed and active releases
-  5) rollback   Roll back to the previous release
-  6) service    Start/stop/restart/reload/status services
-  7) config     Inspect, validate, or configure HTTPS / Cloudflare IPs
-  8) logs       Tail live service or game logs
-  9) backup     Run a verified PostgreSQL backup
- 10) install    Fresh Ubuntu/Debian VPS install or update
- 11) harden     Harden OS, SSH, ufw defaults, unattended-upgrades, and Tailscale
- 12) uninstall  Uninstall (with optional data preservation)
+  3) deploy     Build, atomically deploy, and announce release
+  4) announce   Publish GitHub release (YY.M.N) and post to Discord
+  5) versions   Show installed and active releases
+  6) rollback   Roll back to the previous release
+  7) service    Start/stop/restart/reload/status services
+  8) config     Inspect, validate, or configure HTTPS / Cloudflare IPs / Discord
+  9) logs       Tail live service or game logs
+ 10) backup     Run a verified PostgreSQL backup
+ 11) install    Fresh Ubuntu/Debian VPS install or update
+ 12) harden     Harden OS, SSH, ufw defaults, unattended-upgrades, and Tailscale
+ 13) uninstall  Uninstall (with optional data preservation)
   q) quit
 MENU
 	local choice
@@ -2594,26 +2896,27 @@ MENU
 		local t; read -er -p "Target [both/backend/frontend] (default both): " t
 		cmd_deploy "$(trim_input "${t:-both}")"
 		;;
-	4|versions)      cmd_versions ;;
-	5|rollback)
+	4|announce)      cmd_announce ;;
+	5|versions)      cmd_versions ;;
+	6|rollback)
 		local t; read -er -p "Target [both/backend/frontend] (default both): " t
 		cmd_rollback "$(trim_input "${t:-both}")"
 		;;
-	6|service)
+	7|service)
 		local a s
 		read -er -p "Action [status/restart/reload/start/stop] (default status): " a
 		read -er -p "Service [all/diana/cozynet/nginx/postgresql] (default all): " s
 		cmd_service "$(trim_input "${a:-status}")" "$(trim_input "${s:-all}")"
 		;;
-	7|config)
-		local c; read -er -p "Config action [show/validate/https/cloudflare-ips] (default show): " c
+	8|config)
+		local c; read -er -p "Config action [show/validate/https/cloudflare-ips/discord] (default show): " c
 		cmd_config "$(trim_input "${c:-show}")"
 		;;
-	8|logs)          cmd_logs ;;
-	9|backup)        cmd_backup ;;
-	10|install)      cmd_install ;;
-	11|harden)       cmd_harden ;;
-	12|uninstall)    cmd_uninstall ;;
+	9|logs)          cmd_logs ;;
+	10|backup)       cmd_backup ;;
+	11|install)      cmd_install ;;
+	12|harden)       cmd_harden ;;
+	13|uninstall)    cmd_uninstall ;;
 	q|Q|quit|"")     exit "$EX_OK" ;;
 	*)               die "$EX_USAGE" "unknown selection: $choice" ;;
 	esac
@@ -2644,6 +2947,7 @@ main() {
 	harden)         cmd_harden "$@" ;;
 	sync)           cmd_sync "$@" ;;
 	deploy|update)  cmd_deploy "$@" ;;
+	announce)       cmd_announce "$@" ;;
 	versions)       cmd_versions "$@" ;;
 	rollback)       cmd_rollback "$@" ;;
 	service)        cmd_service "$@" ;;

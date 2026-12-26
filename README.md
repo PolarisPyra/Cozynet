@@ -1,19 +1,17 @@
 # Cozynet
 
-[![CI](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml/badge.svg)](https://github.com/PolarisPyra/Cozynet/actions/workflows/ci.yml)
-
 An arcade network server for SEGA ALL.Net games and its web UI, in one repo.
 
 | Folder | What | Stack |
 |---|---|---|
 | [`backend/`](backend/) | Diana, the game server: a Go/PostgreSQL port of ARTEMiS, plus `diana-db` (migrations, MySQL import) and `diana-read` (static data import) | Go, PostgreSQL |
 | [`frontend/`](frontend/) | Cozynet, the web UI: a React SPA and the Hono API it talks to, reading the backend's database | TypeScript, React, Vite, Hono, Node |
-| [`docs/`](docs/) | [deployment.md](docs/deployment.md) (fresh VPS setup) and [ci-cd.md](docs/ci-cd.md) (GitHub Actions) | |
+| [`docs/`](docs/) | [deployment.md](docs/deployment.md) (fresh VPS setup) and [versioning.md](docs/versioning.md) (version catalog & policy) | |
 | [`scripts/`](scripts/) | `deploy.sh`: single self-contained master script for VPS install, deploy, sync, service/config management, backups, logs, health checks, and uninstall | bash |
 
 The database schema, including the frontend's `cozynet_*` tables, lives in
 `backend/internal/db/migrations`. Adding a game version usually touches both halves; keeping
-them in one repo means one commit, one CI run and one deploy, with the migrations applied
+them in one repo means one commit and one deploy, with the migrations applied
 before the new frontend goes live.
 
 ## Set up your own server
@@ -36,6 +34,7 @@ everything, turns on the firewall and nightly backups, and prints what to put in
 | Check VPS health, drift, TLS, and ports | `scripts/deploy.sh health` (or `make health`) |
 | Sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx | `scripts/deploy.sh sync` (or `make sync`) |
 | Build and deploy manually from your PC | `scripts/deploy.sh deploy [backend\|frontend\|both]` |
+| Publish GitHub release & announce on Discord | `scripts/deploy.sh announce` (`config discord` to set webhook) |
 | Manage releases & rollback | `scripts/deploy.sh versions` / `scripts/deploy.sh rollback` |
 | Manage systemd services | `scripts/deploy.sh service <status\|restart\|reload\|start\|stop> [name]` |
 | Set up or renew HTTPS title server certs | `scripts/deploy.sh config https` (or `make https`) |
@@ -61,17 +60,20 @@ Development for each half is described in [backend/README.md](backend/README.md)
 
 ## Deploying
 
-The repo uses trunk-based development: every push to `main` automatically runs CI checks and
-deploys changed halves (backend first). Server ops from your PC:
+Releases are built and deployed directly from your workstation over SSH with `scripts/deploy.sh`
+(backend first when deploying both):
 
 ```sh
+scripts/deploy.sh deploy [backend|frontend|both]   # build locally, deploy atomically, and announce release
+scripts/deploy.sh config discord                   # save Discord release webhook locally (~/.config/cozynet/, mode 600)
+scripts/deploy.sh announce [--dry-run]             # publish GitHub release (YY.M.N) and post link to Discord
 make health   # check SSH, drift, systemd, TLS, and game ports
 make sync     # sync /usr/local/sbin/diana-deploy, systemd units, sudoers, and nginx configs
 make https    # set up or renew HTTPS title server certificates
 make logs     # tail live Diana logs (SERVICE=cozynet for web UI)
 ```
 
-See [docs/ci-cd.md](docs/ci-cd.md) and [docs/deployment.md](docs/deployment.md).
+See [docs/deployment.md](docs/deployment.md).
 
 ## Licenses
 

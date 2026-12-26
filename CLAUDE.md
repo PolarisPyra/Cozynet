@@ -4,7 +4,7 @@
 
 - `backend/`: Diana, the Go/PostgreSQL game server (port of ARTEMiS). See `backend/CLAUDE.md`.
 - `frontend/`: Cozynet, a Hono API and React SPA that reads the backend's database. See `frontend/CLAUDE.md`.
-- `docs/deployment.md`: fresh VPS setup. `docs/ci-cd.md`: GitHub Actions. `docs/versioning.md`: DB version catalog, policy & gating.
+- `docs/deployment.md`: fresh VPS setup. `docs/versioning.md`: DB version catalog, policy & gating.
 - `scripts/deploy.sh`: single consolidated master install, deployment, and ops script (installed on the VPS as `/usr/local/sbin/diana-deploy`).
 
 The repo is PolarisPyra/Cozynet. Until 2026-12 the halves were two repos (the server was PolarisPyra/diana).
@@ -18,16 +18,13 @@ Both histories are kept here (`git log -- frontend/...` works).
   freshly migrated database: `cd frontend && DATABASE_URL=... pnpm run check:sql`. Locally that's
   `postgres://aime:aime@127.0.0.1:55432/aime`.
 
-## CI and deploying
+## Deploying
 
-- Trunk-based development with one workflow, `.github/workflows/ci.yml`:
-  - every push to `main` checks changed halves and deploys them automatically (backend first, then frontend)
-  - `deploy-frontend` waits for `deploy-backend`, so migrations land first
-  - the shared ssh/Tailscale steps are in `.github/actions/vps-access`
-  - the check jobs build the release tarballs; the deploy jobs only upload them and run the
-    server's master deploy script (`/usr/local/sbin/diana-deploy release backend|frontend ...`) with `sudo -n`
-- Releases flow from pushing to `main`; operational `rollback` and `status` run via GitHub Actions workflow dispatch or `scripts/deploy.sh`.
-- After editing `scripts/deploy.sh`, the user must run `scripts/deploy.sh sync`; deploys fail with a drift error until then.
+- Deployments are run locally from your workstation with `scripts/deploy.sh`:
+  - `scripts/deploy.sh deploy [backend|frontend|both]` builds the release tarballs locally, uploads them over SSH, runs the server's master deploy script (`/usr/local/sbin/diana-deploy release backend|frontend ...`) with `sudo -n`, and publishes a `YY.M.N` GitHub release + Discord announcement (`--no-announce` to skip; configure webhook once with `scripts/deploy.sh config discord`)
+  - when deploying `both`, backend deploys first so migrations land before the new frontend starts
+  - operational `announce`, `health`, `versions`, `rollback`, `service`, `config`, `logs`, and `backup` commands all run through `scripts/deploy.sh`
+- After editing `scripts/deploy.sh`, run `scripts/deploy.sh sync`; deploys fail with a drift error until then.
 
 - Push straight to `main` (keep `main` green and deployable; gate unfinished work behind DB policy/role toggles rather than long-lived branches).
 - Commit titles follow Conventional Commits, like Patchwork's PR titles: `fix(ui): keep the sidebar pill one size`.
