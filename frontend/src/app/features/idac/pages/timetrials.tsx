@@ -11,16 +11,16 @@ import {
 } from "@/app/features/idac/hooks"
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle
-} from "@/app/shared/components/ui/dialog"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+} from "@/components/composed/dialog"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn, formatCourseLayout, formatIdacSplit, formatIdacTime } from "@/app/shared/utils"
 

@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef } from "react"
 
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
+import { Skeleton } from "@/components/primitives/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/composed/tooltip"
 import { useIsMobile } from "@/app/shared/hooks/use-mobile"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"

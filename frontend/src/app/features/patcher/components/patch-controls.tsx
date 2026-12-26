@@ -2,10 +2,10 @@ import { useId, useRef } from "react"
 
 import { ArrowCounterClockwiseIcon, InfoIcon, WarningCircleIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
+import { Switch } from "@/components/primitives/switch"
 import { cn } from "@/app/shared/utils"
 
 import type {

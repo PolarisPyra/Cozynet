@@ -1,5 +1,5 @@
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
+import { Badge } from "@/components/primitives/badge"
+import { Skeleton } from "@/components/primitives/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
 import { Mai2StaticMusic } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
@@ -50,7 +50,7 @@ export function MaimaiDxSongInfoCard({ score, levelColorBadge }: MaimaiDxSongInf
 							className={cn(
 								"h-6 px-2.5 text-xs font-semibold tabular-nums",
 								isUtage
-									? "bg-blue-500/15 text-blue-700 dark:bg-blue-400/18 dark:text-blue-300"
+									? "bg-tone-info text-on-tone-info border-transparent"
 									: levelColorBadge
 										? levelColorBadge(c.chartId ?? undefined)
 										: maimaiDxBadgeColors(c.difficulty ?? 0)

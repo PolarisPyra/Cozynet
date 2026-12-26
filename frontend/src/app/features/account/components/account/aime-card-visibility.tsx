@@ -1,6 +1,6 @@
 import { toast } from "sonner"
 
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Switch } from "@/components/primitives/switch"
 import { useUpdateAimeCardVisibility } from "@/app/shared/hooks/users"
 
 export function AimeCardVisibility({ hideAimeCard }: { hideAimeCard: boolean }) {

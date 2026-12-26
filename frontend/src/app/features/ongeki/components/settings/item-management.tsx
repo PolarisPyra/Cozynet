@@ -9,7 +9,7 @@ import {
 	useUnlockAllItems,
 	useUnlockSpecificItem
 } from "@/app/features/ongeki/hooks"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 
 const ItemManagement = () => {
 	const version = useOngekiVersion()

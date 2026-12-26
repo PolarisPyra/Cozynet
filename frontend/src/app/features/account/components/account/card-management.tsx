@@ -14,11 +14,11 @@ import {
 	AlertDialogFooter,
 	AlertDialogHeader,
 	AlertDialogTitle
-} from "@/app/shared/components/ui/alert-dialog"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
+} from "@/components/composed/alert-dialog"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
 import { EmptyState } from "@/app/shared/pages/layout/layout"
 import { api } from "@/app/shared/utils"
 

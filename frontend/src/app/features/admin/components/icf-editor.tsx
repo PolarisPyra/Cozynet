@@ -15,11 +15,11 @@ import {
 	xxdDecode,
 	xxdEncode
 } from "@/app/features/admin/utils/icf"
-import { Alert, AlertDescription } from "@/app/shared/components/ui/alert"
-import { Button } from "@/app/shared/components/ui/button"
-import { Label } from "@/app/shared/components/ui/label"
-import { Switch } from "@/app/shared/components/ui/switch"
-import { Textarea } from "@/app/shared/components/ui/textarea"
+import { Alert, AlertDescription } from "@/components/primitives/alert"
+import { Button } from "@/components/primitives/button"
+import { Label } from "@/components/primitives/label"
+import { Switch } from "@/components/primitives/switch"
+import { Textarea } from "@/components/primitives/textarea"
 
 const EMPTY_DATA = new Uint8Array(0x40)
 const STORAGE_KEY = "admin-icf-editor"

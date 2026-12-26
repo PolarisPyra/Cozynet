@@ -2,7 +2,7 @@ import { useMemo } from "react"
 
 import { CardItem } from "@/app/features/ongeki/components/cards/card-item"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
+import { Skeleton } from "@/components/primitives/skeleton"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
 import type { DB } from "@/app/shared/types"

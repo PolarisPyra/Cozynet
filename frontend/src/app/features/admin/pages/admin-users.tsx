@@ -32,10 +32,10 @@ import {
 	AlertDialogFooter,
 	AlertDialogHeader,
 	AlertDialogTitle
-} from "@/app/shared/components/ui/alert-dialog"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Checkbox } from "@/app/shared/components/ui/checkbox"
+} from "@/components/composed/alert-dialog"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Checkbox } from "@/components/primitives/checkbox"
 import {
 	Dialog,
 	DialogContent,
@@ -43,20 +43,20 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle
-} from "@/app/shared/components/ui/dialog"
+} from "@/components/composed/dialog"
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger
-} from "@/app/shared/components/ui/dropdown-menu"
-import { Input } from "@/app/shared/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
+} from "@/components/composed/dropdown-menu"
+import { Input } from "@/components/primitives/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/composed/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Skeleton } from "@/components/primitives/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/primitives/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/composed/tooltip"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
@@ -645,7 +645,7 @@ const AdminUsers = () => {
 																>
 																	<Badge
 																		variant="outline"
-																		className="h-6 rounded-full border-red-700/80 bg-red-900 px-2.5 text-[11px] leading-none font-semibold text-white"
+																		className="bg-tone-danger text-on-tone-danger h-6 rounded-full border-transparent px-2.5 text-[11px] leading-none font-semibold"
 																	>
 																		Banned
 																	</Badge>
@@ -660,7 +660,7 @@ const AdminUsers = () => {
 																>
 																	<Badge
 																		variant="outline"
-																		className="h-6 rounded-full border-red-700/80 bg-red-900 px-2.5 text-[11px] leading-none font-semibold text-white"
+																		className="bg-tone-danger text-on-tone-danger h-6 rounded-full border-transparent px-2.5 text-[11px] leading-none font-semibold"
 																	>
 																		{activeRestr.length === 1
 																			? (RESTRICTION_SCOPE_LABELS[activeRestr[0].scope]?.label ??
@@ -672,7 +672,7 @@ const AdminUsers = () => {
 															{locked && (
 																<Badge
 																	variant="outline"
-																	className="h-6 rounded-full border-amber-700/80 bg-amber-900 px-2.5 text-[11px] leading-none font-semibold text-white"
+																	className="bg-tone-warning text-on-tone-warning h-6 rounded-full border-transparent px-2.5 text-[11px] leading-none font-semibold"
 																>
 																	Locked
 																</Badge>

@@ -1,8 +1,8 @@
 import { ReactNode } from "react"
 
 import Spinner from "@/app/shared/components/common/spinner"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/app/shared/components/ui/dialog"
+import { Badge } from "@/components/primitives/badge"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/composed/dialog"
 import { cn } from "@/app/shared/utils"
 
 interface LeaderboardEntryData {

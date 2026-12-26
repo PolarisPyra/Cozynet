@@ -8,7 +8,7 @@ import {
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom"
 
 import { ModeToggle } from "@/app/shared/components/common/theme-switcher"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 
 const SUPPORTED_GAMES = [

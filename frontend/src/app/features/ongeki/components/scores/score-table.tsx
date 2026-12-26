@@ -1,7 +1,7 @@
 import { OngekiAchievementBadges } from "@/app/features/ongeki/components/achievement-badges"
 import { PlatinumStars } from "@/app/features/ongeki/components/platinum-stars"
 import { OngekiRatingColors } from "@/app/features/ongeki/components/rating-colors"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/primitives/table"
 import type { OngekiPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { ASSETS } from "@/app/shared/utils/constants"

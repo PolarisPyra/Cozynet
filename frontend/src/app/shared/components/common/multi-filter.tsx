@@ -1,7 +1,7 @@
 import { CheckIcon, StarIcon, XIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import { Button } from "@/components/primitives/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
 import type { BaseFilter, FilterValues } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 

@@ -12,8 +12,8 @@ import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
-import { Button } from "@/app/shared/components/ui/button"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Button } from "@/components/primitives/button"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn } from "@/app/shared/utils"
 

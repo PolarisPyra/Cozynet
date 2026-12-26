@@ -1,0 +1,111 @@
+/*
+ * Global base styles, responsive root typography scaling, themed scrollbars, and reduced motion.
+ */
+
+@layer base {
+	/* Phosphor icons share a 256x256 viewBox */
+	svg[viewBox="0 0 256 256"] {
+		filter: url("#icon-inset") drop-shadow(0 1px 0 rgb(255 255 255 / 0.35));
+	}
+
+	.dark svg[viewBox="0 0 256 256"] {
+		filter: url("#icon-inset") drop-shadow(0 1px 0 rgb(255 255 255 / 0.07));
+	}
+
+	* {
+		@apply border-outline-variant outline-primary/60;
+	}
+
+	*::-moz-focus-inner {
+		padding: 0;
+		border: 0;
+		margin-top: -1px;
+		margin-bottom: -1px;
+	}
+
+	html {
+		font-family: var(--font-sans);
+		font-size: 16px;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-rendering: optimizeLegibility;
+	}
+
+	@media (max-width: 379px) {
+		html {
+			font-size: 15px;
+		}
+	}
+
+	@media (min-width: 2200px) and (min-height: 1100px) {
+		html {
+			font-size: 17.5px;
+		}
+	}
+
+	@media (min-width: 2800px) and (min-height: 1300px) {
+		html {
+			font-size: 19px;
+		}
+	}
+
+	@media (min-width: 3400px) and (min-height: 1600px) {
+		html {
+			font-size: 21px;
+		}
+	}
+
+	body {
+		@apply bg-surface text-on-surface text-sm leading-relaxed;
+	}
+
+	::selection {
+		background-color: var(--md-primary-container);
+		color: var(--md-on-primary-container);
+	}
+
+	:root {
+		color-scheme: light;
+	}
+
+	.dark {
+		color-scheme: dark;
+	}
+
+	/* Expressive tonal scrollbars */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--md-on-surface-variant) 30%, transparent) transparent;
+	}
+
+	*::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+
+	*::-webkit-scrollbar-track {
+		background-color: transparent;
+	}
+
+	*::-webkit-scrollbar-thumb {
+		background-color: color-mix(in srgb, var(--md-on-surface-variant) 28%, transparent);
+		border-radius: 9999px;
+		border: 2px solid transparent;
+		background-clip: content-box;
+	}
+
+	*::-webkit-scrollbar-thumb:hover {
+		background-color: color-mix(in srgb, var(--md-on-surface-variant) 50%, transparent);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+}

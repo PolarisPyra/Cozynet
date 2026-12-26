@@ -441,9 +441,9 @@ export function useKamaiImport(existingScores: ChunithmExistingScore[]) {
 		summary,
 		importMutation,
 		getPreviewTextClassName: (status: ImportedScorePreview["status"]) =>
-			isImportableStatus(status) ? "text-foreground" : "text-muted-foreground",
+			isImportableStatus(status) ? "text-on-surface" : "text-on-surface-variant",
 		getPreviewMetaClassName: (status: ImportedScorePreview["status"]) =>
-			isImportableStatus(status) ? "text-foreground" : "text-muted-foreground",
+			isImportableStatus(status) ? "text-on-surface" : "text-on-surface-variant",
 		sortOrder,
 		setSortOrder,
 		toggleSelectAll,

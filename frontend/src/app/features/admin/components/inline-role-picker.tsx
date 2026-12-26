@@ -8,10 +8,10 @@ import {
 	useHasCapability,
 	useRevokeUserRole
 } from "@/app/features/admin/hooks"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/composed/popover"
+import { Switch } from "@/components/primitives/switch"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 

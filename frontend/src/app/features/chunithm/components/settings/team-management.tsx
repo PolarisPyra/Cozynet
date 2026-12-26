@@ -4,7 +4,7 @@ import { CaretDownIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import { useChunithmProfile, useCreateTeam, useTeams, useUpdateTeam } from "@/app/features/chunithm/hooks"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	Command,
 	CommandEmpty,
@@ -12,11 +12,11 @@ import {
 	CommandInput,
 	CommandItem,
 	CommandList
-} from "@/app/shared/components/ui/command"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
-import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
+} from "@/components/composed/command"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/composed/popover"
+import { MenuRadioIndicator } from "@/components/primitives/radio-indicator"
 import { cn } from "@/app/shared/utils"
 
 const TeamManagement = () => {
@@ -90,7 +90,7 @@ const TeamManagement = () => {
 							</Button>
 						</PopoverTrigger>
 
-						<PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1.5">
+						<PopoverContent align="start" className="w-[var(--trigger-width)] p-1.5">
 							<Command defaultValue={activeItemValue} className="bg-transparent">
 								<CommandInput placeholder="Search teams..." />
 								<CommandList>

@@ -5,10 +5,10 @@ import { toast } from "sonner"
 
 import { type PopnSettings, usePopnSettings, useUpdatePopnSettings } from "@/app/features/popn/hooks/use-settings"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Button } from "@/components/primitives/button"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Switch } from "@/components/primitives/switch"
 import { cn } from "@/app/shared/utils"
 
 const defaultSettings: PopnSettings = {

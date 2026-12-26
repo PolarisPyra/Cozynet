@@ -1,6 +1,6 @@
 import { useCallback } from "react"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 
 // BaseItem interface for preview slot
 interface BaseItem {

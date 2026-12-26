@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from "react"
 
 import { ArrowCounterClockwiseIcon, CaretDownIcon, CircleNotchIcon, FloppyDiskIcon, PlusIcon, XIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Button } from "@/components/primitives/button"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { ASSETS } from "@/app/shared/utils/constants"

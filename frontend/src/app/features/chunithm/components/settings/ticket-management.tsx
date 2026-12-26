@@ -2,7 +2,7 @@ import { ProhibitIcon, TicketIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import { useLimitedTickets, useUnlimitedTickets } from "@/app/features/chunithm/hooks"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 
 const TicketManagement = () => {
 	const { mutate: enableUnlimited, isPending: isEnablingUnlimited } = useUnlimitedTickets()

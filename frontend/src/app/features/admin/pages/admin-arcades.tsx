@@ -16,8 +16,8 @@ import { toast } from "sonner"
 import Header from "@/app/shared/components/common/header"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
 import {
 	Dialog,
 	DialogContent,
@@ -26,11 +26,11 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger
-} from "@/app/shared/components/ui/dialog"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+} from "@/components/composed/dialog"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/primitives/table"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
@@ -422,14 +422,14 @@ const AdminArcades = () => {
 														{mr?.isDisabled ? (
 															<Badge
 																variant="outline"
-																className="h-6 rounded-full border-red-700/80 bg-red-900 px-2.5 text-[11px] leading-none font-semibold text-white"
+																className="bg-tone-danger text-on-tone-danger h-6 rounded-full border-transparent px-2.5 text-[11px] leading-none font-semibold"
 															>
 																Disabled
 															</Badge>
 														) : mr?.maxRomVersion ? (
 															<Badge
 																variant="outline"
-																className="h-6 rounded-full border-blue-700/80 bg-blue-900 px-2.5 font-mono text-[11px] leading-none font-semibold text-white"
+																className="bg-tone-info text-on-tone-info h-6 rounded-full border-transparent px-2.5 font-mono text-[11px] leading-none font-semibold"
 															>
 																ROM &le; {mr.maxRomVersion}
 															</Badge>

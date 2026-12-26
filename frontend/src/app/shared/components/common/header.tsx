@@ -1,6 +1,6 @@
 import { type ReactNode } from "react"
 
-import { SidebarTrigger } from "@/app/shared/components/ui/sidebar"
+import { SidebarTrigger } from "@/components/composed/sidebar"
 
 import { Search, type SearchProps } from "./search"
 import { ModeToggle } from "./theme-switcher"

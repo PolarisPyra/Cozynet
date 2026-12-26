@@ -6,9 +6,9 @@ import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { turnstile } from "@/app/shared/utils/constants"
 

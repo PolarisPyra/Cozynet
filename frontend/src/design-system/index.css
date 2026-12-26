@@ -1,0 +1,9 @@
+/*
+ * Centralized Material 3 Expressive Design System Entry
+ */
+
+@import "./tokens/theme-mapping.css";
+@import "./themes/schemes.css";
+@import "./themes/accents.css";
+@import "./typography/typography.css";
+@import "./motion/motion.css";

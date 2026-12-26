@@ -1,9 +1,8 @@
 import * as React from "react"
 
-import { type DialogProps } from "@radix-ui/react-dialog"
 import { ArrowElbowDownLeftIcon, ArrowRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	Command,
 	CommandEmpty,
@@ -11,15 +10,16 @@ import {
 	CommandInput,
 	CommandItem,
 	CommandList
-} from "@/app/shared/components/ui/command"
+} from "@/components/composed/command"
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger
-} from "@/app/shared/components/ui/dialog"
+	DialogTrigger,
+	type DialogProps
+} from "@/components/composed/dialog"
 import { cn } from "@/app/shared/utils"
 
 export type SearchItem = {

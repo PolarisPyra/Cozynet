@@ -1,13 +1,14 @@
 import { useRef, useState } from "react"
 
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { CircleNotchIcon, DownloadSimpleIcon, FileArrowUpIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, DownloadSimpleIcon, FileArrowUpIcon, FunnelIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import { KamaiImportTrigger } from "@/app/shared/components/common/kamai-sync-buttons"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Checkbox } from "@/app/shared/components/ui/checkbox"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Checkbox } from "@/components/primitives/checkbox"
+import { FilterChip } from "@/components/primitives/filter-chip"
 import {
 	Dialog,
 	DialogContent,
@@ -16,10 +17,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger
-} from "@/app/shared/components/ui/dialog"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+} from "@/components/composed/dialog"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
 import { cn } from "@/app/shared/utils"
 import { formatMillisYmdHm } from "@/app/shared/utils/datetime"
 import { formatLevel } from "@/app/shared/utils/format-level"
@@ -377,17 +378,14 @@ function PreviewToolbar({
 					</SelectContent>
 				</Select>
 
-				<label
-					htmlFor="ongeki-only-ready"
-					className="bg-surface-container-lowest hover:bg-surface-container-high m3-effects-fast flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 transition-colors select-none"
+				<FilterChip
+					size="lg"
+					icon={FunnelIcon}
+					selected={onlyShowReadyRows}
+					onSelectedChange={setOnlyShowReadyRows}
 				>
-					<Checkbox
-						id="ongeki-only-ready"
-						checked={onlyShowReadyRows}
-						onCheckedChange={checked => setOnlyShowReadyRows(checked === true)}
-					/>
-					<span className="text-on-surface text-xs font-medium">Ready only</span>
-				</label>
+					Ready only
+				</FilterChip>
 			</div>
 		</div>
 	)

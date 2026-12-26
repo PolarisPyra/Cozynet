@@ -1,4 +1,4 @@
-import { memo, useEffect } from "react"
+import { type ReactNode, memo, useEffect } from "react"
 
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react"
 
@@ -6,9 +6,10 @@ interface PaginationProps {
 	page: number
 	totalPages: number
 	onPageChange: (page: number) => void
+	status?: ReactNode
 }
 
-export const Pagination = memo(function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
+export const Pagination = memo(function Pagination({ page, totalPages, onPageChange, status }: PaginationProps) {
 	const safeTotalPages = Math.max(1, totalPages)
 	const safePage = Math.min(Math.max(1, page), safeTotalPages)
 	const isSinglePage = safeTotalPages <= 1
@@ -54,26 +55,29 @@ export const Pagination = memo(function Pagination({ page, totalPages, onPageCha
 				</span>
 			</span>
 
-			<div className="inline-flex items-center gap-1.5">
-				<button
-					type="button"
-					disabled={safePage <= 1}
-					onClick={() => onPageChange(safePage - 1)}
-					className="m3-spring-fast bg-surface-container-high text-on-surface hover:bg-secondary-container hover:text-on-secondary-container inline-flex h-9 cursor-pointer items-center gap-1 rounded-full pr-3.5 pl-3 text-xs font-semibold outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
-				>
-					<CaretLeftIcon weight="bold" className="size-3.5" />
-					<span>Previous</span>
-				</button>
+			<div className="flex flex-wrap items-center justify-end gap-2">
+				{status}
+				<div className="inline-flex items-center gap-1.5">
+					<button
+						type="button"
+						disabled={safePage <= 1}
+						onClick={() => onPageChange(safePage - 1)}
+						className="m3-spring-fast bg-surface-container-high text-on-surface hover:bg-secondary-container hover:text-on-secondary-container inline-flex h-9 cursor-pointer items-center gap-1 rounded-full pr-3.5 pl-3 text-xs font-semibold outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
+					>
+						<CaretLeftIcon weight="bold" className="size-3.5" />
+						<span>Previous</span>
+					</button>
 
-				<button
-					type="button"
-					disabled={safePage >= safeTotalPages}
-					onClick={() => onPageChange(safePage + 1)}
-					className="m3-spring-fast bg-surface-container-high text-on-surface hover:bg-secondary-container hover:text-on-secondary-container inline-flex h-9 cursor-pointer items-center gap-1 rounded-full pr-3 pl-3.5 text-xs font-semibold outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
-				>
-					<span>Next</span>
-					<CaretRightIcon weight="bold" className="size-3.5" />
-				</button>
+					<button
+						type="button"
+						disabled={safePage >= safeTotalPages}
+						onClick={() => onPageChange(safePage + 1)}
+						className="m3-spring-fast bg-surface-container-high text-on-surface hover:bg-secondary-container hover:text-on-secondary-container inline-flex h-9 cursor-pointer items-center gap-1 rounded-full pr-3 pl-3.5 text-xs font-semibold outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
+					>
+						<span>Next</span>
+						<CaretRightIcon weight="bold" className="size-3.5" />
+					</button>
+				</div>
 			</div>
 		</nav>
 	)

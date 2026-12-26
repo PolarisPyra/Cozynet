@@ -1,6 +1,6 @@
 import { HeartIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import type { DB } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import { ASSETS } from "@/app/shared/utils/constants"

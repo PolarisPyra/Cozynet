@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useAvatarPending } from "@/app/features/chunithm/components/userbox/avatar-pending-context"
 import { AvatarSlot, useCurrentAvatar, useSearchAvatarItems } from "@/app/features/chunithm/hooks/userbox/avatar"
 import { useInterfacePictures } from "@/app/features/chunithm/hooks/use-interface-pictures"
-import { M3SoftBurstShape } from "@/app/shared/components/ui/m3-shapes"
+import { M3SoftBurstShape } from "@/components/primitives/m3-shapes"
 import { ASSETS } from "@/app/shared/utils/constants"
 
 const nonStaticPath = `${ASSETS.chunithm}/avatar`

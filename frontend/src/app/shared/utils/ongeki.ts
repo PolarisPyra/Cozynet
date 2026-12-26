@@ -118,7 +118,7 @@ export const ongekiBadgeColors = (chartId?: number): string => {
 }
 
 export const ongekiTextColors = (chartId?: number): string => {
-	return DIFFICULTY_TEXT_COLORS[chartId as OngekiDifficulty] ?? "text-foreground"
+	return DIFFICULTY_TEXT_COLORS[chartId as OngekiDifficulty] ?? "text-on-surface"
 }
 
 export const getOngekiGrade = (techScore: number): OngekiGradeLevel => {

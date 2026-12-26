@@ -3,9 +3,9 @@ import React, { useState } from "react"
 import { toast } from "sonner"
 
 import { useUpdateName } from "@/app/features/chunithm/hooks/use-update-name"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
 
 /**
  * Converts half-width ASCII characters to full-width characters

@@ -20,8 +20,8 @@ import {
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Badge } from "@/components/primitives/badge"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn, IDAC_ITEM_CATEGORIES } from "@/app/shared/utils"
 
@@ -431,8 +431,10 @@ export default function IdacCatalogPage() {
 					</div>
 				)}
 
-				{tab !== "story" && totalPages > 1 && (
-					<Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+				{tab !== "story" && (
+					<div className="shrink-0">
+						<Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+					</div>
 				)}
 			</Body>
 		</Container>

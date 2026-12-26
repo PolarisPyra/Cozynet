@@ -1,6 +1,6 @@
 import { CircleNotchIcon, CloudIcon, DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import { cn } from "@/app/shared/utils"
 
 interface KamaiSyncButtonsProps {

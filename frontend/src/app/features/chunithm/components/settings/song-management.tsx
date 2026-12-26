@@ -2,7 +2,7 @@ import { LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import { useLockSongs, useUnlockAllSongs } from "@/app/features/chunithm/hooks"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 
 const SongManagement = () => {
 	const { mutate: unlockSongs, isPending: isUnlockingSongs } = useUnlockAllSongs()

@@ -5,10 +5,10 @@ import { ShuffleIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
 import { api } from "@/app/shared/utils"
 
 const gameOptions = [

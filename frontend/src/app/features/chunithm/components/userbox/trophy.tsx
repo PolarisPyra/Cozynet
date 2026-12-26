@@ -11,7 +11,7 @@ import {
 	useUnlockTrophy,
 	type TrophyItem
 } from "@/app/features/chunithm/hooks/userbox/trophy"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
 import { UserboxCatalog, type UserboxCatalogItem } from "@/app/shared/components/userbox/userbox-catalog"
 import { cn } from "@/app/shared/utils"
 import { TrophyRareType } from "@/app/shared/utils/enums"

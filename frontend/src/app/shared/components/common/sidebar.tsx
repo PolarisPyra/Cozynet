@@ -45,7 +45,7 @@ import {
 	SidebarMenuSubButton,
 	SidebarMenuSubItem,
 	useSidebar
-} from "@/app/shared/components/ui/sidebar"
+} from "@/components/composed/sidebar"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { cn } from "@/app/shared/utils"
 import { preloadRoute } from "@/app/shared/utils/route-loaders"

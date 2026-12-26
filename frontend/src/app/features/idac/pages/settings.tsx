@@ -15,16 +15,16 @@ import {
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { VersionManagement } from "@/app/shared/components/common/version-management"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
 import {
 	Select,
 	SelectContent,
 	SelectItem,
 	SelectTrigger,
 	SelectValue
-} from "@/app/shared/components/ui/select"
-import { Switch } from "@/app/shared/components/ui/switch"
+} from "@/components/composed/select"
+import { Switch } from "@/components/primitives/switch"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import {
 	IDAC_TRANSMISSION_OPTIONS,

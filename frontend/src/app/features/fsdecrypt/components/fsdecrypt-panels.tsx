@@ -8,10 +8,10 @@ import {
 	TerminalWindowIcon
 } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
-import { Card } from "@/app/shared/components/ui/card"
-import { Progress } from "@/app/shared/components/ui/progress"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Button } from "@/components/primitives/button"
+import { Card } from "@/components/primitives/card"
+import { Progress } from "@/components/primitives/progress"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { cn } from "@/app/shared/utils"
 
 import { CompletedResult, RunStats, ToolMode } from "../types"

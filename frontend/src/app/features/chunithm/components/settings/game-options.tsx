@@ -16,11 +16,11 @@ import { z } from "zod"
 
 import { useChunithmVersion, useGameOptions, useUpdateGameOptions } from "@/app/features/chunithm/hooks"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Button } from "@/components/primitives/button"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
+import { Switch } from "@/components/primitives/switch"
 import { cn } from "@/app/shared/utils"
 
 type OptionsTab = "gameplay" | "audio" | "display" | "field"
@@ -253,7 +253,7 @@ function VolumeTile({
 								className={cn(
 									"m3-spring-fast h-6 cursor-pointer rounded-[6px] transition-colors",
 									active
-										? "bg-primary hover:brightness-110"
+										? "bg-primary text-on-primary m3-state-layer"
 										: "bg-surface-container-low/90 hover:bg-surface-container-highest dark:bg-surface-container-high/80"
 								)}
 							/>

@@ -1,4 +1,4 @@
-import { M3LoadingIndicator } from "@/app/shared/components/ui/m3-shapes"
+import { M3LoadingIndicator } from "@/components/primitives/m3-shapes"
 import { cn } from "@/app/shared/utils"
 
 interface SpinnerProps {

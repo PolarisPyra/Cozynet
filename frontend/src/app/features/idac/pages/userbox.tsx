@@ -14,8 +14,8 @@ import { type IdacEquipPayload, useEquipIdacUserbox, useIdacUserbox } from "@/ap
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Badge } from "@/components/primitives/badge"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { UserboxPageShell } from "@/app/shared/components/userbox/userbox-page-shell"
 import { UserboxSaveDock } from "@/app/shared/components/userbox/userbox-save-dock"
 import { Container, EmptyState } from "@/app/shared/pages/layout/layout"
@@ -746,11 +746,9 @@ export default function IdacUserboxPage() {
 						)}
 					</div>
 
-					{totalPages > 1 && (
-						<div className="shrink-0">
-							<Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
-						</div>
-					)}
+					<div className="shrink-0">
+						<Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+					</div>
 				</div>
 			</UserboxPageShell>
 

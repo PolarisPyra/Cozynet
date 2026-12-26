@@ -1,6 +1,6 @@
 import React from "react"
 
-import { M3CloverShape } from "@/app/shared/components/ui/m3-shapes"
+import { M3CloverShape } from "@/components/primitives/m3-shapes"
 import { cn } from "@/app/shared/utils"
 
 type LayoutProps = React.HTMLAttributes<HTMLDivElement> & {

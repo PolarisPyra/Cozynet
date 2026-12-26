@@ -3,7 +3,7 @@ import { useState } from "react"
 import { CaretDownIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	Command,
 	CommandEmpty,
@@ -11,9 +11,9 @@ import {
 	CommandInput,
 	CommandItem,
 	CommandList
-} from "@/app/shared/components/ui/command"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
-import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
+} from "@/components/composed/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/composed/popover"
+import { MenuRadioIndicator } from "@/components/primitives/radio-indicator"
 import { cn } from "@/app/shared/utils"
 
 interface VersionManagementProps {
@@ -87,7 +87,7 @@ export function VersionManagement({
 							<CaretDownIcon weight="bold" className="size-3.5 shrink-0 opacity-70" />
 						</Button>
 					</PopoverTrigger>
-					<PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] overflow-hidden p-1.5">
+					<PopoverContent align="start" className="w-[var(--trigger-width)] overflow-hidden p-1.5">
 						<Command defaultValue={activeItemValue} className="bg-transparent">
 							<CommandInput placeholder="Search versions..." />
 							<CommandList>

@@ -5,7 +5,7 @@ type ResolvedTheme = "dark" | "light"
 
 export const THEMES = [
 	{ id: "default", label: "Default", swatch: "#5b46df", container: "#e4dfff" },
-	{ id: "oled", label: "OLED black", swatch: "#000000", container: "#ededed" },
+	{ id: "oled", label: "OLED black", swatch: "#000000", container: "#a8c7fa" },
 	{ id: "rose-pine", label: "Rosé Pine", swatch: "#393552", container: "#ebbcba" },
 	{ id: "gruvbox", label: "Gruvbox", swatch: "#3c3836", container: "#fe8019" },
 	{ id: "cobalt2", label: "Cobalt2", swatch: "#193549", container: "#ffc600" }
@@ -16,7 +16,8 @@ export const ACCENTS = [
 	{ id: "rose", label: "Sakura", swatch: "#d6458a" },
 	{ id: "amber", label: "Solar", swatch: "#d08327" },
 	{ id: "emerald", label: "Jade", swatch: "#1b9e82" },
-	{ id: "cobalt", label: "Cobalt", swatch: "#3b78ea" }
+	{ id: "cobalt", label: "Cobalt", swatch: "#3b78ea" },
+	{ id: "mono", label: "Mono", swatch: "#d4d4d4" }
 ] as const
 
 export type ThemeId = (typeof THEMES)[number]["id"]

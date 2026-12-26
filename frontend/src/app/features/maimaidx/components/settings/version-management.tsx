@@ -4,7 +4,7 @@ import { CheckIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import { useMaimaiDxVersion, useMaimaiDxVersions, useUpdateMaimaiDxVersion } from "@/app/features/maimaidx/hooks"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import { cn } from "@/app/shared/utils"
 import { MaimaiDxVersions } from "@/app/shared/utils/maimai"
 

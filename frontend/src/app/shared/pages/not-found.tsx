@@ -1,8 +1,8 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react"
 import { Link } from "react-router-dom"
 
-import { Button } from "@/app/shared/components/ui/button"
-import { M3SoftBurstShape } from "@/app/shared/components/ui/m3-shapes"
+import { Button } from "@/components/primitives/button"
+import { M3SoftBurstShape } from "@/components/primitives/m3-shapes"
 
 export const NotFound = () => {
 	return (

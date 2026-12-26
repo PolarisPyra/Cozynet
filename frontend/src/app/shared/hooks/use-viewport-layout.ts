@@ -83,9 +83,21 @@ export function useViewportContent(options: UseViewportContentOptions = {}) {
 	useEffect(() => {
 		if (!containerEl) return
 
+		let rafId = 0
+		let pendingWidth = 0
+		let pendingHeight = 0
+		let lastRowHeightVar: string | null = null
+
+		const setRowHeightVar = (value: string | null) => {
+			if (value === lastRowHeightVar) return
+			lastRowHeightVar = value
+			if (value) containerEl.style.setProperty("--table-row-height", value)
+			else containerEl.style.removeProperty("--table-row-height")
+		}
+
 		const compute = (width: number, height: number) => {
 			if (window.innerWidth < 1024 || width < 260 || height < 120) {
-				containerEl.style.removeProperty("--table-row-height")
+				setRowHeightVar(null)
 				setMetrics(prev => (prev === null ? prev : null))
 				return
 			}
@@ -120,10 +132,10 @@ export function useViewportContent(options: UseViewportContentOptions = {}) {
 			const rawTrHeight = availableTableH / tableRows - tRowGap
 			if (availableTableH >= tableRows * (minTrHeight + tRowGap)) {
 				const maxTrHeight = scaledRowH - tRowGap + tMaxStretch
-				const fittedTrHeight = Math.floor(Math.min(rawTrHeight, maxTrHeight) * 100) / 100
-				containerEl.style.setProperty("--table-row-height", `${fittedTrHeight}px`)
+				const fittedTrHeight = Math.floor(Math.min(rawTrHeight, maxTrHeight))
+				setRowHeightVar(`${fittedTrHeight}px`)
 			} else {
-				containerEl.style.removeProperty("--table-row-height")
+				setRowHeightVar(null)
 			}
 
 			setMetrics(prev =>
@@ -133,24 +145,31 @@ export function useViewportContent(options: UseViewportContentOptions = {}) {
 			)
 		}
 
-		const measure = () => {
-			const rect = containerEl.getBoundingClientRect()
-			compute(rect.width, rect.height)
+		const flush = () => {
+			rafId = 0
+			compute(pendingWidth, pendingHeight)
 		}
 
-		measure()
+		const schedule = (width: number, height: number) => {
+			pendingWidth = width
+			pendingHeight = height
+			if (rafId) return
+			rafId = requestAnimationFrame(flush)
+		}
+
+		const initialRect = containerEl.getBoundingClientRect()
+		compute(initialRect.width, initialRect.height)
 
 		const observer = new ResizeObserver(entries => {
 			const entry = entries[0]
 			if (!entry) return
-			compute(entry.contentRect.width, entry.contentRect.height)
+			schedule(entry.contentRect.width, entry.contentRect.height)
 		})
 
 		observer.observe(containerEl)
-		window.addEventListener("resize", measure)
 		return () => {
+			if (rafId) cancelAnimationFrame(rafId)
 			observer.disconnect()
-			window.removeEventListener("resize", measure)
 			containerEl.style.removeProperty("--table-row-height")
 		}
 	}, [

@@ -1,6 +1,6 @@
 import { IcfEditor } from "@/app/features/admin/components/icf-editor"
 import Header from "@/app/shared/components/common/header"
-import { Card, CardContent } from "@/app/shared/components/ui/card"
+import { Card, CardContent } from "@/components/primitives/card"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 
 const IcfEditorPage = () => {

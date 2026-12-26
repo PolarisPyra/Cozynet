@@ -4,8 +4,8 @@ import { ArrowCounterClockwiseIcon, LightningIcon, XIcon } from "@phosphor-icons
 import { toast } from "sonner"
 
 import Header from "@/app/shared/components/common/header"
-import { Button } from "@/app/shared/components/ui/button"
-import { Card } from "@/app/shared/components/ui/card"
+import { Button } from "@/components/primitives/button"
+import { Card } from "@/components/primitives/card"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 
 import { BuiltInKeysPanel, ControlPanel, LogPanel, ModeToggle, WorkspacePanel } from "../components/fsdecrypt-panels"

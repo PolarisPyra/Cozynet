@@ -15,12 +15,12 @@ import {
 	useUpsertAdminVersionPermission
 } from "@/app/features/admin/hooks/use-admin-version-permissions"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Switch } from "@/components/primitives/switch"
 import { EmptyState } from "@/app/shared/pages/layout/layout"
 import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
@@ -452,7 +452,7 @@ export function AdminVersionPermissions({ userId }: Props) {
 															aria-label="Remove rule"
 															disabled={deleteMutation.isPending}
 															onClick={() => deleteMutation.mutate({ userId, permId: grant.id })}
-															className="text-on-surface-variant hover:text-destructive"
+															className="text-on-surface-variant hover:text-error"
 														>
 															<TrashIcon className="size-4" />
 														</Button>

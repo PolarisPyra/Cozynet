@@ -22,10 +22,10 @@ import {
 	useLockUserCard,
 	useUnbindUserCard
 } from "@/app/features/admin/hooks"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
 import { api } from "@/app/shared/utils"
 import { PERMISSION_GAMES } from "@/app/shared/utils/permissions"
 
@@ -327,7 +327,7 @@ function UserOverviewTabInner({ summary, canModerateTarget }: Props) {
 												size="icon-sm"
 												variant="ghost"
 												aria-label="Unbind card"
-												className="text-on-surface-variant hover:text-destructive h-7 w-7"
+												className="text-on-surface-variant hover:text-error h-7 w-7"
 												disabled={unbindCardMutation.isPending}
 												onClick={() =>
 													unbindCardMutation.mutate({

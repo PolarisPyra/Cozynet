@@ -1,7 +1,7 @@
 import { CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react"
 
 import { ACCENTS, THEMES, useTheme } from "@/app/shared/components/theme-provider"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -9,8 +9,8 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger
-} from "@/app/shared/components/ui/dropdown-menu"
-import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
+} from "@/components/composed/dropdown-menu"
+import { MenuRadioIndicator } from "@/components/primitives/radio-indicator"
 import { cn } from "@/app/shared/utils"
 
 const MODES = [
@@ -71,11 +71,7 @@ export function ModeToggle() {
 								</span>
 								<MenuRadioIndicator
 									selected={selected}
-									className={
-										selected
-											? "bg-on-secondary-container/15 ring-on-secondary-container [&>span]:bg-on-secondary-container"
-											: undefined
-									}
+									className={selected ? "text-on-secondary-container" : undefined}
 								/>
 							</DropdownMenuItem>
 						)
@@ -98,7 +94,9 @@ export function ModeToggle() {
 								style={{ backgroundColor: item.swatch }}
 							>
 								{selected && (
-									<CheckIcon className={cn("size-3.5", item.id === null ? "text-black/80" : "text-white")} />
+									<CheckIcon
+										className={cn("size-3.5", item.id === null || item.id === "mono" ? "text-black/80" : "text-white")}
+									/>
 								)}
 							</DropdownMenuItem>
 						)

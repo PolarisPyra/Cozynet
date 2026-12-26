@@ -1,5 +1,5 @@
 import { MaimaiAchievementBadges } from "@/app/features/maimaidx/components/achievement-badges"
-import { Skeleton } from "@/app/shared/components/ui/skeleton"
+import { Skeleton } from "@/components/primitives/skeleton"
 import { useImageLoading } from "@/app/shared/hooks/use-image-loading"
 import { MaimaiRating } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"

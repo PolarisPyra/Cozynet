@@ -8,7 +8,7 @@ import { useChunithmVersion, useLeaderboard } from "@/app/features/chunithm/hook
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportGrid } from "@/app/shared/hooks/use-viewport-layout"
 import { Body, CardGrid, Container, EmptyState } from "@/app/shared/pages/layout/layout"

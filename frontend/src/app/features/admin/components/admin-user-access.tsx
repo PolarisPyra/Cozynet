@@ -13,11 +13,11 @@ import {
 	useUserCapabilities
 } from "@/app/features/admin/hooks"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { CAPABILITY_LABELS, DIANA_CAPABILITIES, type DianaCapability, ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
 
@@ -209,7 +209,7 @@ export function AdminUserAccess({ userId }: Props) {
 										aria-label={`Revoke ${role.name} role`}
 										disabled={revokeRoleMutation.isPending}
 										onClick={() => revokeRoleMutation.mutate({ userId, roleId: role.roleId })}
-										className="text-on-surface-variant hover:text-destructive shrink-0"
+										className="text-on-surface-variant hover:text-error shrink-0"
 									>
 										<TrashIcon className="size-4" />
 									</Button>
@@ -366,7 +366,7 @@ export function AdminUserAccess({ userId }: Props) {
 											onClick={() =>
 												deleteOverrideMutation.mutate({ userId, capability: override.capability })
 											}
-											className="text-on-surface-variant hover:text-destructive shrink-0"
+											className="text-on-surface-variant hover:text-error shrink-0"
 										>
 											<TrashIcon className="size-4" />
 										</Button>

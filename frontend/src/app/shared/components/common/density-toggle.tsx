@@ -2,7 +2,7 @@ import { useRef } from "react"
 
 import { GridFourIcon, ListIcon } from "@phosphor-icons/react"
 
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import type { Density } from "@/app/shared/hooks/use-score-page-state"
 import { cn } from "@/app/shared/utils"
 

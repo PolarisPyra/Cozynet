@@ -2,14 +2,14 @@ import React, { useState } from "react"
 
 import { CaretDownIcon, CheckIcon, FunnelIcon } from "@phosphor-icons/react"
 
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger
-} from "@/app/shared/components/ui/dropdown-menu"
-import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
+} from "@/components/composed/dropdown-menu"
+import { MenuRadioIndicator } from "@/components/primitives/radio-indicator"
 import { cn } from "@/app/shared/utils"
 
 export interface FilterOption {

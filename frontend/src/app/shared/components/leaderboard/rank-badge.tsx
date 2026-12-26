@@ -3,16 +3,16 @@ interface RankBadgeProps {
 }
 
 export function RankBadge({ rank }: RankBadgeProps) {
-	const getRankBgColor = () => {
-		if (rank === 1) return "bg-yellow-500"
-		if (rank === 2) return "bg-slate-400"
-		if (rank === 3) return "bg-teal-500"
-		return "bg-muted"
+	const getRankClasses = () => {
+		if (rank === 1) return "bg-tone-warning text-on-tone-warning"
+		if (rank === 2) return "bg-secondary-container text-on-secondary-container"
+		if (rank === 3) return "bg-tone-info text-on-tone-info"
+		return "bg-surface-container-highest text-on-surface-variant"
 	}
 
 	return (
 		<div
-			className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-sm text-sm font-bold text-white ${getRankBgColor()}`}
+			className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-bold tabular-nums ${getRankClasses()}`}
 		>
 			{rank}
 		</div>

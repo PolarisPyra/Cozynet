@@ -2,7 +2,7 @@ import { CaretUpDownIcon, EyeIcon, EyeSlashIcon, GearSixIcon, SignOutIcon, UserI
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/app/shared/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/primitives/avatar"
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -11,8 +11,8 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger
-} from "@/app/shared/components/ui/dropdown-menu"
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/app/shared/components/ui/sidebar"
+} from "@/components/composed/dropdown-menu"
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/composed/sidebar"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { useUpdateAimeCardVisibility } from "@/app/shared/hooks/users"
 
@@ -75,7 +75,7 @@ export function NavUser({
 						</SidebarMenuButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent
-						className="w-[--radix-dropdown-menu-trigger-width] min-w-60"
+						className="w-[var(--trigger-width)] min-w-60"
 						side={isMobile ? "top" : "right"}
 						align="end"
 						sideOffset={8}

@@ -5,9 +5,9 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/app/shared/components/ui/form"
-import { Input } from "@/app/shared/components/ui/input"
+import { Button } from "@/components/primitives/button"
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/primitives/form"
+import { Input } from "@/components/primitives/input"
 import { useUpdatePassword } from "@/app/shared/hooks/users"
 import { passwordSchema } from "@/app/shared/types/validation/auth"
 

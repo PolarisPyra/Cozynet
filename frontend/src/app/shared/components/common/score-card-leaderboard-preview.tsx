@@ -1,7 +1,7 @@
 import { CaretRightIcon, TrophyIcon } from "@phosphor-icons/react"
 
-import { Avatar, AvatarFallback } from "@/app/shared/components/ui/avatar"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/shared/components/ui/tooltip"
+import { Avatar, AvatarFallback } from "@/components/primitives/avatar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/composed/tooltip"
 import { cn } from "@/app/shared/utils"
 
 interface LeaderboardPreviewEntry {

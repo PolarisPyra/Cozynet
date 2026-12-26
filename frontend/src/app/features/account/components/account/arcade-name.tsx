@@ -4,8 +4,8 @@ import { CaretUpDownIcon, WarningCircleIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
 import Spinner from "@/app/shared/components/common/spinner"
-import { Alert, AlertDescription, AlertTitle } from "@/app/shared/components/ui/alert"
-import { Button } from "@/app/shared/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/primitives/alert"
+import { Button } from "@/components/primitives/button"
 import {
 	Command,
 	CommandEmpty,
@@ -13,11 +13,11 @@ import {
 	CommandInput,
 	CommandItem,
 	CommandList
-} from "@/app/shared/components/ui/command"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/shared/components/ui/popover"
-import { MenuRadioIndicator } from "@/app/shared/components/ui/selection-radio"
+} from "@/components/composed/command"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/composed/popover"
+import { MenuRadioIndicator } from "@/components/primitives/radio-indicator"
 import { useCurrentArcade, useUpdateArcadeName } from "@/app/shared/hooks/users"
 import { cn } from "@/app/shared/utils"
 
@@ -134,7 +134,7 @@ export function ArcadeName({ hideHeader = false }: { hideHeader?: boolean }) {
 									<CaretUpDownIcon weight="bold" className="text-on-surface-variant size-4 shrink-0" />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+							<PopoverContent className="w-[var(--trigger-width)] p-1.5" align="start">
 								<Command defaultValue={selectedArcadeValue} className="bg-transparent">
 									<CommandInput placeholder="Search arcades..." />
 									<CommandList>

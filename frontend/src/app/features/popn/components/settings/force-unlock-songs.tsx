@@ -1,9 +1,9 @@
 import { toast } from "sonner"
 
 import { usePopnForceUnlockSongs, useUpdatePopnForceUnlockSongs } from "@/app/features/popn/hooks"
-import { Card, CardContent, CardHeader, CardTitle } from "@/app/shared/components/ui/card"
-import { Label } from "@/app/shared/components/ui/label"
-import { Switch } from "@/app/shared/components/ui/switch"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card"
+import { Label } from "@/components/primitives/label"
+import { Switch } from "@/components/primitives/switch"
 
 export default function ForceUnlockSongs() {
 	const { data, isLoading } = usePopnForceUnlockSongs()

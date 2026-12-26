@@ -15,7 +15,7 @@ import {
 	useAdminBulkAction,
 	useHasCapability
 } from "@/app/features/admin/hooks"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	Dialog,
 	DialogContent,
@@ -23,11 +23,11 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle
-} from "@/app/shared/components/ui/dialog"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Switch } from "@/app/shared/components/ui/switch"
+} from "@/components/composed/dialog"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Switch } from "@/components/primitives/switch"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
@@ -230,7 +230,7 @@ export function UsersBulkActionBar({ selectedUserIds, allRoles, presets, onClear
 						<Button
 							size="sm"
 							variant="tonal"
-							className="text-destructive hover:text-destructive h-8 text-xs"
+							className="text-error hover:bg-error-container hover:text-on-error-container h-8 text-xs"
 							onClick={() => setDialogKind("restrict")}
 						>
 							<ProhibitIcon className="size-3.5" />

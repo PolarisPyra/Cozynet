@@ -13,9 +13,9 @@ import {
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
 
-import { Button } from "@/app/shared/components/ui/button"
-import { Input } from "@/app/shared/components/ui/input"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { Button } from "@/components/primitives/button"
+import { Input } from "@/components/primitives/input"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { cn } from "@/app/shared/utils"
 
 import type { PatchModValue, PatcherContainerDef, PatcherValidationResult } from "../types"

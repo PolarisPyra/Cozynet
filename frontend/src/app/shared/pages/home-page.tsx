@@ -3,8 +3,8 @@ import { useMemo } from "react"
 import { CalendarBlankIcon, ClockIcon, GitCommitIcon } from "@phosphor-icons/react"
 
 import Header from "@/app/shared/components/common/header"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { M3SoftBurstShape } from "@/app/shared/components/ui/m3-shapes"
+import { Badge } from "@/components/primitives/badge"
+import { M3SoftBurstShape } from "@/components/primitives/m3-shapes"
 import { Body, Container } from "@/app/shared/pages/layout/layout"
 import { formatUtcBuildDateTime } from "@/app/shared/utils/datetime"
 

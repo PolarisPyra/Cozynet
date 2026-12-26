@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react"
 
 import { Pagination } from "@/app/shared/components/common/pagination"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { cn } from "@/app/shared/utils"
 
 export type UserboxMediaVariant = "square" | "wide" | "video"
@@ -167,24 +167,31 @@ export function UserboxCatalog<T extends UserboxCatalogItem = UserboxCatalogItem
 			setGridLayout(prev => (prev && prev.cols === cols && prev.rows === rows ? prev : { cols, rows }))
 		}
 
-		const measure = () => {
-			const rect = gridAreaEl.getBoundingClientRect()
-			computeLayout(rect.width, rect.height)
+		let rafId = 0
+		let pendingWidth = 0
+		let pendingHeight = 0
+
+		const flush = () => {
+			rafId = 0
+			computeLayout(pendingWidth, pendingHeight)
 		}
 
-		measure()
+		const initialRect = gridAreaEl.getBoundingClientRect()
+		computeLayout(initialRect.width, initialRect.height)
 
 		const observer = new ResizeObserver(entries => {
 			const entry = entries[0]
 			if (!entry) return
-			computeLayout(entry.contentRect.width, entry.contentRect.height)
+			pendingWidth = entry.contentRect.width
+			pendingHeight = entry.contentRect.height
+			if (rafId) return
+			rafId = requestAnimationFrame(flush)
 		})
 
 		observer.observe(gridAreaEl)
-		window.addEventListener("resize", measure)
 		return () => {
+			if (rafId) cancelAnimationFrame(rafId)
 			observer.disconnect()
-			window.removeEventListener("resize", measure)
 		}
 	}, [gridAreaEl, mediaVariant])
 

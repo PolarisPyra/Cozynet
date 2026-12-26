@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 
 import {
-	ArrowsClockwiseIcon,
 	MagnifyingGlassIcon,
 	PencilSimpleIcon,
 	PlusIcon,
@@ -14,14 +13,13 @@ import {
 	useAdminVersionCatalog,
 	useDeleteAdminRomRange,
 	usePromoteAdminRelease,
-	useSyncAllnetFeed,
 	useUpdateFeedObservation,
 	useUpsertAdminRomRange,
 	useUpsertAdminVersion
 } from "@/app/features/admin/hooks"
 import { Pagination } from "@/app/shared/components/common/pagination"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
+import { Button } from "@/components/primitives/button"
 import {
 	Dialog,
 	DialogContent,
@@ -29,12 +27,12 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle
-} from "@/app/shared/components/ui/dialog"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Switch } from "@/app/shared/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+} from "@/components/composed/dialog"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Switch } from "@/components/primitives/switch"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/primitives/table"
 import { usePagination } from "@/app/shared/hooks/use-pagination"
 import { useViewportTable } from "@/app/shared/hooks/use-viewport-layout"
 import { cn } from "@/app/shared/utils"
@@ -62,11 +60,11 @@ const RETAIL_TIER_OPTIONS: { value: RetailTier; label: string }[] = [
 const REGION_OPTIONS: RomRegion[] = ["JP", "INTL", "CN", "LEGACY"]
 
 const TIER_PILL_STYLES: Record<RetailTier, string> = {
-	"n-0": "border-red-700/80 bg-red-900 text-white",
-	"n-1": "border-blue-700/80 bg-blue-900 text-white",
+	"n-0": "border-transparent bg-tone-danger text-on-tone-danger",
+	"n-1": "border-transparent bg-tone-info text-on-tone-info",
 	"n-2": "border-transparent bg-secondary-container text-on-secondary-container",
 	legacy: "border-transparent bg-surface-container-highest text-on-surface-variant",
-	upcoming: "border-violet-700/80 bg-violet-900 text-white"
+	upcoming: "border-transparent bg-tone-accent text-on-tone-accent"
 }
 
 export interface PromotePrefill {
@@ -653,100 +651,69 @@ export function RetailFeedStrip({
 	observations: AdminFeedObservation[]
 	onPromoteFromObservation: (obs: AdminFeedObservation) => void
 }) {
-	const syncMutation = useSyncAllnetFeed()
 	const updateObsMutation = useUpdateFeedObservation()
 	const pending = observations.filter(o => o.status === "pending")
-	const latestSeen = observations[0]?.lastSeenAt ?? null
+
+	if (pending.length === 0) return null
 
 	return (
-		<div className="space-y-3">
-			<div className="bg-surface-container-low flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3 text-xs">
-				<div className="min-w-0 flex-1">
-					<p className="text-on-surface-variant">
-						Controls the public n-1 baseline per title from{" "}
-						<span className="text-on-surface font-mono">diana_game_versions</span>.
-						{latestSeen && (
-							<span className="ml-1.5">
-								Last retail check: <span className="text-on-surface font-mono">{new Date(latestSeen).toLocaleString()}</span>
-							</span>
-						)}
-					</p>
+		<div className="bg-surface-container shrink-0 space-y-2.5 rounded-[20px] p-4">
+			<div className="flex items-center justify-between gap-2">
+				<div className="font-display text-on-surface text-sm font-semibold">
+					Pending Retail Version Updates ({pending.length})
 				</div>
-				{canEdit && (
-					<Button
-						type="button"
-						size="sm"
-						variant="secondary"
-						disabled={syncMutation.isPending}
-						onClick={() => syncMutation.mutate()}
-						className="inline-flex h-9 shrink-0 items-center gap-1.5 text-xs leading-none"
-					>
-						<ArrowsClockwiseIcon className={cn("size-3.5 shrink-0", syncMutation.isPending && "animate-spin")} />
-						<span className="leading-none">{syncMutation.isPending ? "Checking..." : "Check ALL.Net Feed"}</span>
-					</Button>
-				)}
+				<span className="text-on-surface-variant text-[11px]">Read-only check from sls-tech.jp/allnet</span>
 			</div>
-
-			{pending.length > 0 && (
-				<div className="bg-surface-container space-y-2.5 rounded-[20px] p-4">
-					<div className="flex items-center justify-between gap-2">
-						<div className="font-display text-on-surface text-sm font-semibold">
-							Pending Retail Version Updates ({pending.length})
+			<div className="space-y-2">
+				{pending.map(obs => (
+					<div
+						key={obs.id}
+						className="bg-surface-container-low flex flex-wrap items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 text-xs"
+					>
+						<div className="flex min-w-0 items-center gap-2.5">
+							<span className="bg-tone-warning text-on-tone-warning inline-flex h-5 shrink-0 items-center rounded-full border border-transparent px-2 text-[10px] leading-none font-semibold">
+								{PERMISSION_GAMES[obs.game]?.shortLabel ?? obs.game}
+							</span>
+							<span className="text-on-surface truncate font-medium">{obs.observedTitle}</span>
+							<span className="text-on-surface-variant shrink-0 font-mono tabular-nums">
+								{formatGameRom(obs.game, obs.observedRom)}
+							</span>
+							{obs.observedPatch && (
+								<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 shrink-0 items-center rounded-full px-2 font-mono text-[10px] leading-none">
+									{obs.observedPatch}
+								</span>
+							)}
+							{obs.observedDate && (
+								<span className="text-on-surface-variant shrink-0 font-mono text-[11px]">{obs.observedDate}</span>
+							)}
 						</div>
-						<span className="text-on-surface-variant text-[11px]">Read-only check from sls-tech.jp/allnet</span>
-					</div>
-					<div className="space-y-2">
-						{pending.map(obs => (
-							<div
-								key={obs.id}
-								className="bg-surface-container-low flex flex-wrap items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 text-xs"
-							>
-								<div className="flex min-w-0 items-center gap-2.5">
-									<span className="inline-flex h-5 shrink-0 items-center rounded-full border border-amber-700/80 bg-amber-900 px-2 text-[10px] leading-none font-semibold text-white">
-										{PERMISSION_GAMES[obs.game]?.shortLabel ?? obs.game}
-									</span>
-									<span className="text-on-surface truncate font-medium">{obs.observedTitle}</span>
-									<span className="text-on-surface-variant shrink-0 font-mono tabular-nums">
-										{formatGameRom(obs.game, obs.observedRom)}
-									</span>
-									{obs.observedPatch && (
-										<span className="bg-surface-container-highest text-on-surface-variant inline-flex h-5 shrink-0 items-center rounded-full px-2 font-mono text-[10px] leading-none">
-											{obs.observedPatch}
-										</span>
-									)}
-									{obs.observedDate && (
-										<span className="text-on-surface-variant shrink-0 font-mono text-[11px]">{obs.observedDate}</span>
-									)}
-								</div>
-								{canEdit && (
-									<div className="flex shrink-0 items-center gap-1.5">
-										<Button
-											type="button"
-											size="sm"
-											variant="secondary"
-											onClick={() => onPromoteFromObservation(obs)}
-											className="inline-flex h-7 items-center gap-1 text-xs leading-none"
-										>
-											<RocketLaunchIcon className="size-3.5 shrink-0" />
-											<span className="leading-none">Promote</span>
-										</Button>
-										<Button
-											type="button"
-											size="sm"
-											variant="ghost"
-											disabled={updateObsMutation.isPending}
-											onClick={() => updateObsMutation.mutate({ id: obs.id, status: "ignored" })}
-											className="h-7 text-xs leading-none"
-										>
-											Dismiss
-										</Button>
-									</div>
-								)}
+						{canEdit && (
+							<div className="flex shrink-0 items-center gap-1.5">
+								<Button
+									type="button"
+									size="sm"
+									variant="secondary"
+									onClick={() => onPromoteFromObservation(obs)}
+									className="inline-flex h-7 items-center gap-1 text-xs leading-none"
+								>
+									<RocketLaunchIcon className="size-3.5 shrink-0" />
+									<span className="leading-none">Promote</span>
+								</Button>
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									disabled={updateObsMutation.isPending}
+									onClick={() => updateObsMutation.mutate({ id: obs.id, status: "ignored" })}
+									className="h-7 text-xs leading-none"
+								>
+									Dismiss
+								</Button>
 							</div>
-						))}
+						)}
 					</div>
-				</div>
-			)}
+				))}
+			</div>
 		</div>
 	)
 }
@@ -794,8 +761,8 @@ export function VersionCatalogPanel({
 	}, [versions, gameFilter, tierFilter, search])
 
 	const { containerRef, pageSize } = useViewportTable({
-		rowHeight: 54,
-		headerHeight: 44,
+		rowHeight: 58,
+		headerHeight: 64,
 		minRows: 5,
 		fallback: 10
 	})
@@ -809,8 +776,8 @@ export function VersionCatalogPanel({
 	const hasFilters = gameFilter !== "all" || tierFilter !== "all" || search.trim() !== ""
 
 	return (
-		<div className="flex min-h-[540px] flex-col gap-3.5">
-			<div className="flex flex-wrap items-center justify-between gap-2.5">
+		<div className="flex min-h-0 flex-1 flex-col gap-3.5">
+			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
 				<div className="flex flex-wrap items-center gap-2">
 					<div className="relative w-60">
 						<MagnifyingGlassIcon className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2" />
@@ -893,7 +860,7 @@ export function VersionCatalogPanel({
 			</div>
 
 			{isLoading ? (
-				<div className="bg-surface-container-low flex h-64 items-center justify-center rounded-[28px]">
+				<div className="bg-surface-container-low flex min-h-0 flex-1 items-center justify-center rounded-[28px]">
 					<Spinner size={28} />
 				</div>
 			) : error ? (
@@ -906,7 +873,11 @@ export function VersionCatalogPanel({
 						ref={containerRef}
 						className="bg-surface-container-low flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px]"
 					>
-						<Table containerClassName="rounded-none bg-transparent" className="[&_tbody_tr]:h-[var(--table-row-height,3.375rem)]">
+						<div className="min-h-0 flex-1 overflow-auto">
+							<Table
+								containerClassName="rounded-none bg-transparent"
+								className="[&_tbody_tr]:h-[var(--table-row-height,3.375rem)]"
+							>
 							<TableHeader>
 								<TableRow>
 									<TableHead className="w-[150px]">Game</TableHead>
@@ -980,9 +951,12 @@ export function VersionCatalogPanel({
 								})}
 							</TableBody>
 						</Table>
+						</div>
 					</div>
 
-					<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+					<div className="shrink-0">
+						<Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+					</div>
 				</>
 			)}
 

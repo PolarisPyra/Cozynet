@@ -105,14 +105,13 @@ export const formatVersionNumber = (
 ): string => entry.romRange ?? String(entry.internalVersion)
 
 export const formatVersionOptionLabel = (
-	entry: Pick<GameVersionCatalogEntry, "name" | "internalVersion" | "romRange">
-): string => `${entry.name} ${formatVersionNumber(entry)}`
+	entry: Pick<GameVersionCatalogEntry, "name">
+): string => entry.name
 
 export const buildRomOptionsFromCatalog = (
-	game: PermissionGameKey,
+	_game: PermissionGameKey,
 	entries: readonly GameVersionCatalogEntry[]
 ): PermissionRomOption[] => {
-	const isDirect = PERMISSION_GAMES[game].isDirectVersion
 	// Deduplicate identical jpMaxRom values (e.g. legacy eras) so SelectItem values remain unique.
 	const seen = new Set<number>()
 	const options: PermissionRomOption[] = []
@@ -121,7 +120,7 @@ export const buildRomOptionsFromCatalog = (
 		seen.add(entry.jpMaxRom)
 		options.push({
 			value: entry.jpMaxRom,
-			label: isDirect ? `${entry.name} ${entry.jpMaxRom}` : `${entry.name} ${formatRomCode(entry.jpMaxRom)}`
+			label: entry.name
 		})
 	}
 	return options
@@ -145,7 +144,7 @@ export const getVersionLabelFromCatalog = (
 	if (version === ALL_VERSIONS) return "All Versions"
 	if (isPermissionGameKey(game)) {
 		const entry = byGame?.[game]?.find(v => v.internalVersion === version)
-		if (entry) return `${entry.name} ${formatVersionNumber(entry)}`
+		if (entry) return entry.name
 	}
 	return String(version)
 }

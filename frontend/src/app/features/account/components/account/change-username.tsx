@@ -7,9 +7,9 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import Spinner from "@/app/shared/components/common/spinner"
-import { Button } from "@/app/shared/components/ui/button"
-import { Form, FormControl, FormField, FormItem, FormMessage } from "@/app/shared/components/ui/form"
-import { Input } from "@/app/shared/components/ui/input"
+import { Button } from "@/components/primitives/button"
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/primitives/form"
+import { Input } from "@/components/primitives/input"
 import { useUpdateUsername } from "@/app/shared/hooks/users"
 
 const usernameSchema = z.object({

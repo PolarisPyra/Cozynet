@@ -1,8 +1,8 @@
 import { HandshakeIcon, SkullIcon, UserMinusIcon, UserPlusIcon } from "@phosphor-icons/react"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/app/shared/components/ui/avatar"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/primitives/avatar"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
 
 interface RivalUser {
 	id: number

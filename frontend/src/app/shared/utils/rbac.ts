@@ -27,10 +27,10 @@ export const DIANA_ROLE_SLUGS = ["member", "preview", "moderator", "admin", "own
 export type DianaRoleSlug = (typeof DIANA_ROLE_SLUGS)[number]
 
 export const ROLE_BADGE_STYLES: Record<string, string> = {
-	owner: "bg-amber-900 text-white border-amber-700/80",
-	admin: "bg-primary text-on-primary border-primary",
-	moderator: "bg-blue-900 text-white border-blue-700/80",
-	preview: "bg-violet-900 text-white border-violet-700/80",
+	owner: "bg-tone-warning text-on-tone-warning border-transparent",
+	admin: "bg-primary text-on-primary border-transparent",
+	moderator: "bg-tone-info text-on-tone-info border-transparent",
+	preview: "bg-tone-accent text-on-tone-accent border-transparent",
 	member: "bg-surface-container-highest text-on-surface-variant border-transparent"
 }
 

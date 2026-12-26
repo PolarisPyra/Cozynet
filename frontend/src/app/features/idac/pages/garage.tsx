@@ -14,16 +14,16 @@ import {
 import Header from "@/app/shared/components/common/header"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { Pagination } from "@/app/shared/components/common/pagination"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle
-} from "@/app/shared/components/ui/dialog"
-import { SlidingIndicator } from "@/app/shared/components/ui/sliding-indicator"
+} from "@/components/composed/dialog"
+import { SlidingIndicator } from "@/components/primitives/sliding-indicator"
 import { Body, Container, EmptyState } from "@/app/shared/pages/layout/layout"
 import { cn, getCarTuningStyle, getStyleCarBaseId, parseCsvIds } from "@/app/shared/utils"
 
@@ -413,7 +413,9 @@ export default function IdacGaragePage() {
 					</div>
 				)}
 
-				{totalPages > 1 && <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />}
+				<div className="shrink-0">
+					<Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+				</div>
 			</Body>
 
 			{/* Car Details Dialog (Paint Colors & Dress-Up Parts) */}

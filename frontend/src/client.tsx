@@ -9,7 +9,7 @@ import { useHasCapability, useIsAdmin } from "@/app/features/admin/hooks"
 import type { DianaCapability } from "@/app/shared/utils/rbac"
 import { PageLoader } from "@/app/shared/components/common/page-loader"
 import { SiteUpdateToast } from "@/app/shared/components/common/site-update-toast"
-import { Toaster } from "@/app/shared/components/ui/sonner"
+import { Toaster } from "@/components/composed/toaster"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { startSession } from "@/app/shared/hooks/auth/remembered-session"
 import {
@@ -68,7 +68,7 @@ import {
 
 import { SidebarComponent } from "./app/shared/components/common/sidebar"
 import { ThemeProvider } from "./app/shared/components/theme-provider"
-import { SidebarPanel, SidebarProvider } from "./app/shared/components/ui/sidebar"
+import { SidebarPanel, SidebarProvider } from "@/components/composed/sidebar"
 import { AuthProvider } from "./app/shared/context/auth"
 import { ProtectedRoute } from "./app/shared/utils/protected"
 import "@fontsource-variable/figtree"
@@ -165,23 +165,39 @@ function CapabilityRoute({ capability }: { capability: DianaCapability }) {
 
 function VisualViewportHeightUpdater() {
 	React.useEffect(() => {
-		const updateViewportHeight = () => {
-			const height = window.visualViewport?.height ?? window.innerHeight
-			document.documentElement.style.setProperty("--visual-viewport-height", `${height}px`)
+		let rafId = 0
+		let lastApplied: string | null = null
+
+		const applyViewportHeight = () => {
+			rafId = 0
+			const vv = window.visualViewport
+			// On desktop, CSS 100dvh tracks window resizing natively without triggering root style recalcs.
+			// Only set the custom property when visualViewport diverges from innerHeight (e.g. mobile keyboards).
+			const needsOverride = vv != null && Math.abs(vv.height - window.innerHeight) > 1
+			const next = needsOverride ? `${Math.round(vv.height)}px` : ""
+			if (next === lastApplied) return
+			lastApplied = next
+			if (next) {
+				document.documentElement.style.setProperty("--visual-viewport-height", next)
+			} else {
+				document.documentElement.style.removeProperty("--visual-viewport-height")
+			}
 		}
 
-		updateViewportHeight()
+		const scheduleUpdate = () => {
+			if (rafId) return
+			rafId = requestAnimationFrame(applyViewportHeight)
+		}
 
-		window.visualViewport?.addEventListener("resize", updateViewportHeight)
-		window.visualViewport?.addEventListener("scroll", updateViewportHeight)
-		window.addEventListener("resize", updateViewportHeight)
-		window.addEventListener("orientationchange", updateViewportHeight)
+		applyViewportHeight()
+
+		window.visualViewport?.addEventListener("resize", scheduleUpdate)
+		window.addEventListener("orientationchange", scheduleUpdate)
 
 		return () => {
-			window.visualViewport?.removeEventListener("resize", updateViewportHeight)
-			window.visualViewport?.removeEventListener("scroll", updateViewportHeight)
-			window.removeEventListener("resize", updateViewportHeight)
-			window.removeEventListener("orientationchange", updateViewportHeight)
+			if (rafId) cancelAnimationFrame(rafId)
+			window.visualViewport?.removeEventListener("resize", scheduleUpdate)
+			window.removeEventListener("orientationchange", scheduleUpdate)
 		}
 	}, [])
 

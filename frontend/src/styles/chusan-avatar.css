@@ -1,0 +1,291 @@
+/*
+ * CHUSAN Avatar Sprite Positioning & Userbox Grid Scaling
+ * Keep intrinsic image sizing and exact sprite coordinates untouched.
+ */
+
+.avatar_base img {
+	max-width: none;
+	height: auto;
+}
+
+.avatar_group {
+	width: 420px;
+	height: 330px;
+	margin: 0px auto 0px auto;
+	position: relative;
+}
+
+/* アバター土台 */
+.avatar_base {
+	width: 272px;
+	height: 344px;
+	position: relative;
+	overflow: visible;
+}
+
+/* 背景 */
+.avatar_back {
+	display: block;
+	width: 272px;
+	height: 330px;
+	position: absolute;
+	top: 25px;
+	z-index: 100;
+}
+
+/* 右足 */
+.avatar_skinfoot_r {
+	display: block;
+	width: 42px;
+	height: 52px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 101;
+	top: 280px;
+	left: 84px;
+}
+
+.avatar_skinfoot_r img {
+	transform: translate(0px, -204px);
+}
+
+/* 左足 */
+.avatar_skinfoot_l {
+	display: block;
+	width: 42px;
+	height: 52px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 102;
+	top: 280px;
+	left: 147px;
+}
+
+.avatar_skinfoot_l img {
+	transform: translate(-42px, -204px);
+}
+
+/* デフォルト髪の毛 */
+.avatar_hair {
+	display: block;
+	width: 46px;
+	height: 78px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 103;
+	top: 21px;
+	left: 110px;
+}
+
+.avatar_hair img {
+	transform: translate(0px, 0px);
+}
+
+/* 体色 */
+.avatar_skin {
+	display: block;
+	width: 128px;
+	height: 204px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 104;
+	top: 93px;
+	left: 72px;
+}
+
+.avatar_skin img {
+	transform: translate(0px, 0px);
+}
+
+/* 衣装 */
+.avatar_wear {
+	display: block;
+	width: 258px;
+	height: 218px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 105;
+	top: 106px;
+	left: 7px;
+}
+
+.avatar_wear img {
+	transform: translate(0px, 0px);
+}
+
+/* 表情 */
+.avatar_face {
+	display: block;
+	width: 58px;
+	height: 64px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 106;
+	top: 100px;
+	left: 107px;
+}
+
+.avatar_face img {
+	transform: translate(0px, 0px);
+}
+
+/* 表情 */
+.avatar_face_static {
+	display: block;
+	width: 58px;
+	height: 64px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 106;
+	top: 100px;
+	left: 107px;
+}
+
+/* フェイスカバー */
+.avatar_face {
+	display: block;
+	width: 116px;
+	height: 104px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 107;
+	top: 96px;
+	left: 78px;
+}
+
+.avatar_faceCover img {
+	transform: translate(0px, 0px);
+}
+
+/* 頭 */
+.avatar_head {
+	display: block;
+	width: 200px;
+	height: 150px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 108;
+	top: 28px;
+	left: 37px;
+}
+
+.avatar_head img {
+	transform: translate(0px, 0px);
+}
+
+/* 右手 */
+.avatar_hand_r {
+	display: block;
+	width: 36px;
+	height: 72px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 108;
+	top: 178px;
+	left: 52px;
+}
+
+.avatar_hand_r img {
+	transform: translate(0px, 0px);
+}
+
+/* 左手 */
+.avatar_hand_l {
+	display: block;
+	width: 36px;
+	height: 72px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 109;
+	top: 178px;
+	left: 184px;
+}
+
+.avatar_hand_l img {
+	transform: translate(0px, 0px);
+}
+
+/* 右アイテム */
+.avatar_item_r {
+	display: block;
+	width: 100px;
+	height: 272px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 109;
+	transform: rotate(-5deg);
+	top: 50px;
+	left: 9px;
+}
+
+.avatar_item_r img {
+	transform: translate(0px, 0px);
+}
+
+/* 左アイテム */
+.avatar_item_l {
+	display: block;
+	width: 100px;
+	height: 272px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 110;
+	transform: rotate(5deg);
+	top: 50px;
+	left: 163px;
+}
+
+.avatar_item_l img {
+	transform: translate(-100px, 0px);
+}
+
+/* フロント装飾 */
+.avatar_front {
+	display: block;
+	width: 272px;
+	height: 330px;
+	position: absolute;
+	overflow: hidden;
+	z-index: 111;
+	top: 0px;
+	left: 0px;
+}
+
+.avatar_front img {
+	transform: translate(0px, 0px);
+}
+
+.nameplate-grid-container,
+.avatar-grid-container {
+	transform-origin: top center;
+	width: fit-content;
+	margin: 0 auto;
+}
+
+@media (max-width: 1400px) {
+	.nameplate-grid-container,
+	.avatar-grid-container {
+		transform: scale(0.9);
+	}
+}
+
+@media (max-width: 1200px) {
+	.nameplate-grid-container,
+	.avatar-grid-container {
+		transform: scale(0.8);
+	}
+}
+
+@media (max-width: 1000px) {
+	.nameplate-grid-container,
+	.avatar-grid-container {
+		transform: scale(0.7);
+	}
+}
+
+@media (max-width: 800px) {
+	.nameplate-grid-container,
+	.avatar-grid-container {
+		transform: scale(0.6);
+	}
+}

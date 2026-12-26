@@ -1,0 +1,61 @@
+/*
+ * Material 3 Expressive Typography Scale
+ */
+
+@layer utilities {
+	.tabular-nums {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.font-display {
+		font-family: var(--font-display);
+	}
+
+	.m3-display-small {
+		font-family: var(--font-display);
+		font-size: 2.25rem;
+		line-height: 2.75rem;
+		letter-spacing: -0.025em;
+		font-weight: 700;
+	}
+
+	.m3-headline-medium {
+		font-family: var(--font-display);
+		font-size: 1.75rem;
+		line-height: 2.25rem;
+		letter-spacing: -0.02em;
+		font-weight: 700;
+	}
+
+	.m3-headline-small {
+		font-family: var(--font-display);
+		font-size: 1.5rem;
+		line-height: 2rem;
+		letter-spacing: -0.015em;
+		font-weight: 700;
+	}
+
+	.m3-title-large {
+		font-family: var(--font-display);
+		font-size: 1.25rem;
+		line-height: 1.75rem;
+		letter-spacing: -0.01em;
+		font-weight: 600;
+	}
+
+	.m3-title-medium {
+		font-family: var(--font-display);
+		font-size: 1rem;
+		line-height: 1.5rem;
+		letter-spacing: 0em;
+		font-weight: 600;
+	}
+
+	.m3-label-large {
+		font-family: var(--font-sans);
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+		letter-spacing: 0.005em;
+		font-weight: 600;
+	}
+}

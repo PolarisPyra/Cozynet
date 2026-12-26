@@ -12,20 +12,20 @@ import {
 	useUpdateMachineRestriction,
 	useUpsertArcadeVersionRule
 } from "@/app/features/admin/hooks"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle
-} from "@/app/shared/components/ui/dialog"
-import { Input } from "@/app/shared/components/ui/input"
-import { Label } from "@/app/shared/components/ui/label"
-import { ScrollArea } from "@/app/shared/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/shared/components/ui/select"
-import { Switch } from "@/app/shared/components/ui/switch"
+} from "@/components/composed/dialog"
+import { Input } from "@/components/primitives/input"
+import { Label } from "@/components/primitives/label"
+import { ScrollArea } from "@/components/primitives/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/composed/select"
+import { Switch } from "@/components/primitives/switch"
 import { useVersionCatalog } from "@/app/shared/hooks/use-version-catalog"
 import {
 	ALL_VERSIONS,
@@ -429,7 +429,7 @@ function ArcadeRulesDialogInner({ arcade, onClose }: { arcade: AdminArcadeRecord
 													size="icon-sm"
 													variant="ghost"
 													aria-label="Delete rule"
-													className="text-on-surface-variant hover:text-destructive"
+													className="text-on-surface-variant hover:text-error"
 													disabled={deleteRule.isPending}
 													onClick={() => deleteRule.mutate({ arcadeId: arcade.id, ruleId: rule.id })}
 												>

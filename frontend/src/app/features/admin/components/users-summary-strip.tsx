@@ -70,8 +70,8 @@ export function UsersSummaryStrip({ users, activeFilter, onChangeFilter }: Props
 						<Icon
 							className={cn(
 								"size-3.5 shrink-0",
-								pill.tone === "danger" && pill.count > 0 && "text-destructive",
-								pill.tone === "warning" && pill.count > 0 && "text-amber-400",
+								pill.tone === "danger" && pill.count > 0 && "text-error",
+								pill.tone === "warning" && pill.count > 0 && "text-warning",
 								pill.tone === "accent" && "text-primary"
 							)}
 						/>

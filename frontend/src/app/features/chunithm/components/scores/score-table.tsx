@@ -2,7 +2,7 @@ import { StarIcon } from "@phosphor-icons/react"
 
 import { ChunithmAchievementBadges } from "@/app/features/chunithm/components/achievement-badges"
 import { ChunithmRatingColors } from "@/app/features/chunithm/components/rating-colors"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/shared/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/primitives/table"
 import type { ChunithmPlaylog } from "@/app/shared/types"
 import { cn } from "@/app/shared/utils"
 import {

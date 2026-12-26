@@ -15,9 +15,9 @@ import {
 	useRevokeUserSessions
 } from "@/app/features/admin/hooks"
 import Spinner from "@/app/shared/components/common/spinner"
-import { Badge } from "@/app/shared/components/ui/badge"
-import { Button } from "@/app/shared/components/ui/button"
-import { ScrollArea } from "@/app/shared/components/ui/scroll-area"
+import { Badge } from "@/components/primitives/badge"
+import { Button } from "@/components/primitives/button"
+import { ScrollArea } from "@/components/primitives/scroll-area"
 import {
 	Sheet,
 	SheetContent,
@@ -25,8 +25,8 @@ import {
 	SheetFooter,
 	SheetHeader,
 	SheetTitle
-} from "@/app/shared/components/ui/sheet"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/shared/components/ui/tabs"
+} from "@/components/composed/sheet"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/primitives/tabs"
 import { useAuth } from "@/app/shared/hooks/auth/use-auth"
 import { type PermissionGameKey } from "@/app/shared/utils/permissions"
 import { RESTRICTION_SCOPE_LABELS, ROLE_BADGE_STYLES } from "@/app/shared/utils/rbac"
@@ -208,7 +208,7 @@ export function UserInspectorSheet({
 						<Button
 							type="button"
 							size="sm"
-							className="h-9 shrink-0 gap-1.5 border border-red-700/80 bg-red-900 text-xs leading-none text-white hover:bg-red-800"
+							className="m3-state-layer bg-tone-danger text-on-tone-danger h-9 shrink-0 gap-1.5 border border-transparent text-xs leading-none"
 							disabled={revokeSessionsMutation.isPending}
 							onClick={() => revokeSessionsMutation.mutate(displayUserId)}
 						>
