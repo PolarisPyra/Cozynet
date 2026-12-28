@@ -8,7 +8,7 @@
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	deploy menu announce sync harden health doctor versions rollback service https logs clean
+	setup deploy menu announce sync harden health doctor versions rollback service https logs clean
 
 all: build
 
@@ -38,6 +38,10 @@ check-frontend:
 	cd frontend && pnpm run typecheck
 	@if [ -n "$$DATABASE_URL" ]; then cd frontend && pnpm run check:sql; \
 	else echo "DATABASE_URL not set; skipping the SQL check"; fi
+
+# Fresh VPS bootstrap (install, harden, optional HTTPS title server, health check).
+setup:
+	./setup.sh $(ARGS)
 
 # Default ship flow (detects changes, commits/pushes, syncs if needed, deploys, announces).
 deploy:

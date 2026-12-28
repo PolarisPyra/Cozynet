@@ -30,18 +30,17 @@ Placeholders used below:
 
 ## Quick setup
 
-`./deploy.sh install` does sections 2 to 4 of this guide for you, on the server itself (or remotely with `--host`). It needs a fresh
-Ubuntu 26.04 server with 1 GB RAM, and nothing else on port 80.
+`./setup.sh` runs the full fresh VPS bootstrap in order: installs Diana, PostgreSQL, certificates, firewall, backups, and optional Cozynet web UI, then runs OS & SSH hardening, optional HTTPS title server setup, and a health check. Run it directly on a fresh Ubuntu 26.04 server (1 GB RAM, nothing else on port 80), or from your PC with `--host root@YOUR_IP`.
 
 ```sh
 git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
-./deploy.sh install
+./setup.sh
 ```
 
-Every answer can also be given as a variable, so it can run without questions (`--help` lists commands and options):
+Every answer can also be given as a variable, so it can run without questions (`./setup.sh --help` lists options):
 
 ```sh
-PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com ./deploy.sh install --yes
+PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com ./setup.sh --yes
 ```
 
 **What to have ready**
@@ -67,9 +66,9 @@ PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com ./deploy.sh install --yes
 
 **Afterwards**
 
-- Update: `git pull && ./deploy.sh install --yes`. It keeps config, certificates and data.
-- Harden a fresh VPS (SSH key-only + custom port, `unattended-upgrades`, `ufw` defaults, Tailscale): `./deploy.sh harden` (also offered at the end of `install`).
-- Server ops from your PC: `./deploy.sh` (interactive menu), `health` (full health & drift check), `sync` (sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx), `deploy` (build & deploy), `versions`/`rollback`, `service`, `config https`, `logs`, `uninstall`.
+- Update a self-hosted VPS in place: `git pull && ./setup.sh --yes` (keeps config, certificates, and data).
+- Ship updates from your PC: `./deploy.sh` (auto-detects changed halves, commits/pushes, syncs if needed, deploys backend before frontend, and announces).
+- Server ops from your PC: `./deploy.sh menu` (interactive menu), `health` (full health & drift check), `sync` (sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx), `deploy` (build & deploy), `versions`/`rollback`, `service`, `harden`, `config https`, `logs`, `uninstall`.
 
 The rest of this guide is the same by hand, with builds on your PC.
 

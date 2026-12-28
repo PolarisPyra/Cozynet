@@ -652,9 +652,11 @@ cmd_cloudflare_ips() {
 # --- fresh install / in-place VPS bootstrap -------------------------------
 
 cmd_install() {
+	local offer_harden=1
 	while [ $# -gt 0 ]; do
 		case $1 in
-		-y|--yes) ASSUME_YES=1; shift ;;
+		-y|--yes)    ASSUME_YES=1; shift ;;
+		--no-harden) offer_harden=0; shift ;;
 		*) die "$EX_USAGE" "unknown install option: $1" ;;
 		esac
 	done
@@ -681,6 +683,7 @@ cmd_install() {
 			ssh_run "$TARGET_HOST" "tar -xzf - -C $(printf %q "$rtmp")"
 		local flag=""
 		[ "$ASSUME_YES" = 1 ] && flag="--yes"
+		[ "$offer_harden" = 0 ] && flag="${flag:+$flag }--no-harden"
 		ssh_tty "$TARGET_HOST" "cd $(printf %q "$rtmp") && ./deploy.sh --local install $flag"
 		return 0
 	fi
@@ -691,7 +694,10 @@ cmd_install() {
 	[ -f /etc/os-release ] && . /etc/os-release
 	case " ${ID:-} ${ID_LIKE:-} " in *" debian "* | *" ubuntu "*) ;; *) die "$EX_ENV" "install requires Ubuntu or Debian" ;; esac
 	[ -d /run/systemd/system ] || die "$EX_ENV" "install requires systemd (not a container)"
-	ensure_root_local install $([ "$ASSUME_YES" = 1 ] && echo --yes || true)
+	local reexec_args=()
+	[ "$ASSUME_YES" = 1 ] && reexec_args+=(--yes)
+	[ "$offer_harden" = 0 ] && reexec_args+=(--no-harden)
+	ensure_root_local install ${reexec_args[@]+"${reexec_args[@]}"}
 
 	[ "${ID:-}-${VERSION_ID:-}" = ubuntu-26.04 ] || warn "tested on Ubuntu 26.04; detected ${PRETTY_NAME:-unknown}"
 	local goarch
@@ -1172,7 +1178,7 @@ cmd_install() {
 	ok "Diana listening on $PUBLIC_IP"
 	[ "$WEBSITE" = yes ] && ok "Website: https://$DOMAIN"
 	[ "$self_signed" = yes ] && warn "Self-signed TLS certificate installed at $ssl.pem"
-	if [ ! -f /etc/ssh/sshd_config.d/00-hardening.conf ]; then
+	if [ "$offer_harden" = 1 ] && [ ! -f /etc/ssh/sshd_config.d/00-hardening.conf ]; then
 		if [ "$ASSUME_YES" != 1 ] && [ -t 0 ] && [ -t 1 ]; then
 			local run_harden
 			ask_yes run_harden "Run OS & SSH hardening now (recommended on fresh VPS)" "$new_install"

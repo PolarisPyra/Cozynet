@@ -7,6 +7,7 @@ An arcade network server for SEGA ALL.Net games and its web UI, in one repo.
 | [`backend/`](backend/) | Diana, the game server: a Go/PostgreSQL port of ARTEMiS, plus `diana-db` (migrations, MySQL import) and `diana-read` (static data import) | Go, PostgreSQL |
 | [`frontend/`](frontend/) | Cozynet, the web UI: a React SPA and the Hono API it talks to, reading the backend's database | TypeScript, React, Vite, Hono, Node |
 | [`docs/`](docs/) | [deployment.md](docs/deployment.md) (fresh VPS setup) and [versioning.md](docs/versioning.md) (version catalog & policy) | |
+| [`setup.sh`](setup.sh) | Streamlined one-command fresh VPS bootstrap (install, OS/SSH harden, optional HTTPS title server, and health check) | bash |
 | [`deploy.sh`](deploy.sh) | Single self-contained master script for VPS install, deploy, sync, service/config management, backups, logs, health checks, and uninstall | bash |
 
 The database schema, including the frontend's `cozynet_*` tables, lives in
@@ -20,12 +21,10 @@ On a fresh Ubuntu 26.04 server (1 GB RAM is enough):
 
 ```sh
 git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
-./deploy.sh install
+./setup.sh
 ```
 
-It prompts for your sudo password when needed, asks for the address, passwords, games and your first cabinet, and if you want the website too, for its
-domain. Press Enter to take the suggestion; passwords and certificates are made for you. It then installs
-everything, turns on the firewall and nightly backups, and prints what to put in your games.
+Run it directly on the VPS, or from your PC against a fresh server with `./setup.sh --host root@<vps-ip>`. It prompts for your sudo password when needed, asks for the address, passwords, games and your first cabinet, and if you want the website too, for its domain. Press Enter to take the suggestion; passwords and certificates are made for you. It installs everything, turns on the firewall and nightly backups, offers OS & SSH hardening and optional HTTPS title server setup, runs a health check, and prints what to put in your games.
 
 | Then | Run |
 |---|---|
@@ -40,7 +39,7 @@ everything, turns on the firewall and nightly backups, and prints what to put in
 | Manage systemd services | `./deploy.sh service <status\|restart\|reload\|start\|stop> [name]` |
 | Set up or renew HTTPS title server certs | `./deploy.sh config https` (or `make https`) |
 | Tail live server logs | `./deploy.sh logs [diana\|cozynet\|nginx\|idac\|...]` |
-| Update a self-hosted VPS | `git pull && ./deploy.sh install --yes` |
+| Update a self-hosted VPS | `git pull && ./setup.sh --yes` |
 | Uninstall (with optional data preservation) | `./deploy.sh uninstall --keep-data` |
 
 More, including the certificates and Windows, is in [docs/deployment.md](docs/deployment.md#quick-setup).

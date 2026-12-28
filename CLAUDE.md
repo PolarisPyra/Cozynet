@@ -5,6 +5,7 @@
 - `backend/`: Diana, the Go/PostgreSQL game server (port of ARTEMiS). See `backend/CLAUDE.md`.
 - `frontend/`: Cozynet, a Hono API and React SPA that reads the backend's database. See `frontend/CLAUDE.md`.
 - `docs/deployment.md`: fresh VPS setup. `docs/versioning.md`: DB version catalog, policy & gating.
+- `./setup.sh`: streamlined one-command fresh VPS bootstrap (install, harden, optional HTTPS title server, health check; local or `--host`).
 - `./deploy.sh`: single consolidated master install, deployment, and ops script (installed on the VPS as `/usr/local/sbin/diana-deploy`).
 
 The repo is PolarisPyra/Cozynet. Until 2026-12 the halves were two repos (the server was PolarisPyra/diana).
