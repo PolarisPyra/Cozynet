@@ -24,7 +24,7 @@ git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
 ./setup.sh
 ```
 
-Run it directly on the VPS, or from your PC against a fresh server with `./setup.sh --host root@<vps-ip>`. It prompts for your sudo password when needed, asks for the address, passwords, games and your first cabinet, and if you want the website too, for its domain. Press Enter to take the suggestion; passwords and certificates are made for you. It installs everything, turns on the firewall and nightly backups, offers OS & SSH hardening and optional HTTPS title server setup, runs a health check, and prints what to put in your games.
+Run it directly on the VPS, or from your PC against a fresh server with `./setup.sh --host <vps-ip> --user root --password <pass>` (or `VPS_PASSWORD=...`). It prompts for your sudo password when needed, asks for the address, passwords, games and your first cabinet, and if you want the website too, for its domain. Press Enter to take the suggestion; passwords and certificates are made for you. It installs everything, turns on the firewall and nightly backups, offers OS & SSH hardening and optional HTTPS title server setup, runs a health check, and prints what to put in your games.
 
 | Then | Run |
 |---|---|

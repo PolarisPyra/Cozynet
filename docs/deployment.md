@@ -30,7 +30,7 @@ Placeholders used below:
 
 ## Quick setup
 
-`./setup.sh` runs the full fresh VPS bootstrap in order: installs Diana, PostgreSQL, certificates, firewall, backups, and optional Cozynet web UI, then runs OS & SSH hardening, optional HTTPS title server setup, and a health check. Run it directly on a fresh Ubuntu 26.04 server (1 GB RAM, nothing else on port 80), or from your PC with `--host root@YOUR_IP`.
+`./setup.sh` runs the full fresh VPS bootstrap in order: installs Diana, PostgreSQL, certificates, firewall, backups, and optional Cozynet web UI, then runs OS & SSH hardening, optional HTTPS title server setup, and a health check. Run it directly on a fresh Ubuntu 26.04 server (1 GB RAM, nothing else on port 80), or from your PC with `--host YOUR_IP --user root --password YOUR_PASSWORD` (or `VPS_PASSWORD=...` to keep the password out of shell history).
 
 ```sh
 git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
