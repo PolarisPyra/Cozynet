@@ -40,11 +40,12 @@ export function Popover({ open, defaultOpen = false, onOpenChange, children }: P
 	const anchorRef = React.useRef<HTMLElement | null>(null)
 	const contentId = React.useId()
 
-	return (
-		<PopoverContext.Provider value={{ open: isOpen, setOpen: setIsOpen, triggerRef, anchorRef, contentId }}>
-			{children}
-		</PopoverContext.Provider>
+	const contextValue = React.useMemo<PopoverContextValue>(
+		() => ({ open: isOpen, setOpen: setIsOpen, triggerRef, anchorRef, contentId }),
+		[isOpen, setIsOpen, contentId]
 	)
+
+	return <PopoverContext.Provider value={contextValue}>{children}</PopoverContext.Provider>
 }
 
 export interface PopoverTriggerProps extends React.ComponentProps<"button"> {
@@ -116,13 +117,16 @@ export function PopoverContent({
 	const contentRef = React.useRef<HTMLDivElement>(null)
 	const open = Boolean(ctx?.open)
 
+	const anchorRef = ctx?.anchorRef
+	const triggerRef = ctx?.triggerRef
+
 	const anchorElementRef = React.useMemo(
 		() => ({
 			get current() {
-				return ctx?.anchorRef.current ?? ctx?.triggerRef.current ?? null
+				return anchorRef?.current ?? triggerRef?.current ?? null
 			}
 		}),
-		[ctx]
+		[anchorRef, triggerRef]
 	)
 
 	const pos = useFloatingPosition({

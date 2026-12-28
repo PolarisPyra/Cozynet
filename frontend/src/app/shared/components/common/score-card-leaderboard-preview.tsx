@@ -41,7 +41,7 @@ export function ScoreCardLeaderboardPreview({
 					topFourEntries.slice(0, 4).map((entry, index) => (
 						<Tooltip key={`${entry.userId ?? index}-${index}`}>
 							<TooltipTrigger asChild>
-								<Avatar className="m3-spring-fast ring-surface-container-low size-6 rounded-[8px] ring-2 hover:z-10 hover:scale-105 hover:rounded-full">
+								<Avatar className="m3-spring-fast ring-surface-container-low size-6 rounded-[8px] ring-2 hover:z-10 hover:scale-105">
 									<AvatarFallback
 										className={cn(
 											"font-display rounded-[inherit] text-[11px] font-semibold tracking-tight",

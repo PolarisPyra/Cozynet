@@ -22,6 +22,11 @@ interface CommandItemRecord {
 	onSelect?: (value: string) => void
 }
 
+interface CommandScrollState {
+	lastPointer: { x: number; y: number } | null
+	scrollingUntil: number
+}
+
 interface CommandContextValue {
 	search: string
 	setSearch: (search: string) => void
@@ -33,6 +38,8 @@ interface CommandContextValue {
 	visibleCount: number
 	moveSelection: (delta: number | "first" | "last") => void
 	selectActive: () => void
+	markScrolling: () => void
+	handlePointerMoveForSelect: (x: number, y: number, itemValue: string) => void
 }
 
 const CommandContext = React.createContext<CommandContextValue | null>(null)
@@ -68,7 +75,18 @@ export function Command({
 		onChange: onValueChange
 	})
 	const itemsRef = React.useRef(new Map<string, CommandItemRecord>())
+	const mountedRef = React.useRef(true)
+	const syncDirtyRef = React.useRef(false)
+	const syncScheduledRef = React.useRef(false)
+	const scrollStateRef = React.useRef<CommandScrollState>({ lastPointer: null, scrollingUntil: 0 })
 	const [visibleCount, setVisibleCount] = React.useState(0)
+
+	React.useEffect(() => {
+		mountedRef.current = true
+		return () => {
+			mountedRef.current = false
+		}
+	}, [])
 
 	const getOrderedItems = React.useCallback(() => {
 		const list = Array.from(itemsRef.current.values())
@@ -81,6 +99,7 @@ export function Command({
 	}, [])
 
 	const syncItems = React.useCallback(() => {
+		syncDirtyRef.current = false
 		const enabled = getOrderedItems().filter(item => !item.disabled)
 		setVisibleCount(itemsRef.current.size)
 		if (enabled.length === 0) return
@@ -90,16 +109,52 @@ export function Command({
 		})
 	}, [getOrderedItems, setSelectedValue])
 
+	const scheduleSync = React.useCallback(() => {
+		syncDirtyRef.current = true
+		if (syncScheduledRef.current) return
+		syncScheduledRef.current = true
+		queueMicrotask(() => {
+			syncScheduledRef.current = false
+			if (!mountedRef.current || !syncDirtyRef.current) return
+			syncItems()
+		})
+	}, [syncItems])
+
+	React.useLayoutEffect(() => {
+		if (syncDirtyRef.current) {
+			syncItems()
+		}
+	})
+
 	const registerItem = React.useCallback(
 		(record: CommandItemRecord) => {
 			itemsRef.current.set(record.id, record)
-			syncItems()
+			scheduleSync()
 			return () => {
 				itemsRef.current.delete(record.id)
-				syncItems()
+				scheduleSync()
 			}
 		},
-		[syncItems]
+		[scheduleSync]
+	)
+
+	const markScrolling = React.useCallback(() => {
+		scrollStateRef.current.scrollingUntil = performance.now() + 180
+	}, [])
+
+	const handlePointerMoveForSelect = React.useCallback(
+		(x: number, y: number, itemValue: string) => {
+			const state = scrollStateRef.current
+			const now = performance.now()
+			const prev = state.lastPointer
+			const moved = !prev || Math.abs(x - prev.x) >= 1 || Math.abs(y - prev.y) >= 1
+
+			if (now < state.scrollingUntil || !moved) return
+
+			state.lastPointer = { x, y }
+			setSelectedValue(prevSelected => (prevSelected === itemValue ? prevSelected : itemValue))
+		},
+		[setSelectedValue]
 	)
 
 	const matchesFilter = React.useCallback(
@@ -162,21 +217,38 @@ export function Command({
 		}
 	}
 
+	const contextValue = React.useMemo<CommandContextValue>(
+		() => ({
+			search,
+			setSearch,
+			shouldFilter,
+			selectedValue,
+			setSelectedValue,
+			matchesFilter,
+			registerItem,
+			visibleCount,
+			moveSelection,
+			selectActive,
+			markScrolling,
+			handlePointerMoveForSelect
+		}),
+		[
+			search,
+			shouldFilter,
+			selectedValue,
+			setSelectedValue,
+			matchesFilter,
+			registerItem,
+			visibleCount,
+			moveSelection,
+			selectActive,
+			markScrolling,
+			handlePointerMoveForSelect
+		]
+	)
+
 	return (
-		<CommandContext.Provider
-			value={{
-				search,
-				setSearch,
-				shouldFilter,
-				selectedValue,
-				setSelectedValue,
-				matchesFilter,
-				registerItem,
-				visibleCount,
-				moveSelection,
-				selectActive
-			}}
-		>
+		<CommandContext.Provider value={contextValue}>
 			<div
 				data-slot="command"
 				onKeyDown={handleKeyDown}
@@ -258,12 +330,21 @@ export function CommandInput({
 	)
 }
 
-export function CommandList({ className, ...props }: React.ComponentProps<"div">) {
+export function CommandList({ className, onWheel, onScroll, ...props }: React.ComponentProps<"div">) {
+	const ctx = React.useContext(CommandContext)
 	return (
 		<div
 			role="listbox"
 			data-slot="command-list"
-			className={cn("max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto", className)}
+			onWheel={event => {
+				ctx?.markScrolling()
+				onWheel?.(event)
+			}}
+			onScroll={event => {
+				ctx?.markScrolling()
+				onScroll?.(event)
+			}}
+			className={cn("max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain", className)}
 			{...props}
 		/>
 	)
@@ -347,17 +428,18 @@ export function CommandItem({
 	})
 
 	const visible = ctx ? ctx.matchesFilter(value, keywords) : true
+	const registerItem = ctx?.registerItem
 
-	React.useEffect(() => {
-		if (!ctx || !visible) return
-		return ctx.registerItem({
+	React.useLayoutEffect(() => {
+		if (!registerItem || !visible) return
+		return registerItem({
 			id,
 			value,
 			disabled,
 			element: itemRef.current,
 			onSelect: val => onSelectRef.current?.(val)
 		})
-	}, [ctx, id, value, disabled, visible])
+	}, [registerItem, id, value, disabled, visible])
 
 	if (!visible) return null
 
@@ -374,9 +456,8 @@ export function CommandItem({
 			data-disabled={disabled ? "true" : undefined}
 			onPointerMove={event => {
 				onPointerMove?.(event)
-				if (!disabled && ctx && ctx.selectedValue !== value) {
-					ctx.setSelectedValue(value)
-				}
+				if (event.defaultPrevented || disabled || !ctx || event.pointerType !== "mouse") return
+				ctx.handlePointerMoveForSelect(event.clientX, event.clientY, value)
 			}}
 			onClick={event => {
 				onClick?.(event)

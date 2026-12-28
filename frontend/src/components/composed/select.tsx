@@ -158,28 +158,49 @@ export function Select({
 		[setCurrentValue, setIsOpen]
 	)
 
+	const setOpen = React.useCallback(
+		(next: boolean) => {
+			if (disabled && next) return
+			setIsOpen(next)
+		},
+		[disabled, setIsOpen]
+	)
+
+	const contextValue = React.useMemo<SelectContextValue>(
+		() => ({
+			value: currentValue,
+			setValue,
+			open: isOpen,
+			setOpen,
+			disabled,
+			highlightedValue,
+			setHighlightedValue,
+			triggerRef,
+			listboxId,
+			labelsMap,
+			registerItem,
+			getOrderedItems,
+			markScrolling,
+			handlePointerMoveForHighlight
+		}),
+		[
+			currentValue,
+			setValue,
+			isOpen,
+			setOpen,
+			disabled,
+			highlightedValue,
+			listboxId,
+			labelsMap,
+			registerItem,
+			getOrderedItems,
+			markScrolling,
+			handlePointerMoveForHighlight
+		]
+	)
+
 	return (
-		<SelectContext.Provider
-			value={{
-				value: currentValue,
-				setValue,
-				open: isOpen,
-				setOpen: next => {
-					if (disabled && next) return
-					setIsOpen(next)
-				},
-				disabled,
-				highlightedValue,
-				setHighlightedValue,
-				triggerRef,
-				listboxId,
-				labelsMap,
-				registerItem,
-				getOrderedItems,
-				markScrolling,
-				handlePointerMoveForHighlight
-			}}
-		>
+		<SelectContext.Provider value={contextValue}>
 			{children}
 			{name ? <input type="hidden" name={name} value={currentValue ?? ""} required={required} /> : null}
 		</SelectContext.Provider>
@@ -460,15 +481,17 @@ export function SelectItem({
 	const itemRef = React.useRef<HTMLDivElement>(null)
 	const resolvedText = textValue ?? extractText(children)
 
+	const registerItem = ctx?.registerItem
+
 	React.useEffect(() => {
-		if (!ctx) return
-		return ctx.registerItem({
+		if (!registerItem) return
+		return registerItem({
 			value,
 			disabled,
 			textValue: resolvedText,
 			element: itemRef.current
 		})
-	}, [ctx, value, disabled, resolvedText])
+	}, [registerItem, value, disabled, resolvedText])
 
 	const isSelected = ctx?.value === value
 	const isHighlighted = ctx?.highlightedValue === value

@@ -106,14 +106,25 @@ export function useFloatingPosition({
 					? Math.max(140, spaceAbove)
 					: Math.max(140, vh - collisionPadding * 2)
 
-		setPos({
+		const next: FloatingPositionResult = {
 			x: Math.round(x),
 			y: Math.round(y),
 			actualSide,
 			triggerWidth: Math.round(triggerRect.width),
 			maxHeight: Math.round(availableVertical),
 			ready: true
-		})
+		}
+
+		setPos(prev =>
+			prev.x === next.x &&
+			prev.y === next.y &&
+			prev.actualSide === next.actualSide &&
+			prev.triggerWidth === next.triggerWidth &&
+			prev.maxHeight === next.maxHeight &&
+			prev.ready === next.ready
+				? prev
+				: next
+		)
 	}, [triggerRef, contentRef, side, align, sideOffset, alignOffset, collisionPadding, matchTriggerWidth])
 
 	React.useLayoutEffect(() => {
@@ -130,8 +141,15 @@ export function useFloatingPosition({
 			})
 		}
 
+		const handleScroll = (event: Event) => {
+			if (event.target instanceof Node && contentRef.current?.contains(event.target)) {
+				return
+			}
+			schedule()
+		}
+
 		window.addEventListener("resize", schedule, { passive: true })
-		window.addEventListener("scroll", schedule, { capture: true, passive: true })
+		window.addEventListener("scroll", handleScroll, { capture: true, passive: true })
 
 		const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null
 		if (contentRef.current) resizeObserver?.observe(contentRef.current)
@@ -140,7 +158,7 @@ export function useFloatingPosition({
 		return () => {
 			if (rafId) cancelAnimationFrame(rafId)
 			window.removeEventListener("resize", schedule)
-			window.removeEventListener("scroll", schedule, true)
+			window.removeEventListener("scroll", handleScroll, true)
 			resizeObserver?.disconnect()
 		}
 	}, [open, compute, contentRef, triggerRef])

@@ -30,6 +30,7 @@ export function useControllableState<T>({
 			const resolved = typeof next === "function" ? (next as (prev: T) => T)(currentRef.current) : next
 			if (Object.is(resolved, currentRef.current)) return
 			if (!isControlled) {
+				currentRef.current = resolved
 				setUncontrolled(resolved)
 			}
 			onChangeRef.current?.(resolved)

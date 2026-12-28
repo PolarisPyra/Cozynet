@@ -46,11 +46,12 @@ export function DropdownMenu({ open, defaultOpen = false, onOpenChange, children
 		setIsOpen(false)
 	}, [setIsOpen])
 
-	return (
-		<DropdownMenuContext.Provider value={{ open: isOpen, setOpen: setIsOpen, triggerRef, menuId, closeAll }}>
-			{children}
-		</DropdownMenuContext.Provider>
+	const contextValue = React.useMemo<DropdownMenuContextValue>(
+		() => ({ open: isOpen, setOpen: setIsOpen, triggerRef, menuId, closeAll }),
+		[isOpen, setIsOpen, menuId, closeAll]
 	)
+
+	return <DropdownMenuContext.Provider value={contextValue}>{children}</DropdownMenuContext.Provider>
 }
 
 export function DropdownMenuPortal({
@@ -529,11 +530,12 @@ export function DropdownMenuSub({ open, defaultOpen = false, onOpenChange, child
 	})
 	const triggerRef = React.useRef<HTMLDivElement | null>(null)
 
-	return (
-		<DropdownSubContext.Provider value={{ open: isOpen, setOpen: setIsOpen, triggerRef }}>
-			{children}
-		</DropdownSubContext.Provider>
+	const contextValue = React.useMemo<DropdownSubContextValue>(
+		() => ({ open: isOpen, setOpen: setIsOpen, triggerRef }),
+		[isOpen, setIsOpen]
 	)
+
+	return <DropdownSubContext.Provider value={contextValue}>{children}</DropdownSubContext.Provider>
 }
 
 export function DropdownMenuSubTrigger({
