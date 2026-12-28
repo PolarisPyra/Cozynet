@@ -30,18 +30,18 @@ Placeholders used below:
 
 ## Quick setup
 
-`scripts/deploy.sh install` does sections 2 to 4 of this guide for you, on the server itself (or remotely with `--host`). It needs a fresh
+`./deploy.sh install` does sections 2 to 4 of this guide for you, on the server itself (or remotely with `--host`). It needs a fresh
 Ubuntu 26.04 server with 1 GB RAM, and nothing else on port 80.
 
 ```sh
 git clone https://github.com/PolarisPyra/Cozynet && cd Cozynet
-scripts/deploy.sh install
+./deploy.sh install
 ```
 
 Every answer can also be given as a variable, so it can run without questions (`--help` lists commands and options):
 
 ```sh
-PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/deploy.sh install --yes
+PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com ./deploy.sh install --yes
 ```
 
 **What to have ready**
@@ -67,9 +67,9 @@ PUBLIC_IP=203.0.113.10 WEBSITE=yes DOMAIN=example.com scripts/deploy.sh install 
 
 **Afterwards**
 
-- Update: `git pull && scripts/deploy.sh install --yes`. It keeps config, certificates and data.
-- Harden a fresh VPS (SSH key-only + custom port, `unattended-upgrades`, `ufw` defaults, Tailscale): `scripts/deploy.sh harden` (also offered at the end of `install`).
-- Server ops from your PC: `scripts/deploy.sh` (interactive menu), `health` (full health & drift check), `sync` (sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx), `deploy` (build & deploy), `versions`/`rollback`, `service`, `config https`, `logs`, `uninstall`.
+- Update: `git pull && ./deploy.sh install --yes`. It keeps config, certificates and data.
+- Harden a fresh VPS (SSH key-only + custom port, `unattended-upgrades`, `ufw` defaults, Tailscale): `./deploy.sh harden` (also offered at the end of `install`).
+- Server ops from your PC: `./deploy.sh` (interactive menu), `health` (full health & drift check), `sync` (sync `/usr/local/sbin/diana-deploy`, units, sudoers, and nginx), `deploy` (build & deploy), `versions`/`rollback`, `service`, `config https`, `logs`, `uninstall`.
 
 The rest of this guide is the same by hand, with builds on your PC.
 
@@ -210,7 +210,7 @@ provider's automatic backups or take a snapshot.
 
 ### 1.6 ssh alias **(PC)**
 
-`scripts/deploy.sh` and `diana-read` use this alias. Add it to `~/.ssh/config`:
+`./deploy.sh` and `diana-read` use this alias. Add it to `~/.ssh/config`:
 
 ```
 Host vps
@@ -371,7 +371,7 @@ sudo cp ~/diana-deploy/systemd/diana.service /etc/systemd/system/
 sudo cp ~/diana-deploy/logrotate/diana /etc/logrotate.d/diana
 
 sudo install -d -o postgres -g postgres -m 700 /var/backups/diana
-sudo install -o root -g root -m 755 scripts/deploy.sh /usr/local/sbin/diana-deploy
+sudo install -o root -g root -m 755 ./deploy.sh /usr/local/sbin/diana-deploy
 sudo cp ~/diana-deploy/backup/diana-backup.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now diana diana-backup.timer
@@ -383,7 +383,7 @@ sudo ufw allow 22345/tcp comment diana-aimedb
 sudo ufw allow 20001:20002/udp comment diana-idac-echo   # only for Initial D
 ```
 
-`scripts/deploy.sh sync` (`make sync`) installs and updates `/usr/local/sbin/diana-deploy`
+`./deploy.sh sync` (`make sync`) installs and updates `/usr/local/sbin/diana-deploy`
 along with the systemd units, nginx configs, and `/etc/sudoers.d/diana-deploy`, so backup
 and release commands are never loaded from uploaded release tarballs.
 
@@ -417,17 +417,17 @@ Cozynet. The repo README has the details.
 
 ### 3.8 Updating Diana
 
-Updates are built and deployed from your workstation with `scripts/deploy.sh`.
-Set up the server side once (and rerun whenever `scripts/deploy.sh` changes):
+Updates are built and deployed from your workstation with `./deploy.sh`.
+Set up the server side once (and rerun whenever `./deploy.sh` changes):
 
 ```sh
-scripts/deploy.sh sync            # (PC) installs /usr/local/sbin/diana-deploy, units, sudoers, and nginx configs
-scripts/deploy.sh deploy backend  # (PC) builds, uploads, migrates, and restarts Diana
+./deploy.sh sync            # (PC) installs /usr/local/sbin/diana-deploy, units, sudoers, and nginx configs
+./deploy.sh deploy backend  # (PC) builds, uploads, migrates, and restarts Diana
 ```
 
-To inspect releases or roll back: `scripts/deploy.sh versions` and `scripts/deploy.sh rollback [backend|frontend|both]`.
+To inspect releases or roll back: `./deploy.sh versions` and `./deploy.sh rollback [backend|frontend|both]`.
 
-A deploy does the following, through `/usr/local/sbin/diana-deploy release backend` (`scripts/deploy.sh`):
+A deploy does the following, through `/usr/local/sbin/diana-deploy release backend` (`./deploy.sh`):
 - cross-compiles and unpacks the Linux binaries into `/opt/diana/releases/<utc-time>-<sha>`
 - runs `diana-backup.service` (`/usr/local/sbin/diana-deploy backup`), and stops if the backup fails
 - switches the `bin` and `data` symlinks and runs `diana-db migrate` as `diana`
@@ -435,7 +435,7 @@ A deploy does the following, through `/usr/local/sbin/diana-deploy release backe
 - if migrate or the health check fails, puts the previous release back
 - keeps the last 5 releases
 
-To deploy by hand without `scripts/deploy.sh`: `make build` as in 3.1, upload as in 3.3, then on the server:
+To deploy by hand without `./deploy.sh`: `make build` as in 3.1, upload as in 3.3, then on the server:
 
 ```sh
 # after unpacking into $R and switching the symlinks (3.3):
@@ -469,8 +469,8 @@ directory traversable (`755`) and `dist/` world-readable (`a+rX`) for nginx, whi
 `build/` and `node_modules/` restricted to `root:cozynet` (`750`/`640`). systemd reads
 `/etc/cozynet/cozynet.env` as `root` before dropping privileges to `User=cozynet`.
 
-Releases are installed by `/usr/local/sbin/diana-deploy release frontend` (`scripts/deploy.sh`),
-which `scripts/deploy.sh sync` installs in 4.6.
+Releases are installed by `/usr/local/sbin/diana-deploy release frontend` (`./deploy.sh`),
+which `./deploy.sh sync` installs in 4.6.
 
 **(PC)** From the repo root, copy the deploy files over:
 
@@ -553,7 +553,7 @@ echo '0 4 1 * * root /usr/local/sbin/diana-deploy --local config cloudflare-ips'
 
 ### 4.6 Deploy
 
-Releases are built and shipped locally via `scripts/deploy.sh deploy`. Once
+Releases are built and shipped locally via `./deploy.sh deploy`. Once
 both Diana and the Cozynet folders above exist:
 
 1. **(PC)** Put the values that get compiled into the browser bundle in
@@ -565,9 +565,9 @@ both Diana and the Cozynet folders above exist:
    TURNSTILE_SITE_KEY=...
    ```
 
-2. **(PC)** Run `scripts/deploy.sh sync`. It installs `/usr/local/sbin/diana-deploy`,
+2. **(PC)** Run `./deploy.sh sync`. It installs `/usr/local/sbin/diana-deploy`,
    systemd units, sudoers, and nginx configs on the server.
-3. Deploy: run `scripts/deploy.sh deploy frontend` (or `scripts/deploy.sh deploy both`).
+3. Deploy: run `./deploy.sh deploy frontend` (or `./deploy.sh deploy both`).
 
 Each deploy unpacks into `/opt/cozynet/releases/<utc-time>-<sha>`, points `current` at it,
 restarts `cozynet` and checks `/api/`. If the check fails it points `current` back. The last 5
@@ -706,8 +706,8 @@ And:
 | Diana logs | `journalctl -u diana -f` and `/opt/diana/logs/` |
 | Cozynet logs | `journalctl -u cozynet -f`, `/var/log/nginx/cozynet.*.log` |
 | Restart | `sudo systemctl restart diana` / `cozynet` |
-| Update Diana or Cozynet | `scripts/deploy.sh deploy [backend\|frontend\|both]` |
-| Check health, versions, or roll back | `scripts/deploy.sh health` / `versions` / `rollback` |
+| Update Diana or Cozynet | `./deploy.sh deploy [backend\|frontend\|both]` |
+| Check health, versions, or roll back | `./deploy.sh health` / `versions` / `rollback` |
 | Game yaml changed | edit in `/opt/diana/config`, then restart diana |
 | Backups | `systemctl list-timers diana-backup.timer` |
 

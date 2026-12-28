@@ -222,7 +222,7 @@ Backups and logs:
     cp deploy/logrotate/diana /etc/logrotate.d/diana
 
 The backup service runs `/usr/local/sbin/diana-deploy backup` (installed from
-`scripts/deploy.sh` by `scripts/deploy.sh sync` or `install`) as the `postgres`
+`./deploy.sh` by `./deploy.sh sync` or `install`) as the `postgres`
 user. Set `BACKUP_REMOTE` in `/etc/diana/backup.env` to also copy each dump off
 the server with rsync.
 To restore:

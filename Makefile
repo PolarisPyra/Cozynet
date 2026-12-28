@@ -1,14 +1,14 @@
 # Diana monorepo: backend/ (Go game server) and frontend/ (Cozynet web UI and API).
 # Each half also works on its own: make -C backend ..., cd frontend && pnpm ...
 #
-# Releases are built and deployed locally via scripts/deploy.sh (make deploy).
+# Releases are built and deployed locally via ./deploy.sh (make deploy).
 
 # Several targets prompt or must run in order; never run recipes in parallel,
 # even with make -j (or an alias like make='make -j16').
 .NOTPARALLEL:
 
 .PHONY: all install build build-backend build-frontend test check check-backend check-frontend \
-	deploy announce sync harden health doctor versions rollback service https logs clean
+	deploy menu announce sync harden health doctor versions rollback service https logs clean
 
 all: build
 
@@ -39,39 +39,42 @@ check-frontend:
 	@if [ -n "$$DATABASE_URL" ]; then cd frontend && pnpm run check:sql; \
 	else echo "DATABASE_URL not set; skipping the SQL check"; fi
 
-# Master deploy & ops CLI (interactive menu when run with no args, or pass ARGS=...).
+# Default ship flow (detects changes, commits/pushes, syncs if needed, deploys, announces).
 deploy:
-	scripts/deploy.sh $(ARGS)
+	./deploy.sh $(ARGS)
+
+menu:
+	./deploy.sh menu
 
 announce:
-	scripts/deploy.sh announce $(ARGS)
+	./deploy.sh announce $(ARGS)
 
 sync:
-	scripts/deploy.sh sync
+	./deploy.sh sync
 
 harden:
-	scripts/deploy.sh harden
+	./deploy.sh harden
 
 health:
-	scripts/deploy.sh health
+	./deploy.sh health
 
 doctor:
-	scripts/deploy.sh health
+	./deploy.sh health
 
 versions:
-	scripts/deploy.sh versions $(TARGET)
+	./deploy.sh versions $(TARGET)
 
 rollback:
-	scripts/deploy.sh rollback $(TARGET)
+	./deploy.sh rollback $(TARGET)
 
 service:
-	scripts/deploy.sh service $(ACTION) $(SERVICE)
+	./deploy.sh service $(ACTION) $(SERVICE)
 
 https:
-	scripts/deploy.sh config https
+	./deploy.sh config https
 
 logs:
-	scripts/deploy.sh logs $(SERVICE)
+	./deploy.sh logs $(SERVICE)
 
 clean:
 	$(MAKE) -C backend clean

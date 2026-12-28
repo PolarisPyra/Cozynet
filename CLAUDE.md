@@ -5,7 +5,7 @@
 - `backend/`: Diana, the Go/PostgreSQL game server (port of ARTEMiS). See `backend/CLAUDE.md`.
 - `frontend/`: Cozynet, a Hono API and React SPA that reads the backend's database. See `frontend/CLAUDE.md`.
 - `docs/deployment.md`: fresh VPS setup. `docs/versioning.md`: DB version catalog, policy & gating.
-- `scripts/deploy.sh`: single consolidated master install, deployment, and ops script (installed on the VPS as `/usr/local/sbin/diana-deploy`).
+- `./deploy.sh`: single consolidated master install, deployment, and ops script (installed on the VPS as `/usr/local/sbin/diana-deploy`).
 
 The repo is PolarisPyra/Cozynet. Until 2026-12 the halves were two repos (the server was PolarisPyra/diana).
 Both histories are kept here (`git log -- frontend/...` works).
@@ -20,11 +20,9 @@ Both histories are kept here (`git log -- frontend/...` works).
 
 ## Deploying
 
-- Deployments are run locally from your workstation with `scripts/deploy.sh`:
-  - `scripts/deploy.sh deploy [backend|frontend|both]` builds the release tarballs locally, uploads them over SSH, runs the server's master deploy script (`/usr/local/sbin/diana-deploy release backend|frontend ...`) with `sudo -n`, and publishes a `YY.M.N` GitHub release + Discord announcement (`--no-announce` to skip; configure webhook once with `scripts/deploy.sh config discord`)
-  - when deploying `both`, backend deploys first so migrations land before the new frontend starts
-  - operational `announce`, `health`, `versions`, `rollback`, `service`, `config`, `logs`, and `backup` commands all run through `scripts/deploy.sh`
-- After editing `scripts/deploy.sh`, run `scripts/deploy.sh sync`; deploys fail with a drift error until then.
+- Deployments are run locally from your workstation with `./deploy.sh`:
+  - `./deploy.sh` (with no args, or `./deploy.sh [backend|frontend|both]`) detects which halves changed since live VPS releases, commits (prompting for a Conventional Commit message if dirty) and pushes to `main`, auto-syncs `/usr/local/sbin/diana-deploy` and configs if needed, builds and atomically deploys (backend before frontend when both change), and publishes a `YY.M.N` GitHub release + Discord announcement (`--no-announce` to skip; configure webhook once with `./deploy.sh config discord`)
+  - operational `menu`, `deploy`, `announce`, `health`, `versions`, `rollback`, `service`, `config`, `logs`, and `backup` commands all run through `./deploy.sh`
 
 - Push straight to `main` (keep `main` green and deployable; gate unfinished work behind DB policy/role toggles rather than long-lived branches).
 - Commit titles follow Conventional Commits, like Patchwork's PR titles: `fix(ui): keep the sidebar pill one size`.

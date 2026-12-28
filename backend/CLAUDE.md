@@ -5,13 +5,13 @@ This is `backend/` of the monorepo (see `../CLAUDE.md`). Server setup is in `../
 
 ## Deploying
 
-Deployments are run locally from the repo root via `../scripts/deploy.sh deploy backend` (or `both`).
+Deployments are run locally from the repo root via `../deploy.sh deploy backend` (or `both`).
 The script cross-compiles the Linux release tarball locally, uploads it over SSH, and invokes the
 installed server script atomically.
 
-- The server side is `../scripts/deploy.sh`, installed as `/usr/local/sbin/diana-deploy`.
+- The server side is `../deploy.sh`, installed as `/usr/local/sbin/diana-deploy`.
   - A sudoers rule in `/etc/sudoers.d/diana-deploy` lets the ssh user run `release backend *` and `release frontend *` without a password.
-  - After editing `../scripts/deploy.sh`, rerun `../scripts/deploy.sh sync`; deploys check the installed copy's sha256 and fail if it differs.
+  - After editing `../deploy.sh`, rerun `../deploy.sh sync`; deploys check the installed copy's sha256 and fail if it differs.
   - Claude has no sudo on the server.
 - What `diana-deploy release backend install` does:
   - copies the tarball into a root-only staging directory and validates every entry (no links, no `..`)
@@ -23,7 +23,7 @@ installed server script atomically.
 - Keeps the last 5 releases.
 - Config is in `/opt/diana/config` and certs in `/opt/diana/cert` (root:diana 750, unreadable without sudo).
 - Migrations are embedded in the binary (`internal/db/migrations`).
-- The web UI is `../frontend`. When deploying both, `scripts/deploy.sh` deploys the backend first. The Go module is `github.com/PolarisPyra/Cozynet/backend`.
+- The web UI is `../frontend`. When deploying both, `./deploy.sh` deploys the backend first. The Go module is `github.com/PolarisPyra/Cozynet/backend`.
 
 ## Notes
 

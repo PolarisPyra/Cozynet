@@ -5,8 +5,9 @@
 # /usr/local/sbin/diana-deploy) and remote administration over SSH.
 #
 # Usage:
-#   deploy.sh [global options]                 Interactive menu (TTY)
-#   deploy.sh [global options] <command> ...   Run a command directly
+#   ./deploy.sh [backend|frontend|both] [--no-announce] [-m MSG]
+#                                              Full ship flow: detect changes, commit/push, sync if needed, deploy, announce
+#   ./deploy.sh [global options] <command> ... Run a specific subcommand
 #
 # Global options:
 #   --host <alias|user@ip>   Target VPS over SSH (default: $HOST or git config cozynet.host)
@@ -15,6 +16,7 @@
 #   -h, --help               Show this help
 #
 # Commands:
+#   menu                                       Interactive operations menu (TTY)
 #   install [--yes]                            Fresh Ubuntu/Debian VPS install or in-place update
 #   harden [--yes]                             Harden OS, SSH, ufw defaults, unattended-upgrades, and Tailscale
 #   sync                                       Sync /usr/local/sbin/diana-deploy, units, sudoers, and nginx to VPS
@@ -199,7 +201,7 @@ yaml_set() {
 
 repo_root() {
 	local dir
-	dir=$(cd "$(dirname "$SCRIPT_PATH")/.." 2>/dev/null && pwd || true)
+	dir=$(cd "$(dirname "$SCRIPT_PATH")" 2>/dev/null && pwd || true)
 	if [ -f "$dir/backend/go.mod" ] && [ -f "$dir/frontend/package.json" ]; then
 		printf '%s\n' "$dir"
 		return 0
@@ -679,7 +681,7 @@ cmd_install() {
 			ssh_run "$TARGET_HOST" "tar -xzf - -C $(printf %q "$rtmp")"
 		local flag=""
 		[ "$ASSUME_YES" = 1 ] && flag="--yes"
-		ssh_tty "$TARGET_HOST" "cd $(printf %q "$rtmp") && scripts/deploy.sh --local install $flag"
+		ssh_tty "$TARGET_HOST" "cd $(printf %q "$rtmp") && ./deploy.sh --local install $flag"
 		return 0
 	fi
 
@@ -1176,7 +1178,7 @@ cmd_install() {
 			ask_yes run_harden "Run OS & SSH hardening now (recommended on fresh VPS)" "$new_install"
 			[ "$run_harden" = yes ] && cmd_harden
 		else
-			note "Next: run 'scripts/deploy.sh harden' to harden SSH, unattended-upgrades, and Tailscale."
+			note "Next: run './deploy.sh harden' to harden SSH, unattended-upgrades, and Tailscale."
 		fi
 	fi
 }
@@ -1456,7 +1458,7 @@ cmd_sync() {
 	cd "$repo"
 	local domain=${DOMAIN:-}
 	local files=(
-		scripts/deploy.sh
+		deploy.sh
 		backend/deploy/backup/diana-backup.service
 		backend/deploy/backup/diana-backup.timer
 		backend/deploy/systemd/diana.service
@@ -1613,9 +1615,9 @@ REMOTE
 	ssh_tty "$TARGET_HOST" "sudo bash -c $(printf %q "$sync_script") _ $(printf %q "$tmp") $(printf %q "$user") $(printf %q "$domain")"
 
 	local want have
-	want=$(sha256sum scripts/deploy.sh | cut -d' ' -f1)
+	want=$(sha256sum deploy.sh | cut -d' ' -f1)
 	have=$(ssh_batch "$TARGET_HOST" "sha256sum $INSTALLED_BIN" | cut -d' ' -f1)
-	[ "$want" = "$have" ] || die "$EX_HEALTH" "$INSTALLED_BIN on $TARGET_HOST does not match scripts/deploy.sh"
+	[ "$want" = "$have" ] || die "$EX_HEALTH" "$INSTALLED_BIN on $TARGET_HOST does not match deploy.sh"
 	ok "$INSTALLED_BIN matches repo ($want)"
 	ssh_batch "$TARGET_HOST" "sudo -n $INSTALLED_BIN release backend status | head -n1" | sed 's/^/  backend:  /'
 	ssh_batch "$TARGET_HOST" "sudo -n $INSTALLED_BIN release frontend status | head -n1" | sed 's/^/  frontend: /'
@@ -1626,7 +1628,7 @@ REMOTE
 _ensure_remote_synced() {
 	local repo want have
 	repo=$(repo_root)
-	want=$(sha256sum "$repo/scripts/deploy.sh" | cut -d' ' -f1)
+	want=$(sha256sum "$repo/deploy.sh" | cut -d' ' -f1)
 	have=$(ssh_batch "$TARGET_HOST" "sha256sum $INSTALLED_BIN 2>/dev/null | cut -d' ' -f1" || true)
 	if [ "$want" = "$have" ] && ssh_batch "$TARGET_HOST" "sudo -n $INSTALLED_BIN release backend status >/dev/null 2>&1"; then
 		return 0
@@ -1635,10 +1637,10 @@ _ensure_remote_synced() {
 		warn "$INSTALLED_BIN (or sudoers) on $TARGET_HOST is missing or outdated."
 		local do_sync
 		ask_yes do_sync "Run sync now before continuing" yes
-		[ "$do_sync" = yes ] || die "$EX_ENV" "aborted; run: scripts/deploy.sh sync"
+		[ "$do_sync" = yes ] || die "$EX_ENV" "aborted; run: ./deploy.sh sync"
 		cmd_sync
 	else
-		die "$EX_ENV" "$INSTALLED_BIN (or /etc/sudoers.d/diana-deploy) on $TARGET_HOST is missing or outdated; run: scripts/deploy.sh sync"
+		die "$EX_ENV" "$INSTALLED_BIN (or /etc/sudoers.d/diana-deploy) on $TARGET_HOST is missing or outdated; run: ./deploy.sh sync"
 	fi
 }
 
@@ -1733,6 +1735,202 @@ cmd_deploy() {
 	fi
 }
 
+# --- default one-command ship flow ----------------------------------------
+
+_is_shippable_path() {
+	local half=$1 path=$2
+	case $path in
+	*.md) return 1 ;;
+	"$half"/deploy/*|"$half"/docs/*|"$half"/scripts/*) return 1 ;;
+	"$half"/*) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+_is_sync_path() {
+	case $1 in
+	deploy.sh|backend/deploy/*|frontend/deploy/*) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+_half_has_changes() {
+	local half=$1 base_sha=$2 path
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		_is_shippable_path "$half" "$path" && return 0
+	done < <(
+		if [ -n "$base_sha" ]; then
+			git diff --name-only "$base_sha" HEAD -- "$half" 2>/dev/null || true
+		fi
+		git diff --name-only HEAD -- "$half" 2>/dev/null || true
+		git ls-files --others --exclude-standard -- "$half" 2>/dev/null || true
+	)
+	return 1
+}
+
+_sync_files_changed() {
+	local b_sha=$1 f_sha=$2 path
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		_is_sync_path "$path" && return 0
+	done < <(
+		[ -n "$b_sha" ] && git diff --name-only "$b_sha" HEAD -- deploy.sh backend/deploy 2>/dev/null || true
+		[ -n "$f_sha" ] && git diff --name-only "$f_sha" HEAD -- deploy.sh frontend/deploy 2>/dev/null || true
+		git diff --name-only HEAD -- deploy.sh backend/deploy frontend/deploy 2>/dev/null || true
+		git ls-files --others --exclude-standard -- deploy.sh backend/deploy frontend/deploy 2>/dev/null || true
+	)
+	return 1
+}
+
+_valid_commit_title() {
+	local title=$1
+	local types='feat|fix|perf|refactor|style|docs|test|build|ci|chore|revert'
+	[[ $title =~ ^(Merge|Revert|fixup!|squash!) ]] || [[ $title =~ ^($types)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]]
+}
+
+cmd_ship() {
+	local target="" announce=1 commit_msg=""
+	while [ $# -gt 0 ]; do
+		case $1 in
+		backend|frontend|both)
+			[ -z "$target" ] || die "$EX_USAGE" "usage: ./deploy.sh [backend|frontend|both] [--no-announce] [-m MSG]"
+			target=$1; shift ;;
+		--no-announce) announce=0; shift ;;
+		-m|--message)
+			commit_msg=${2:-}
+			[ -n "$commit_msg" ] || die "$EX_USAGE" "$1 requires a commit message"
+			shift 2 ;;
+		*) die "$EX_USAGE" "usage: ./deploy.sh [backend|frontend|both] [--no-announce] [-m MSG]" ;;
+		esac
+	done
+
+	local repo
+	repo=$(repo_root)
+	cd "$repo"
+
+	if is_vps_local; then
+		cmd_deploy "${target:-both}" $([ "$announce" = 0 ] && echo --no-announce || true)
+		return 0
+	fi
+
+	local branch
+	branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
+	[ "$branch" = main ] || die "$EX_ENV" "switch to 'main' before shipping (currently on '${branch:-detached HEAD}')"
+
+	git fetch -q origin main || die "$EX_ENV" "failed to fetch origin/main"
+	if ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
+		die "$EX_ENV" "local main is behind origin/main; run 'git pull --rebase' first"
+	fi
+
+	resolve_host
+
+	# Read live release SHAs and deployed script hash in one SSH call.
+	local remote_info b_sha="" f_sha="" have_bin="" sudo_ok=""
+	remote_info=$(ssh_batch "$TARGET_HOST" '
+		b=$([ -L /opt/diana/bin ] && basename "$(dirname "$(readlink -f /opt/diana/bin)")" || true)
+		f=$([ -L /opt/cozynet/current ] && basename "$(readlink -f /opt/cozynet/current)" || true)
+		h=$(sha256sum /usr/local/sbin/diana-deploy 2>/dev/null | cut -d" " -f1 || true)
+		s=$(sudo -n /usr/local/sbin/diana-deploy release backend status >/dev/null 2>&1 && echo ok || echo no)
+		printf "%s\n%s\n%s\n%s\n" "${b##*-}" "${f##*-}" "$h" "$s"
+	') || die "$EX_ENV" "cannot reach $TARGET_HOST over SSH"
+	b_sha=$(printf '%s\n' "$remote_info" | sed -n '1p')
+	f_sha=$(printf '%s\n' "$remote_info" | sed -n '2p')
+	have_bin=$(printf '%s\n' "$remote_info" | sed -n '3p')
+	sudo_ok=$(printf '%s\n' "$remote_info" | sed -n '4p')
+
+	[ -n "$b_sha" ] && git cat-file -e "${b_sha}^{commit}" 2>/dev/null || b_sha=""
+	[ -n "$f_sha" ] && git cat-file -e "${f_sha}^{commit}" 2>/dev/null || f_sha=""
+
+	local need_sync=0 want_bin
+	want_bin=$(sha256sum "$repo/deploy.sh" | cut -d' ' -f1)
+	if [ "$want_bin" != "$have_bin" ] || [ "$sudo_ok" != ok ] || _sync_files_changed "$b_sha" "$f_sha"; then
+		need_sync=1
+	fi
+
+	if [ -z "$target" ]; then
+		local b_changed=0 f_changed=0
+		local b_base=${b_sha:-origin/main} f_base=${f_sha:-origin/main}
+		_half_has_changes backend "$b_base" && b_changed=1
+		_half_has_changes frontend "$f_base" && f_changed=1
+		if [ "$b_changed" = 1 ] && [ "$f_changed" = 1 ]; then
+			target=both
+		elif [ "$b_changed" = 1 ]; then
+			target=backend
+		elif [ "$f_changed" = 1 ]; then
+			target=frontend
+		else
+			target=none
+		fi
+	fi
+
+	local dirty=0 ahead=0
+	[ -n "$(git status --porcelain)" ] && dirty=1
+	ahead=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
+
+	local plan=()
+	[ "$dirty" = 1 ] && plan+=("commit")
+	{ [ "$dirty" = 1 ] || [ "$ahead" -gt 0 ]; } && plan+=("push main")
+	[ "$need_sync" = 1 ] && plan+=("sync VPS")
+	if [ "$target" != none ]; then
+		plan+=("deploy $target")
+		[ "$announce" = 1 ] && plan+=("announce")
+	fi
+
+	if [ "${#plan[@]}" -eq 0 ]; then
+		ok "Everything is already committed, pushed, synced, and live on $TARGET_HOST."
+		return 0
+	fi
+
+	local plan_str=${plan[0]} item
+	for item in "${plan[@]:1}"; do
+		plan_str+=" -> $item"
+	done
+	step "Ship plan ($TARGET_HOST): $plan_str"
+
+	if [ "$dirty" = 1 ]; then
+		git status -sb
+		if [ -z "$commit_msg" ]; then
+			need_terminal
+			while true; do
+				read -er -p "Commit message (e.g. fix(frontend): ...): " commit_msg
+				commit_msg=$(trim_input "$commit_msg")
+				[ -n "$commit_msg" ] || die "$EX_USAGE" "aborted (empty commit message)"
+				if _valid_commit_title "$commit_msg"; then
+					break
+				fi
+				warn 'Use Conventional Commits, e.g. "fix(ui): keep avatar squircle on hover"'
+			done
+		else
+			_valid_commit_title "$commit_msg" || die "$EX_USAGE" 'Commit message must follow Conventional Commits (e.g. "fix(ui): ...")'
+		fi
+		step "Committing changes"
+		git add -A
+		git commit -m "$commit_msg"
+	fi
+
+	ahead=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
+	if [ "$ahead" -gt 0 ]; then
+		step "Pushing to origin/main"
+		git push origin main
+	fi
+
+	if [ "$need_sync" = 1 ]; then
+		cmd_sync
+	fi
+
+	if [ "$target" = none ]; then
+		ok "No backend or frontend code changes to deploy."
+		return 0
+	fi
+
+	if [ "$announce" = 0 ]; then
+		cmd_deploy "$target" --no-announce
+	else
+		cmd_deploy "$target"
+	fi
+}
+
 # --- GitHub release & Discord webhook announcement ------------------------
 
 _discord_webhook_file() {
@@ -1794,7 +1992,7 @@ _config_discord() {
 			info "Discord webhook: $(_mask_discord_webhook "$existing") ($f)"
 		else
 			info "Discord webhook: not configured"
-			note "Set with: scripts/deploy.sh config discord <webhook-url>"
+			note "Set with: ./deploy.sh config discord <webhook-url>"
 		fi
 		return 0
 	fi
@@ -1874,7 +2072,7 @@ cmd_announce() {
 	webhook=$(_resolve_discord_webhook)
 
 	if [ "$dry_run" = 0 ] && [ -z "$webhook" ]; then
-		die "$EX_ENV" "Discord webhook not configured; run: scripts/deploy.sh config discord <webhook-url> (or set DISCORD_RELEASE_WEBHOOK_URL)"
+		die "$EX_ENV" "Discord webhook not configured; run: ./deploy.sh config discord <webhook-url> (or set DISCORD_RELEASE_WEBHOOK_URL)"
 	fi
 
 	# Re-announce an existing GitHub release tag.
@@ -1904,7 +2102,7 @@ cmd_announce() {
 		command -v gh >/dev/null 2>&1 || die "$EX_ENV" "gh CLI is required to publish GitHub releases"
 		git fetch -q origin main 2>/dev/null || true
 		if ! git branch -r --contains "$sha" 2>/dev/null | grep -q .; then
-			die "$EX_ENV" "commit ${sha:0:7} is not pushed to origin yet; run 'git push' first, then 'scripts/deploy.sh announce'"
+			die "$EX_ENV" "commit ${sha:0:7} is not pushed to origin yet; run 'git push' first, then './deploy.sh announce'"
 		fi
 	fi
 
@@ -1997,26 +2195,26 @@ _post_deploy_announce() {
 	local webhook
 	webhook=$(_resolve_discord_webhook)
 	if [ -z "$webhook" ]; then
-		info "Discord webhook not configured; skipping release announcement (set with: scripts/deploy.sh config discord <webhook-url>)"
+		info "Discord webhook not configured; skipping release announcement (set with: ./deploy.sh config discord <webhook-url>)"
 		return 0
 	fi
 	if ! command -v gh >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-		warn "gh and jq are required for release announcements; skipping (run: scripts/deploy.sh announce)"
+		warn "gh and jq are required for release announcements; skipping (run: ./deploy.sh announce)"
 		return 0
 	fi
 	if ! git diff --quiet -- frontend backend || ! git diff --cached --quiet -- frontend backend; then
-		warn "Working tree has uncommitted changes in frontend/ or backend/; skipping auto-release. Commit, push, and run: scripts/deploy.sh announce"
+		warn "Working tree has uncommitted changes in frontend/ or backend/; skipping auto-release. Commit, push, and run: ./deploy.sh announce"
 		return 0
 	fi
 	git fetch -q origin main 2>/dev/null || true
 	local sha
 	sha=$(git rev-parse HEAD 2>/dev/null || true)
 	if [ -z "$sha" ] || ! git branch -r --contains "$sha" 2>/dev/null | grep -q .; then
-		warn "Current commit (${sha:0:7}) is not pushed to origin yet; skipping auto-release. Run: git push && scripts/deploy.sh announce"
+		warn "Current commit (${sha:0:7}) is not pushed to origin yet; skipping auto-release. Run: git push && ./deploy.sh announce"
 		return 0
 	fi
 	if ! ( cmd_announce ); then
-		warn "Deploy succeeded, but publishing/announcing the release failed. Retry with: scripts/deploy.sh announce"
+		warn "Deploy succeeded, but publishing/announcing the release failed. Retry with: ./deploy.sh announce"
 	fi
 }
 
@@ -2410,7 +2608,7 @@ REMOTE
 		local ltmp
 		ltmp=$(mktemp -d /tmp/diana-https.XXXXXX)
 		register_cleanup "rm -rf -- $(printf %q "$ltmp")"
-		cp -f backend/deploy/nginx/diana-title.conf scripts/deploy.sh "$ltmp/"
+		cp -f backend/deploy/nginx/diana-title.conf deploy.sh "$ltmp/"
 		if [ -n "$cf_token" ]; then
 			(umask 077; printf 'dns_cloudflare_api_token = %s\n' "$cf_token" >"$ltmp/cloudflare.ini")
 		fi
@@ -2423,7 +2621,7 @@ REMOTE
 	tmp=$(ssh_run "$TARGET_HOST" 'mktemp -d /tmp/diana-https.XXXXXX')
 	[[ $tmp =~ ^/tmp/diana-https\.[A-Za-z0-9]+$ ]] || die "$EX_ERR" "unexpected remote temp dir: $tmp"
 	register_cleanup "ssh_batch $(printf %q "$TARGET_HOST") \"rm -rf -- $(printf %q "$tmp")\""
-	scp_run backend/deploy/nginx/diana-title.conf scripts/deploy.sh "$TARGET_HOST:$tmp/"
+	scp_run backend/deploy/nginx/diana-title.conf deploy.sh "$TARGET_HOST:$tmp/"
 	if [ -n "$cf_token" ]; then
 		printf 'dns_cloudflare_api_token = %s\n' "$cf_token" |
 			ssh_run "$TARGET_HOST" "umask 077 && cat > $(printf %q "$tmp/cloudflare.ini")"
@@ -2648,13 +2846,13 @@ cmd_logs() {
 		fname=$svc
 		[[ $fname == *.log ]] || fname="$fname.log"
 		[[ $fname =~ ^[A-Za-z0-9._-]+\.log$ ]] && [[ $fname != *..* ]] ||
-			die "$EX_USAGE" "unknown log target '$svc' (run: scripts/deploy.sh logs --list)"
+			die "$EX_USAGE" "unknown log target '$svc' (run: ./deploy.sh logs --list)"
 		if printf '%s\n' "${diana_logs[@]}" | grep -qx "$fname"; then
 			cmd_str="${sudo_pfx}tail $tail_flags /opt/diana/logs/$fname"
 		elif printf '%s\n' "${nginx_logs[@]}" | grep -qx "$fname"; then
 			cmd_str="${sudo_pfx}tail $tail_flags /var/log/nginx/$fname"
 		else
-			die "$EX_USAGE" "unknown log target '$svc' (run: scripts/deploy.sh logs --list)"
+			die "$EX_USAGE" "unknown log target '$svc' (run: ./deploy.sh logs --list)"
 		fi
 		;;
 	esac
@@ -2687,12 +2885,12 @@ cmd_health() {
 		fi
 		local repo want have
 		repo=$(repo_root)
-		want=$(sha256sum "$repo/scripts/deploy.sh" | cut -d' ' -f1)
+		want=$(sha256sum "$repo/deploy.sh" | cut -d' ' -f1)
 		have=$(_r "sha256sum $INSTALLED_BIN 2>/dev/null | cut -d' ' -f1" || true)
 		if [ "$want" = "$have" ]; then
 			ok "$INSTALLED_BIN matches repo"
 		else
-			fail "$INSTALLED_BIN is missing or out of date (run: scripts/deploy.sh sync)"
+			fail "$INSTALLED_BIN is missing or out of date (run: ./deploy.sh sync)"
 			issues=$((issues + 1))
 		fi
 	else
@@ -2929,6 +3127,7 @@ main() {
 		--local) FORCE_LOCAL=1; shift ;;
 		-y|--yes) ASSUME_YES=1; shift ;;
 		-h|--help) usage; exit "$EX_OK" ;;
+		--no-announce|-m|--message) break ;;
 		--) shift; break ;;
 		-*) die "$EX_USAGE" "unknown option: $1 (run: $0 help)" ;;
 		*) break ;;
@@ -2937,12 +3136,21 @@ main() {
 
 	local cmd=${1:-}
 	if [ -z "$cmd" ]; then
-		interactive_menu
+		cmd_ship
 		exit "$EX_OK"
 	fi
+
+	case $cmd in
+	backend|frontend|both|--no-announce|-m|--message)
+		cmd_ship "$@"
+		exit "$EX_OK"
+		;;
+	esac
 	shift
 
 	case $cmd in
+	menu)           interactive_menu ;;
+	ship)           cmd_ship "$@" ;;
 	install)        cmd_install "$@" ;;
 	harden)         cmd_harden "$@" ;;
 	sync)           cmd_sync "$@" ;;

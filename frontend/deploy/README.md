@@ -12,7 +12,7 @@ browser ─► Cloudflare (proxy, TLS) ─► nginx :443 (Origin CA cert)
 - Releases live in `/opt/cozynet/releases/<utc-time>-<sha>`. `/opt/cozynet/current` is a symlink to the live one.
 - The systemd unit `cozynet.service` runs as the `cozynet` user, with secrets in `/etc/cozynet/cozynet.env`.
 - nginx only accepts 443, and ufw only lets Cloudflare's IP ranges reach it. Port 80 belongs to Diana.
-- Releases are built locally by `scripts/deploy.sh deploy frontend`, uploaded, switched atomically and health-checked by `/usr/local/sbin/diana-deploy release frontend`. If the health check fails, it switches back on its own.
+- Releases are built locally by `./deploy.sh deploy frontend`, uploaded, switched atomically and health-checked by `/usr/local/sbin/diana-deploy release frontend`. If the health check fails, it switches back on its own.
 
 ## Before you start
 
@@ -37,7 +37,7 @@ sudo install -d -o root -g cozynet -m 750 /etc/cozynet
 
 ### 2. Release helper
 
-Nothing to do on the server. `scripts/deploy.sh sync` (or `make sync`, see Deploying) installs `/usr/local/sbin/diana-deploy` and its sudoers rule from your machine.
+Nothing to do on the server. `./deploy.sh sync` (or `make sync`, see Deploying) installs `/usr/local/sbin/diana-deploy` and its sudoers rule from your machine.
 
 ### 3. Database role
 
@@ -130,13 +130,13 @@ echo '0 4 1 * * root /usr/local/sbin/diana-deploy --local config cloudflare-ips'
 
 ## Deploying
 
-Releases are built and shipped locally from your workstation with `scripts/deploy.sh`.
+Releases are built and shipped locally from your workstation with `./deploy.sh`.
 
 1. Create `frontend/.env.production.local` (gitignored) with `CDN_URL` and `TURNSTILE_SITE_KEY`, which get compiled into the browser bundle.
-2. Once (and after any edit to `scripts/deploy.sh`), from the repo root on your machine: `scripts/deploy.sh sync` (or `make sync`). It installs `/usr/local/sbin/diana-deploy`, systemd units, sudoers, and nginx configs on the server (asks for your sudo password once).
-3. Run `scripts/deploy.sh deploy frontend` (or `both`). `scripts/deploy.sh rollback frontend` goes back one release; `scripts/deploy.sh versions frontend` shows what's live.
+2. Once (and after any edit to `./deploy.sh`), from the repo root on your machine: `./deploy.sh sync` (or `make sync`). It installs `/usr/local/sbin/diana-deploy`, systemd units, sudoers, and nginx configs on the server (asks for your sudo password once).
+3. Run `./deploy.sh deploy frontend` (or `both`). `./deploy.sh rollback frontend` goes back one release; `./deploy.sh versions frontend` shows what's live.
 
-`scripts/deploy.sh` builds `dist/`, `build/server.js` and the production `node_modules` locally, uploads the tarball, and the server script unpacks it to a new release, switches `current`, restarts the service and checks `/api/`. It keeps the last 5 releases.
+`./deploy.sh` builds `dist/`, `build/server.js` and the production `node_modules` locally, uploads the tarball, and the server script unpacks it to a new release, switches `current`, restarts the service and checks `/api/`. It keeps the last 5 releases.
 
 Logs: `sudo journalctl -u cozynet -f`
 
