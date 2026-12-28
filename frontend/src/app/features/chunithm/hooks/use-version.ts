@@ -24,6 +24,19 @@ export const useChunithmVersions = () => {
 	})
 }
 
+const CHUNITHM_VERSION_QUERY_KEYS = [
+	["chunithm"],
+	["userRatingBaseHotList"],
+	["userRatingBaseList"],
+	["userRatingBaseNewList"],
+	["userRatingBaseNextList"],
+	["playerRating"],
+	["favorites"],
+	["rivals"],
+	["teams"],
+	["userbox"]
+] as const
+
 export const useUpdateChunithmVersion = () => {
 	const { setUser } = useAuth()
 	const queryClient = useQueryClient()
@@ -41,6 +54,9 @@ export const useUpdateChunithmVersion = () => {
 			// Invalidate and update the verify session query to ensure the new user data is used
 			queryClient.setQueryData(["auth", "verify"], user)
 			queryClient.invalidateQueries({ queryKey: ["auth", "verify"] })
+			for (const queryKey of CHUNITHM_VERSION_QUERY_KEYS) {
+				queryClient.invalidateQueries({ queryKey })
+			}
 		}
 	})
 }

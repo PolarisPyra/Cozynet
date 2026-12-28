@@ -32,12 +32,13 @@ export interface ChuniPlaylogSkillMeta {
 	categoryName: string | null
 }
 
-export const getChuniLatestMusicMap = (): Promise<Map<string, ChuniPlaylogMusicMeta>> =>
-	cached("chuni_playlog_music_map", STATIC_TTL_MS, async () => {
+export const getChuniLatestMusicMap = (version: number, allowed: boolean): Promise<Map<string, ChuniPlaylogMusicMeta>> =>
+	cached(`chuni_playlog_music_map:${version}:${allowed ? 1 : 0}`, STATIC_TTL_MS, async () => {
 		const [rows] = await db.execute<(ChuniPlaylogMusicMeta & Row)[]>(
 			`WITH sv AS (
 				SELECT "songId", "chartId", MAX(version) AS latest_version, MIN(version) AS earliest_version
 				FROM chuni_static_music
+				WHERE version <= ?
 				GROUP BY "songId", "chartId"
 			)
 			SELECT
@@ -53,7 +54,10 @@ export const getChuniLatestMusicMap = (): Promise<Map<string, ChuniPlaylogMusicM
 			INNER JOIN chuni_static_music m
 				ON m."songId" = sv."songId"
 				AND m."chartId" = sv."chartId"
-				AND m.version = sv.latest_version`
+				AND m.version = sv.latest_version
+			LEFT JOIN chuni_static_opts o ON m.opt = o.id
+			WHERE (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)`,
+			[version, allowed]
 		)
 		const map = new Map<string, ChuniPlaylogMusicMeta>()
 		for (const row of rows) {

@@ -404,10 +404,11 @@ const OngekiKamaitachiRoutes = new Hono()
                 p."clearStatus",
 				p."platinumScore"
             FROM ongeki_score_playlog p
-            WHERE "user" = ?
+            WHERE p."user" = ?
+                AND (p.version IS NULL OR p.version <= ?)
             GROUP BY p.id
             ORDER BY "userPlayDate" DESC`,
-				[userId]
+				[userId, version]
 			)
 
 			const tachiExport: BatchManualImport = {

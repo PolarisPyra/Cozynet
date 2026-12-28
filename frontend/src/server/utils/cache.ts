@@ -124,7 +124,7 @@ export const cachedJsonResponse = async <T>(
 	key: string,
 	ttlMs: number,
 	load: () => Promise<T>,
-	cacheControl = "private, max-age=60, stale-while-revalidate=300"
+	cacheControl = "private, no-cache"
 ): Promise<CachedJsonResponse<T>> => {
 	const payload = await cached<EncodedPayload>(`resp:${key}`, ttlMs, async () => {
 		const data = await load()

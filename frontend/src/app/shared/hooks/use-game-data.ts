@@ -34,6 +34,34 @@ export function useGameVersions(game: Game) {
 	})
 }
 
+const EXTRA_VERSION_QUERY_KEYS: Record<Game, readonly (readonly string[])[]> = {
+	chunithm: [
+		["userRatingBaseHotList"],
+		["userRatingBaseList"],
+		["userRatingBaseNewList"],
+		["userRatingBaseNextList"],
+		["playerRating"],
+		["favorites"],
+		["rivals"],
+		["teams"],
+		["userbox"]
+	],
+	ongeki: [
+		["userRatingBaseHotList"],
+		["userRatingBaseList"],
+		["userRatingBaseNewList"],
+		["userRatingBaseNextList"],
+		["playerRating"],
+		["userNewRatingBaseBestList"],
+		["userNewRatingBaseBestNewList"],
+		["userNewRatingBasePScoreList"],
+		["userNewRatingBaseNextBestList"],
+		["newPlayerRating"],
+		["newHighestRating"]
+	],
+	maimaidx: []
+}
+
 export function useUpdateGameVersion(game: Game) {
 	const { setUser } = useAuth()
 	const qc = useQueryClient()
@@ -50,13 +78,20 @@ export function useUpdateGameVersion(game: Game) {
 			setUser(user)
 			qc.setQueryData(["auth", "verify"], user)
 			qc.invalidateQueries({ queryKey: ["auth", "verify"] })
+			qc.invalidateQueries({ queryKey: [game] })
+			for (const queryKey of EXTRA_VERSION_QUERY_KEYS[game]) {
+				qc.invalidateQueries({ queryKey })
+			}
 		}
 	})
 }
 
 export function useGameScores<T = ChunithmPlaylog[] | OngekiPlaylog[] | Mai2Playlog[]>(game: Game) {
+	const { user } = useAuth()
+	const version = user?.versions[`${game}_version`]
+
 	return useQuery<T>({
-		queryKey: [game, "scores"],
+		queryKey: [game, "scores", version],
 		queryFn: async () => {
 			const res =
 				game === "chunithm"
@@ -71,8 +106,11 @@ export function useGameScores<T = ChunithmPlaylog[] | OngekiPlaylog[] | Mai2Play
 }
 
 export function useGameSongs(game: Game) {
+	const { user } = useAuth()
+	const version = user?.versions[`${game}_version`]
+
 	return useQuery({
-		queryKey: [game, "songs"],
+		queryKey: [game, "songs", version],
 		staleTime: 10 * 60_000,
 		queryFn: async () => {
 			if (game === "chunithm") {

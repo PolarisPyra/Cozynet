@@ -5,6 +5,7 @@ import { db } from "@/server/db"
 import type { Row } from "@/server/db"
 import { cachedPlaylogResponse } from "@/server/utils/cache"
 import { rethrowWithMessage } from "@/server/utils/error"
+import { hasGameVersionWebAccess } from "@/server/utils/permissions"
 import { getOngekiLatestMusicMap } from "./music"
 
 const OngekiProfileRoutes = new Hono()
@@ -32,11 +33,17 @@ const OngekiProfileRoutes = new Hono()
 		try {
 			const { userId, versions } = c.payload
 			const version = versions.ongeki_version
+			const allowed = await hasGameVersionWebAccess(userId, "ongeki", version)
 
-			return await cachedPlaylogResponse(c, "ongeki_score_playlog", userId, String(version), async () => {
-				const [[rows], musicMap] = await Promise.all([
-					db.execute<Row[]>(
-						`
+			return await cachedPlaylogResponse(
+				c,
+				"ongeki_score_playlog",
+				userId,
+				`${version}:${allowed ? 1 : 0}`,
+				async () => {
+					const [[rows], musicMap] = await Promise.all([
+						db.execute<Row[]>(
+							`
 	                SELECT
 	                    csp.id,
 	                    csp."userPlayDate",
@@ -86,33 +93,35 @@ const OngekiProfileRoutes = new Hono()
 	                    AND best.level = csp.level
 	                WHERE
 	                    csp."user" = ?
+	                    AND (csp.version IS NULL OR csp.version <= ?)
 	                ORDER BY
 	                    csp."userPlayDate" DESC;
 	                    `,
-						[userId]
-					),
-					getOngekiLatestMusicMap(version)
-				])
+							[userId, version]
+						),
+						getOngekiLatestMusicMap(version, allowed)
+					])
 
-				const enriched = []
-				for (const row of rows) {
-					const music = musicMap.get(`${row.musicId}:${row.playLevel}`)
-					if (!music) continue
-					const { playLevel: _playLevel, ...rest } = row
-					enriched.push({
-						...rest,
-						chartId: music.chartId,
-						title: music.title,
-						level: music.level,
-						genre: music.genre,
-						jacketPath: music.jacketPath,
-						noteCount: music.noteCount,
-						artist: music.artist,
-						earliest_version: music.earliest_version
-					})
+					const enriched = []
+					for (const row of rows) {
+						const { playLevel, ...rest } = row
+						const music = musicMap.get(`${row.musicId}:${playLevel}`)
+						if (!music) continue
+						enriched.push({
+							...rest,
+							chartId: music.chartId,
+							title: music.title,
+							level: music.level,
+							genre: music.genre,
+							jacketPath: music.jacketPath,
+							noteCount: music.noteCount,
+							artist: music.artist,
+							earliest_version: music.earliest_version
+						})
+					}
+					return enriched
 				}
-				return enriched
-			})
+			)
 		} catch (error) {
 			throw rethrowWithMessage("Failed to fetch ongeki playlog", error)
 		}

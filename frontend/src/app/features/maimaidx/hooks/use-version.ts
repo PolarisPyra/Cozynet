@@ -40,6 +40,7 @@ export const useUpdateMaimaiDxVersion = () => {
 			// Invalidate and update the verify session query to ensure the new user data is used
 			queryClient.setQueryData(["auth", "verify"], user)
 			queryClient.invalidateQueries({ queryKey: ["auth", "verify"] })
+			queryClient.invalidateQueries({ queryKey: ["maimaidx"] })
 		}
 	})
 }

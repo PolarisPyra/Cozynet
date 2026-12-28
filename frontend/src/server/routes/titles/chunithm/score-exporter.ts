@@ -4,7 +4,7 @@ import { DateTime } from "luxon"
 import { z } from "zod"
 
 import type { DB } from "@/app/shared/types"
-import { calculateChunithmRating } from "@/app/shared/utils/chunithm"
+import { calculateChunithmRating, convertRomVersionToVersion } from "@/app/shared/utils/chunithm"
 import { db } from "@/server/db"
 import type { Connection, ResultHeader, Row } from "@/server/db"
 import { validateJson } from "@/server/middleware/validator"
@@ -387,6 +387,10 @@ const ChunithmKamaitachiRoutes = new Hono()
 					isFullCombo === null ||
 					isClear === null
 				) {
+					continue
+				}
+
+				if (convertRomVersionToVersion(romVersion) > version) {
 					continue
 				}
 

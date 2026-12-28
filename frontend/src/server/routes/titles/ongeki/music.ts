@@ -27,8 +27,8 @@ export interface OngekiPlaylogMusicMeta {
 	earliest_version: number
 }
 
-export const getOngekiLatestMusicMap = (version: number): Promise<Map<string, OngekiPlaylogMusicMeta>> =>
-	cached(`ongeki_playlog_music_map:${version}`, STATIC_TTL_MS, async () => {
+export const getOngekiLatestMusicMap = (version: number, allowed: boolean): Promise<Map<string, OngekiPlaylogMusicMeta>> =>
+	cached(`ongeki_playlog_music_map:${version}:${allowed ? 1 : 0}`, STATIC_TTL_MS, async () => {
 		const [rows] = await db.execute<(OngekiPlaylogMusicMeta & Row)[]>(
 			`WITH sv AS (
 				SELECT "songId", "chartId", MAX(version) AS latest_version, MIN(version) AS earliest_version
@@ -50,8 +50,10 @@ export const getOngekiLatestMusicMap = (version: number): Promise<Map<string, On
 			INNER JOIN ongeki_static_music csm
 				ON sv."songId" = csm."songId"
 				AND sv."chartId" = csm."chartId"
-				AND csm.version = sv.latest_version`,
-			[version]
+				AND csm.version = sv.latest_version
+			LEFT JOIN ongeki_static_opt o ON csm.opt = o.id
+			WHERE (?::boolean OR o."isEnable" = true OR o.name = 'A000' OR o.name IS NULL)`,
+			[version, allowed]
 		)
 		const map = new Map<string, OngekiPlaylogMusicMeta>()
 		for (const row of rows) {

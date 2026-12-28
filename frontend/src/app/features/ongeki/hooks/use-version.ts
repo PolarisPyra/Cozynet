@@ -34,6 +34,21 @@ export const useOngekiVersions = () => {
 	})
 }
 
+const ONGEKI_VERSION_QUERY_KEYS = [
+	["ongeki"],
+	["userRatingBaseHotList"],
+	["userRatingBaseList"],
+	["userRatingBaseNewList"],
+	["userRatingBaseNextList"],
+	["playerRating"],
+	["userNewRatingBaseBestList"],
+	["userNewRatingBaseBestNewList"],
+	["userNewRatingBasePScoreList"],
+	["userNewRatingBaseNextBestList"],
+	["newPlayerRating"],
+	["newHighestRating"]
+] as const
+
 export const useUpdateOngekiVersion = () => {
 	const { setUser } = useAuth()
 	const queryClient = useQueryClient()
@@ -52,6 +67,9 @@ export const useUpdateOngekiVersion = () => {
 			// Invalidate and update the verify session query to ensure the new user data is used
 			queryClient.setQueryData(["auth", "verify"], user)
 			queryClient.invalidateQueries({ queryKey: ["auth", "verify"] })
+			for (const queryKey of ONGEKI_VERSION_QUERY_KEYS) {
+				queryClient.invalidateQueries({ queryKey })
+			}
 		}
 	})
 }
